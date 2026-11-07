@@ -1,0 +1,47 @@
+# Arena-Rosnav (master, Arena 3.0) on top of the SCOT image. Dependencies only; the workspace is bind-mounted at /ws.
+# Build context = ~/SCOT/arena/docker (needs pyproject.toml + poetry.lock copied from the pinned arena-rosnav commit).
+FROM scot:noetic
+USER root
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Dependencies from arena-rosnav install2.sh ("Missing Deps") + tools for vcs/poetry/venv.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        python3-vcstool python3-venv python3.8-dev python-is-python3 libopenmpi-dev \
+        libopencv-dev liblua5.2-dev libarmadillo-dev ros-noetic-nlopt liblcm-dev psmisc \
+    && rm -rf /var/lib/apt/lists/*
+
+# Python env of Arena (poetry, main group only; planner (torch 2.4.1), training (rosnav_rl path dep) and social (crowdsim sfm: pysocialforce/socialforce pull torch 1.13 + CUDA libs, +11 GB) groups are skipped).
+# Same layout as install2.sh but the venv is created explicitly at /opt/arena_venv and activated for catkin build and runtime.
+ENV POETRY_HOME=/opt/poetry PYTHON_KEYRING_BACKEND=keyring.backends.fail.Keyring
+RUN python3 -m venv $POETRY_HOME && $POETRY_HOME/bin/pip install --no-cache-dir poetry==1.8.5 \
+    && python3 -m venv /opt/arena_venv && chown -R user:user /opt/arena_venv
+COPY pyproject.arena.toml /tmp/arena_py/pyproject.toml
+COPY poetry.lock /tmp/arena_py/
+# Upstream poetry.lock is stale (install2.sh falls back to `poetry lock --no-update` too); re-lock against the trimmed pyproject.
+RUN cd /tmp/arena_py && export VIRTUAL_ENV=/opt/arena_venv && $POETRY_HOME/bin/poetry lock --no-update \
+    && $POETRY_HOME/bin/poetry install --no-root --no-interaction --only main
+RUN chown -R user:user /opt/arena_venv
+
+# Late additions: apt deps from `rosdep install --simulate` on the imported workspace (see docker/arena/apply_skips.sh).
+# (crowdsim's package.xml names a stale key `crowdnav_msgs`; the repo itself ships crowdsim_msgs, so it is ignored.)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ros-noetic-control-box-rst ros-noetic-teb-local-planner ros-noetic-turtlebot3-navigation ros-noetic-lms1xx \
+        ros-noetic-hector-gazebo ros-noetic-ira-laser-tools libnetpbm10-dev ros-noetic-turtlebot3-bringup liblua5.1-0-dev \
+        ros-noetic-cpr-onav-description ros-noetic-flir-camera-description ros-noetic-pointgrey-camera-description ros-noetic-sick-tim \
+    && rm -rf /var/lib/apt/lists/*
+
+# task_generator imports rosnav_rl.states.simulation (planners/rosnav) and rl_utils (catkin) at start-up. rosnav_rl's package __init__ eagerly imports
+# the whole DRL stack (torch, stable-baselines3, dreamerv3 -> wandb, gym...), which we do not need: the .pth below registers an empty `rosnav_rl`
+# package that only points at the source dir, so `rosnav_rl.states.simulation` (dataclasses + rospy) imports without them.
+# The venv also gets system site-packages (cv2 for cv_bridge, matplotlib/PIL for map_generator nodes); venv packages still take precedence.
+RUN sed -i 's/include-system-site-packages = false/include-system-site-packages = true/' /opt/arena_venv/pyvenv.cfg \
+    && echo "import sys,types; m=types.ModuleType('rosnav_rl'); m.__path__=['/ws/src/planners/rosnav/rosnav_rl']; sys.modules['rosnav_rl']=m" \
+        > /opt/arena_venv/lib/python3.8/site-packages/rosnav_rl.pth
+RUN /opt/arena_venv/bin/pip install --no-cache-dir --retries 10 --timeout 120 matplotlib pillow sismic ruamel.yaml pyinstrument \
+    && chown -R user:user /opt/arena_venv
+
+USER user
+RUN rosdep update --rosdistro noetic || rosdep update --rosdistro noetic
+ENV ARENA_VENV=/opt/arena_venv
+WORKDIR /ws
+CMD ["bash"]

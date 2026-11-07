@@ -1,0 +1,71 @@
+<?xml version="1.0"?>
+<!-- SCOT v2 closed loop on top of a running Arena (Gazebo + Jackal + RGB-D): U-depth detection -> scot_tracker ->
+     scot_to_tmpc -> T-MPC -> safety_gate -> /jackal/cmd_vel. Mirrors avoidance_exp.launch (scot_v2 branch) with the
+     Arena topics. Started by arena_scot_run.sh after Arena is up. -->
+<launch>
+  <arg name="sx"/> <arg name="sy"/> <arg name="gx"/> <arg name="gy"/>
+  <arg name="export_level" default="0a"/>
+  <arg name="sigma_a" default="0.15"/>
+  <arg name="depth_topic" default="/jackal/rgbd/depth/image_raw"/>
+  <arg name="rgb_topic" default="/jackal/rgbd/rgb/image_raw"/>
+  <arg name="odom_topic" default="/jackal/odom"/>
+  <arg name="cmd_topic" default="/jackal/cmd_vel"/>
+  <arg name="appearance" default="true"/>   <!-- start the CLIP appearance worker (umap appearance_worker.py, py3.9 env of the image) -->
+  <!-- planner slot / risk settings the adapter must mirror (arena_scot_run.sh reads them from the checked-out settings.yaml) -->
+  <arg name="risk" default="0.05"/>
+  <arg name="max_obstacles" default="12"/>
+  <arg name="selection" default="topk_nearest"/>   <!-- adapter slot rule when pseudo-obstacles > max_obstacles: topk_nearest | risk -->
+  <arg name="v_max" default="1.5"/>
+  <arg name="vref" default=""/>   <!-- planner reference velocity override [m/s]; empty = settings.yaml value -->
+
+  <rosparam command="load" file="$(find umap)/config/simulation.yaml"/>
+  <rosparam command="load" file="/scripts/arena_perception.yaml"/>
+  <node pkg="umap" type="umap_extract" name="umap_node" output="screen">
+    <remap from="/camera/aligned_depth_to_color/image_raw" to="$(arg depth_topic)"/>
+    <remap from="/camera/color/image_raw" to="$(arg rgb_topic)"/>
+  </node>
+  <node pkg="umap" type="scot_tracker" name="scot_tracker" output="screen">
+    <rosparam command="load" file="$(find umap)/config/scot_tracker.yaml"/>
+    <rosparam command="load" file="/scripts/arena_scot_tracker.yaml"/>
+  </node>
+
+  <!-- Appearance worker: same container, py3.9 env ($SCOT_PERCEPTION_PY: torch+CLIP+cv_bridge are in the image), GPU.
+       Publishes the latched /scot/appearance_ready after warm-up; arena_scot_run.sh waits for it before GO. -->
+  <group if="$(arg appearance)">
+    <include file="$(find umap)/launch/appearance_worker.launch">
+      <arg name="rgb_topic" value="$(arg rgb_topic)"/>
+      <arg name="depth_topic" value="$(arg depth_topic)"/>
+    </include>
+  </group>
+
+  <node pkg="mpc_nav" type="scot_to_tmpc.py" name="scot_to_tmpc" output="screen">
+    <param name="input_topic" value="/scot/tracks"/>
+    <param name="output_topic" value="/doa_obstacles_tmpc"/>
+    <param name="target_frame" value="odom"/>
+    <param name="N" value="30"/>
+    <param name="dt" value="0.2"/>
+    <param name="rate" value="20.0"/>
+    <param name="t_dead" value="0.5"/>
+    <param name="export_level" value="$(arg export_level)"/>
+    <param name="sigma_a" value="$(arg sigma_a)"/>
+    <param name="risk" value="$(arg risk)"/>
+    <param name="max_obstacles" value="$(arg max_obstacles)"/>
+    <param name="selection" value="$(arg selection)"/>
+    <param name="v_max" value="$(arg v_max)"/>
+    <param name="odom_topic" value="$(arg odom_topic)"/>
+  </node>
+  <node pkg="mpc_nav" type="safety_gate.py" name="safety_gate" output="screen">
+    <param name="input_topic" value="/mpc/cmd_vel_raw"/>
+    <param name="output_topic" value="$(arg cmd_topic)"/>
+    <param name="t_dead" value="0.5"/>
+  </node>
+
+  <rosparam command="load" file="$(find mpc_planner_jackalsimulator)/config/guidance_planner.yaml"/>
+  <node pkg="mpc_planner_jackalsimulator" type="jackalsimulator_planner" name="mpc_planner" output="screen" required="true">
+    <remap from="/input/state" to="$(arg odom_topic)"/>
+    <remap from="/input/goal" to="/scot_arena/goal"/>
+    <remap from="/input/obstacles" to="/doa_obstacles_tmpc"/>
+    <remap from="/output/command" to="/mpc/cmd_vel_raw"/>
+    <param name="reference_velocity" type="double" value="$(arg vref)" unless="$(eval arg('vref') == '')"/>
+  </node>
+</launch>

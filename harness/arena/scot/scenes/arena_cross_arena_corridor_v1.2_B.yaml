@@ -1,0 +1,75 @@
+scenario_id: arena_cross_arena_corridor_v1.2_B
+world: arena_corridor
+seed: 0
+duration: 5.378787878787879
+dt: 0.05
+robot:
+  start:
+  - -5.0
+  - 1.0
+  - 0.0
+  goal:
+  - 6.0
+  - 1.0
+  radius: 0.3
+camera:
+  h_fov_deg: 87.0
+  min_depth: 0.3
+  max_depth: 7.0
+  min_range: 0.3
+  max_range: 7.0
+limits:
+  v_max: 2.0
+  a_max: 2.0
+map_bounds: null
+occluders: []
+crossings:
+  c1:
+    centre:
+    - 0.0
+    - 0.0
+    angle_deg: 90.0
+    lateral_offset: 0.6
+    speed: 0.55
+    t_cross: 2.8333333333333335
+    variant: B_turn_back
+    decel_limit: 1.5
+    relative_angle_deg: 180.0
+    match_kinematics: false
+    side: 1
+pedestrians:
+- id: 101
+  skin: arena_actor1
+  radius: 0.25
+  trajectory:
+    type: crossing
+    crossing: c1
+    role: 0
+- id: 102
+  skin: arena_actor1
+  radius: 0.25
+  trajectory:
+    type: crossing
+    crossing: c1
+    role: 1
+design:
+  vref: 1.2
+  d_pre: 2.5
+  t_lag: 0.75
+  run_up_d: 5.0
+  ped_speed: 0.55
+  free_halfwidth_W: 1.6000000000000003
+  reach: 1.5583333333333336
+  t_cross: t_lag + (d - d_pre) / vref
+  heading_deg: 0
+arena:
+  offset:
+  - -6.0
+  - 0.1
+  map: arena_corridor
+  world: arena_corridor
+  dummy_goal:
+  - 12.0
+  - -1.0
+  note: robot/pedestrian/occluder coordinates are local; world = local + offset; map
+    frame = world frame

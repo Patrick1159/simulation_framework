@@ -1,0 +1,1 @@
+scot/taskA/arena_scot_run_taskA.sh

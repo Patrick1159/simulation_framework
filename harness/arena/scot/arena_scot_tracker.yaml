@@ -1,0 +1,11 @@
+# Overrides of DOA umap/config/scot_tracker.yaml for Arena (same camera as arena_perception.yaml).
+topic_depth: /jackal/rgbd/depth/image_raw
+topic_camera_info: /jackal/rgbd/depth/camera_info
+fov_half_angle_deg: 43.5   # hfov 87 deg
+noise:
+  fx: 337.2
+camera:
+  fx: 337.2
+  fy: 337.2
+  cx: 320.5
+  cy: 240.5

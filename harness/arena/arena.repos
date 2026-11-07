@@ -1,0 +1,54 @@
+# Filtered from arena-rosnav 5de9d38 .repos: skipped Unity (ros_tcp_endpoint), unitree_ros and all DRL/learned planners except planners/mpc (arena_bringup depends on mpc_local_planner) and planners/rosnav (task_generator imports rosnav_rl at start-up; 1.6 GB repo).
+repositories:
+  arena/evaluation:
+    type: git
+    url: https://github.com/voshch/arena-evaluation.git
+    version: 51b5efb
+  arena/simulation-setup:
+    type: git
+    url: https://github.com/Arena-Rosnav/arena-simulation-setup.git
+    version: 55fb308
+  arena/utils/3rd-party-robot-packages:
+    type: git
+    url: https://github.com/Arena-Rosnav/3rd-party-robot-packages
+    version: 8b60c1169626568bf734a07c3b0f13b06d3e2871
+  arena/utils/crowdsim:
+    type: git
+    url: https://github.com/Arena-Rosnav/crowdsim.git
+    version: deb6dfb
+  arena/utils/flatland:
+    type: git
+    url: https://github.com/Arena-Rosnav/flatland.git
+    version: 862fb2d5
+  arena/utils/move_base_flex:
+    type: git
+    url: https://github.com/Arena-Rosnav/move_base_flex.git
+    version: 7bd11528
+  arena/utils/navigation:
+    type: git
+    url: https://github.com/arena-rosnav/navigation.git
+    version: 6172aaf0
+  arena/utils/pedsim_ros:
+    type: git
+    url: https://github.com/arena-rosnav/pedsim_ros.git
+    version: f3bbae97
+  extern/ford_msgs:
+    type: git
+    url: https://bitbucket.org/acl-swarm/ford_msgs/master/
+    version: b01f3ff4a704d4630824a1cdff2ffaa236464be8
+  extern/gazebo_ros_2Dmap_plugin:
+    type: git
+    url: https://github.com/marinaKollmitz/gazebo_ros_2Dmap_plugin.git
+    version: 0820610f46235cd7ce1458ea030ef83b1616da37
+  extern/jackal:
+    type: git
+    url: https://github.com/jackal/jackal.git
+    version: 85e16bd7b3ea72a4b5a2d3ca8224e056d7ab1c70
+  planners/mpc:
+    type: git
+    url: https://github.com/rst-tu-dortmund/mpc_local_planner
+    version: 5b4e465fec718245484e8668e6dd45539ca37983
+  planners/rosnav:
+    type: git
+    url: https://github.com/Arena-Rosnav/rosnav-rl.git
+    version: d9004d3

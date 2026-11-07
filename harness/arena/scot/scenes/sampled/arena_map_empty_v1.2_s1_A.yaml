@@ -1,0 +1,185 @@
+scenario_id: arena_map_empty_v1.2_s1_A
+world: map_empty
+seed: 1
+duration: 20.5
+dt: 0.05
+robot:
+  start:
+  - -1.0636140079002454
+  - -9.042483870059803
+  - 1.6211281168754708
+  goal:
+  - -1.0
+  - 6.0
+  radius: 0.3
+camera:
+  h_fov_deg: 87.0
+  min_depth: 0.3
+  max_depth: 7.0
+  min_range: 0.3
+  max_range: 7.0
+limits:
+  v_max: 2.0
+  a_max: 2.0
+map_bounds: null
+occluders:
+- id: occ1
+  polygon:
+  - - 1.6415
+    - -2.6169
+  - - 1.5058
+    - -1.8082
+  - - -0.1017
+    - -2.0781
+  - - 0.034
+    - -2.8868
+- id: occ2
+  polygon:
+  - - -4.889
+    - 3.5846
+  - - -4.6673
+    - 2.7951
+  - - -3.098
+    - 3.2359
+  - - -3.3197
+    - 4.0253
+- id: occ3
+  polygon:
+  - - 7.4433
+    - -2.9904
+  - - 7.1792
+    - -2.6769
+  - - 6.4756
+    - -3.2697
+  - - 6.7398
+    - -3.5833
+- id: occ4
+  polygon:
+  - - 1.8074
+    - -5.6084
+  - - 1.4283
+    - -6.3355
+  - - 2.4924
+    - -6.8902
+  - - 2.8715
+    - -6.1631
+crossings:
+  c1:
+    centre:
+    - 0.0
+    - 0.0
+    angle_deg: 24.355285590963334
+    lateral_offset: 0.5884802624997657
+    speed: 1.012999770753404
+    t_cross: 6.521747156609685
+    variant: A_continue
+    decel_limit: 1.5
+    relative_angle_deg: 180.0
+    match_kinematics: false
+    side: 1
+pedestrians:
+- id: 101
+  skin: arena_actor2
+  radius: 0.25
+  trajectory:
+    type: crossing
+    crossing: c1
+    role: 0
+- id: 102
+  skin: arena_actor2
+  radius: 0.25
+  trajectory:
+    type: crossing
+    crossing: c1
+    role: 1
+design:
+  vref: 1.2
+  d_pre: 2.5
+  t_lag: 0.75
+  robot_y0: -9.042483870059803
+  t_cross: t_lag + (|y0| - d_pre) / vref + t_jitter
+  t_cross_rule: 6.202069891716502
+  t_jitter: 0.31967726489318204
+arena:
+  offset:
+  - 15.0
+  - 12.0
+  world: map_empty
+  dummy_goal:
+  - 0.2
+  - 0.2
+  occluders_by: arena
+  occluder_names:
+    occ1: scot_occ1
+    occ2: scot_occ2
+    occ3: scot_occ3
+    occ4: scot_occ4
+  note: robot/pedestrian/occluder coordinates are local; world = local + offset; occluders
+    are spawned by Arena's task generator from obstacles.static
+sampled:
+  seed: 1
+  map: map_empty
+  vref: 1.2
+  t_lag: 0.75
+  d_pre: 2.5
+  ped_speed: 1.012999770753404
+  angle_deg: 24.355285590963334
+  lateral_offset: 0.5884802624997657
+  t_jitter: 0.31967726489318204
+  robot_start:
+  - -1.0636140079002454
+  - -9.042483870059803
+  - 1.6211281168754708
+  robot_goal:
+  - -1.0
+  - 6.0
+  t_cross_rule: 6.202069891716502
+  t_cross: 6.521747156609685
+  skins:
+  - arena_actor2
+  - arena_actor2
+  duration: 20.5
+  map_ok: true
+  map_min_clearance_ped_path: 8.3
+  t_leave_map: null
+  occlusion_target: blocking
+  nominal_occlusion_s_all:
+    '101': 0.0
+    '102': 1.6500000000000001
+  occluders:
+  - id: occ1
+    model: pallet_jack_3
+    x: 0.4691084735873732
+    y: -2.398005320949175
+    yaw: 1.7371375698671447
+    role: blocker
+    nominal_occlusion_s:
+      '101': 0.0
+      '102': 1.6500000000000001
+  - id: occ2
+    model: pallet_jack_3
+    x: -3.699863435246434
+    y: 3.4926873352026906
+    yaw: 4.9862021221498285
+    role: clutter
+    nominal_occlusion_s:
+      '101': 0.0
+      '102': 0.0
+  - id: occ3
+    model: shelf
+    x: 6.8338321489936735
+    y: -2.980965587736888
+    yaw: 2.2709961198729443
+    role: clutter
+    nominal_occlusion_s:
+      '101': 0.0
+      '102': 0.0
+  - id: occ4
+    model: pallet2
+    x: 2.1587482592308973
+    y: -6.253899428713893
+    yaw: 4.231855542461512
+    role: clutter
+    nominal_occlusion_s:
+      '101': 0.0
+      '102': 0.0

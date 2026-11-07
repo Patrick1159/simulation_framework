@@ -1,0 +1,21 @@
+# Overrides of DOA umap/config/simulation.yaml for the Arena RGB-D (Gazebo openni_kinect, 640x480, hfov 87 deg).
+# fx = 320 / tan(43.5 deg) = 337.2, principal point (w+1)/2, (h+1)/2 as published in camera_info.
+# NOTE: umapProcess reads camera/px, camera/py (simulation.yaml names them cx/cy, which the code ignores).
+umap_node:
+  camera_frame: "jackal/rgbd_camera_optical_frame"   # TF frame of the Arena Jackal camera has the robot namespace prefix
+  camera:
+    fx: 337.2
+    fy: 337.2
+    px: 320.5
+    py: 240.5
+  # Range / metric detector settings (2026-11-07, Part A of spec_perception.md). Also in simulation.yaml; stated here so the
+  # Arena run is self-describing. Camera (fx 337) sees a 0.3 m body 14 px wide at 7 m: L(7 m) = max(4, 337*0.20/7 = 9.6 px).
+  min_height_m: 0.30     # slab count >= fy*0.30/z: 14 px at 7 m, 34 px at 3 m (fy 337)
+  min_thickness_m: 0.40  # depth extent = p10..p90 spread of the member pixels, floored at this body-depth prior
+  min_width_m: 0.20
+  min_length_floor_px: 4
+  max_dist: 7.0
+  hist_size: 175
+  ground_removal: true
+  ground_z_max: 0.10
+  ground_frame: "odom"   # Arena: odom == map, z = 0 on the floor; jackal/base_link is 0.0635 m above it, camera 0.463 m

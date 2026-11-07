@@ -1,0 +1,221 @@
+{
+ "_doc": "Footprints of Arena static models (simulation-setup/entities/obstacles/static) AS RENDERED in Gazebo in the model frame (yaw 0 = spawned with pos[2]=0), measured by taskA/probe_static_models.py on omen 2026-11-07 (run taskA-probe-20261107d; extents of the depth points above the floor from 4 viewpoints, bounding rectangles). occludes=true: solid >= 1.1 m, the only models the sampler uses (the labeler treats polygons as solid at any height); the others are measured but unused. Unusable: cuboid/cylinder (no yaml, sdf size is the literal 'shape'), long_shelf (no sdf), tree (canopy +-2 m), pallet_jack_1/2, random/cleaner/turtlebot/walker (robots). Mesh models need ~/.gazebo/models links (see README).",
+ "models": {
+  "shelf": {
+   "polygon": [
+    [
+     -0.4,
+     -0.46
+    ],
+    [
+     0.01,
+     -0.46
+    ],
+    [
+     0.01,
+     0.46
+    ],
+    [
+     -0.4,
+     0.46
+    ]
+   ],
+   "height": 1.2,
+   "occludes": true,
+   "note": "bookshelf, boards+back wall; solid in depth",
+   "source": "probe"
+  },
+  "pallet2": {
+   "polygon": [
+    [
+     -0.41,
+     -0.61
+    ],
+    [
+     0.41,
+     -0.61
+    ],
+    [
+     0.41,
+     0.59
+    ],
+    [
+     -0.41,
+     0.59
+    ]
+   ],
+   "height": 1.14,
+   "occludes": true,
+   "note": "pallet with box stack",
+   "source": "probe"
+  },
+  "pallet_jack_3": {
+   "polygon": [
+    [
+     -0.41,
+     -1.12
+    ],
+    [
+     0.41,
+     -1.12
+    ],
+    [
+     0.41,
+     0.51
+    ],
+    [
+     -0.41,
+     0.51
+    ]
+   ],
+   "height": 1.15,
+   "occludes": true,
+   "note": "pallet jack with box stack; bbox includes the handle",
+   "source": "probe"
+  },
+  "warehouse_shelf": {
+   "polygon": [
+    [
+     -0.64,
+     -2.0
+    ],
+    [
+     0.64,
+     -2.0
+    ],
+    [
+     0.64,
+     2.0
+    ],
+    [
+     -0.64,
+     2.0
+    ]
+   ],
+   "height": 1.73,
+   "occludes": true,
+   "note": "4 m long rack, top at 1.73 m",
+   "source": "probe"
+  },
+  "office_desk": {
+   "polygon": [
+    [
+     -1.13,
+     -0.42
+    ],
+    [
+     1.13,
+     -0.42
+    ],
+    [
+     1.13,
+     0.46
+    ],
+    [
+     -1.13,
+     0.46
+    ]
+   ],
+   "height": 0.8,
+   "occludes": false,
+   "note": "top plate at 0.75 m on legs: peds visible underneath, clutter only",
+   "source": "probe"
+  },
+  "office_chair": {
+   "polygon": [
+    [
+     -0.22,
+     -0.34
+    ],
+    [
+     0.45,
+     -0.34
+    ],
+    [
+     0.45,
+     0.34
+    ],
+    [
+     -0.22,
+     0.34
+    ]
+   ],
+   "height": 1.14,
+   "occludes": false,
+   "note": "thin back, clutter only",
+   "source": "probe"
+  },
+  "chair": {
+   "polygon": [
+    [
+     -0.25,
+     -0.23
+    ],
+    [
+     0.24,
+     -0.23
+    ],
+    [
+     0.24,
+     0.23
+    ],
+    [
+     -0.25,
+     0.23
+    ]
+   ],
+   "height": 1.0,
+   "occludes": false,
+   "note": "clutter only",
+   "source": "probe"
+  },
+  "table": {
+   "polygon": [
+    [
+     -0.32,
+     -0.3
+    ],
+    [
+     0.29,
+     -0.3
+    ],
+    [
+     0.29,
+     0.3
+    ],
+    [
+     -0.32,
+     0.3
+    ]
+   ],
+   "height": 0.64,
+   "occludes": false,
+   "note": "small table, clutter only",
+   "source": "probe"
+  },
+  "pallet": {
+   "polygon": [
+    [
+     -0.41,
+     -0.62
+    ],
+    [
+     0.4,
+     -0.62
+    ],
+    [
+     0.4,
+     0.6
+    ],
+    [
+     -0.41,
+     0.6
+    ]
+   ],
+   "height": 0.15,
+   "occludes": false,
+   "note": "low pallet (0.15 m), clutter only",
+   "source": "probe"
+  }
+ }
+}

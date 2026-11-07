@@ -1,0 +1,1 @@
+scot/taskA/probe_static_models.sh
