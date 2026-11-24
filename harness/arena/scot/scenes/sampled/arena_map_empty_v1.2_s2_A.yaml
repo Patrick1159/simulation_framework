@@ -11,7 +11,7 @@ robot:
   goal:
   - -1.0
   - 6.0
-  radius: 0.3
+  radius: 0.25
 camera:
   h_fov_deg: 87.0
   min_depth: 0.3
@@ -117,6 +117,9 @@ sampled:
   - arena_actor1
   - arena_actor2
   duration: 17.6
+  pre_roll:
+    '101': 0.0
+    '102': 0.0
   map_ok: true
   map_min_clearance_ped_path: 5.25
   t_leave_map: 17.75

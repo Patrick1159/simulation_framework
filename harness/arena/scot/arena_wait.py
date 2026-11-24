@@ -59,7 +59,7 @@ def run_clock(argv):
     dur, gx, gy, tol, settle = [float(v) for v in argv[:5]]
     rospy.init_node("scot_arena_wait")
     st = {"x": None, "y": None, "rx": None}
-    rospy.Subscriber("/jackal/odom", Odometry,
+    rospy.Subscriber("/scot_disc/odom", Odometry,
                      lambda m: st.update(x=m.pose.pose.position.x, y=m.pose.pose.position.y, rx=rospy.Time.now()))
     while not rospy.is_shutdown() and rospy.Time.now().to_sec() == 0.0:   # sim time not received yet
         rospy.sleep(0.05)

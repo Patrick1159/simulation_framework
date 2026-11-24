@@ -11,7 +11,7 @@ robot:
   goal:
   - 6.0
   - 1.0
-  radius: 0.3
+  radius: 0.25
 camera:
   h_fov_deg: 87.0
   min_depth: 0.3

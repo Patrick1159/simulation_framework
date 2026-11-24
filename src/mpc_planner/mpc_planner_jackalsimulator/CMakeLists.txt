@@ -22,6 +22,7 @@ set(DEPENDENCIES
   mpc_nav
   dynamic_reconfigure
   tf2_ros
+  costmap_2d
 )
 
 # find dependencies

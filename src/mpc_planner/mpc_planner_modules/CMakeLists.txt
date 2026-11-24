@@ -25,6 +25,14 @@ set(DEPENDENCIES
 )
 
 include(modules.cmake)
+# decomp_util (DecompUtil) is a header-only plain CMake package (no catkin_package): it cannot be a catkin component /
+# CATKIN_DEPENDS. Its package.xml <depend> still orders the build; the include dirs come from its Config file.
+if("decomp_util" IN_LIST MODULE_DEPENDENCIES)
+  list(REMOVE_ITEM MODULE_DEPENDENCIES decomp_util)
+  find_package(decomp_util REQUIRED)
+  find_package(Eigen3 REQUIRED)
+  include_directories(${DECOMP_UTIL_INCLUDE_DIRS} ${EIGEN3_INCLUDE_DIRS})
+endif()
 list(APPEND DEPENDENCIES ${MODULE_DEPENDENCIES})
 
 find_package(catkin REQUIRED COMPONENTS
@@ -33,7 +41,7 @@ find_package(catkin REQUIRED COMPONENTS
 
 catkin_package(
   CATKIN_DEPENDS ${DEPENDENCIES}
-  INCLUDE_DIRS include
+  INCLUDE_DIRS include ${DECOMP_UTIL_INCLUDE_DIRS}
   LIBRARIES ${PROJECT_NAME}
 )
 

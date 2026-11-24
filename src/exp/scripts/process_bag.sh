@@ -96,6 +96,7 @@ cd "$RUN_DIR"
 if [[ -z "$TRACKER_TOPIC" ]]; then
     echo "==> detecting tracker topic from raw.bag"
     CANDIDATES=(
+        "/scot/tracks"
         "/rematch/tracker_details"
         "/doa_obstacles"
         "/tracker/dynamic_obstacles"
@@ -149,7 +150,7 @@ run_step 1 "extract_gt" \
 [[ $? -ne 0 ]] && STEP12_OK=0
 
 EXTRACT_TRACKER_EXTRA=""
-if [[ "$TRACKER_TOPIC" == /onboard_detector/* ]]; then
+if [[ "$TRACKER_TOPIC" == /onboard_detector/* || "$TRACKER_TOPIC" == "/scot/tracks" ]]; then
     EXTRACT_TRACKER_EXTRA="--no-cluster"
 fi
 

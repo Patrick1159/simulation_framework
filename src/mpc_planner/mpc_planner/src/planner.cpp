@@ -137,6 +137,10 @@ namespace MPCPlanner
             planning_benchmarker.stop();
         }
 
+        _output.exit_flag = exit_flag;
+        _output.exit_text = _solver->explainExitFlag(exit_flag);
+        _output.guidance = _module_data.guidance_diag; // logging only
+
         if (exit_flag != 1)
         {
             _output.success = false;

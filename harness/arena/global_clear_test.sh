@@ -1,0 +1,1 @@
+scot/global_clear_test.sh

@@ -1,0 +1,22 @@
+<launch>
+  <!-- LIVE DODT front end: the NATIVE DODT of dodt.launch (same config/detector_param_arena.yaml, same node) additionally publishing
+       umap/ScotTrackArray on /frontend/tracks (the boxes getDynamicObstacles(boxes, 0) returns, once per classification tick; see
+       src/dodt_logger.cpp "LIVE MODE").  Sim time: the caller sets /use_sim_time (Arena does; the replay sets it with rosparam).
+       floor_z (REQUIRED): z of the floor in the map frame (corridor -0.25, hospital_small / map_empty 0.0; = z of /scot_disc/odom,
+       base_link is on the floor).  ground_height = floor_z + 0.2 (v1: 0.2 m above the floor).
+       csv_prefix: if non-empty also write the logger CSVs <prefix>_native.csv / _tracked.csv / _diag.txt. -->
+  <arg name="floor_z"/>
+  <arg name="frame_id" default="odom"/>
+  <arg name="tracks_topic" default="/frontend/tracks"/>
+  <arg name="csv_prefix" default=""/>
+  <rosparam file="$(find bf_baselines)/config/detector_param_arena.yaml" ns="/onboard_detector" />
+  <param name="/onboard_detector/ground_height" value="$(eval round(float(arg('floor_z')) + 0.2, 3))"/>
+  <node pkg="bf_baselines" type="dodt_logger" name="detector_node" output="screen">
+    <param name="publish_tracks" value="true"/>
+    <param name="tracks_topic" value="$(arg tracks_topic)"/>
+    <param name="frame_id" value="$(arg frame_id)"/>
+    <param name="csv_log" value="$(eval arg('csv_prefix') != '')"/>
+    <param name="out_prefix" value="$(arg csv_prefix)"/>
+    <param name="log_period" value="0.005"/>
+  </node>
+</launch>

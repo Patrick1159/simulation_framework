@@ -266,3 +266,133 @@ python3 exp/scripts/stats_viz/calc_occlusion_reid.py \
   --occlusion-start 5.0 \
   --occlusion-duration 2.0
 ```
+
+## SCOT v2 closed-loop runs (`--method scot_v2`)
+
+`scot_v2` runs the new pipeline through the same harness (`run_avoidance_exp.sh`
+-> `avoidance_exp.launch`), scenes and metrics as the other methods:
+
+```text
+d435 depth -> umap_extract -> /umap/3D_bounding_boxes
+           -> scot_tracker -> /scot/tracks (every frame, also empty)
+           -> scot_to_tmpc.py -> /doa_obstacles_tmpc (planner input)
+                              -> /scot/perception_ok (heartbeat)
+planner (mpc_planner) /output/command -> /mpc/cmd_vel_raw
+           -> safety_gate.py -> /cmd_vel   (zero while perception_ok is False or older than t_dead = 0.5 s;
+                                            state on /scot/safety_stop)
+```
+
+No coarse_match, SAM, CLIP, aggregator or detailed_match is started. The goal
+publisher is the normal one (started by the harness once the bag records).
+
+Prerequisites (build on the machine that runs it): the DOA branch `scot-v2`
+(messages `ScotTrack*`, node `scot_tracker`) and a planner built with the repo's
+`settings.yaml` (`probabilistic.enable: true`, `propagate_uncertainty: false`).
+`--export-level` picks the adapter export level (`0a 1a 1b 2a 2b 2c`, default `0a`);
+`sigma_a` of the adapter (launch arg, default 1.0) must equal `sigma_a` in
+`umap/config/scot_tracker.yaml`. Other methods ignore both.
+
+```bash
+exp/scripts/run_avoidance_exp.sh --subscene pair_crossing --method scot_v2 \
+  --export-level 0a --gui false --use-rviz false --duration 60 \
+  --out-root /data/rosbags/avoidance_scot_v2_0a
+```
+
+The output dir is `<out-root>/<subscene>/scot_v2/run_<i>`; it does not contain the
+export level, so use one `--out-root` per level (the level and the tracker yaml are
+also copied to `export_level.txt` / `scot_tracker.yaml` in the run dir).
+
+Extra bag topics (appended by the script, yaml lists untouched): `/scot/tracks`,
+`/scot/perception_ok`, `/scot/safety_stop`, `/scot/tracker_ms`, `/mpc/cmd_vel_raw`.
+
+Metrics (`planning_metrics.json`): all existing keys are unchanged. For `scot_v2`:
+`rematch_msgs` = number of non-empty `/scot/tracks` messages, `planner_obstacle_msgs`
+= number of non-empty `/doa_obstacles_tmpc` messages (the adapter publishes at 20 Hz
+also when empty). New method-agnostic keys: `perception_topic`, `perception_msgs`
+(all messages on that topic), `perception_nonempty_msgs`. New scot_v2-only keys:
+`scot_perception_ok_time_frac`, `scot_safety_stop_events`, `scot_safety_stop_time_frac`,
+`scot_tracker_ms_mean/p95`. Validity adds `no-scot-tracks` (no non-empty tracks) for
+scot_v2 instead of `no-rematch`. A high `scot_safety_stop_time_frac` explains a "static"
+run (the gate held the robot). `process_bag.sh` auto-detects `/scot/tracks` as the
+tracker topic (ids are stable, so no clustering).
+
+## Visual debugging of a closed-loop run (`--record-debug` + `render_run.py`)
+
+Two steps: record extra topics during the run, then turn one run's bag into `debug.mp4`.
+The renderer also works on bags recorded WITHOUT `--record-debug` (all runs so far): missing
+streams are skipped and listed in red at the bottom of every frame.
+
+### Recording: `run_avoidance_exp.sh --record-debug [--debug-image-hz 10]`
+
+Default off, all methods (topics no node publishes are simply absent from the bag). Added to the
+usual bag topics:
+
+| What | Topic in the bag | How |
+|---|---|---|
+| RGB | `/dbg/rgb/compressed` | `/d435/image_raw` -> `topic_tools throttle` (10 Hz) -> `image_transport republish raw compressed` (JPEG q85) |
+| depth | `/dbg/depth/compressedDepth` | `/d435/depth/image_raw` -> throttle -> `republish raw compressedDepth` (16-bit PNG, level 1) |
+| intrinsics | `/d435/camera_info`, `/d435/depth/camera_info` | direct |
+| umap 2D boxes | `/umap/2D_bounding_boxes` | direct |
+| umap 3D boxes | `/dbg/boxes3d` | `exp/scripts/debug_boxes3d_relay.py`: the raw topic carries one mono8 mask image per box, which would dominate the bag, so the masks are stripped |
+| appearance | `/scot/appearance_request`, `/scot/appearance_result` | direct (scot_v2 only) |
+| planner trajectory | `/dbg/mpc_planner/planned_trajectory` | throttled copy of `/mpc_planner/planned_trajectory` (visualization_msgs/MarkerArray, ros_tools, frame `map`) |
+| T-MPC candidates | `/dbg/mpc_planner/optimized_trajectories`, `/dbg/mpc_planner/guidance_trajectories` | throttled copies of `/mpc_planner/guidance_constraints/optimized_trajectories` (one polyline per homotopy class, selected one magenta) and `/mpc_planner/guidance_planner/trajectories`; only published by the `tmpc` planner config |
+| GT | `/obstacles`, `/pedsim_simulator/simulated_agents` | direct (`/obstacles` is already in the yaml list) |
+| control | `/cmd_vel`, `/mpc/cmd_vel_raw`, `/mpc/status`, `/scot/safety_stop`, `/scot/perception_ok` | direct, listed again so that non-scot_v2 methods get them if they publish them |
+
+Transport: the compressed plugins are used when `compressed_image_transport` and
+`compressed_depth_image_transport` are found by `rospack` (they are installed in the `scot:noetic`
+image through `ros-noetic-image-transport-plugins`); otherwise the throttled RAW images are recorded and
+`rosbag record --lz4` is used (a warning is logged and the mode is written to `record_debug.txt`
+in the run dir). Throttling happens BEFORE compression, so compression runs at the debug rate, not
+at the 30 Hz camera rate. `--debug-image-hz 0` records at the full camera rate (relay instead of
+throttle, about 3x the image volume). The helper nodes log to `<run_dir>/debug_helpers.log`.
+
+Expected size (ESTIMATE, not measured on the Gazebo D435 yet; check `du -h raw.bag` after the first run):
+at 10 Hz roughly 40 to 110 MB/min for images (640x480 JPEG about 30-60 kB, compressedDepth about
+40-120 kB), plus about 20 MB/min of planner markers for LMPCC and clearly more for T-MPC (several
+trajectories per message). Raw fallback: about 1.3 GB/min before lz4.
+
+### Rendering: `scot_bench/scripts/render_run.py` (inside the container)
+
+```bash
+# in tmux (rendering is about 0.25 s per 1920x1080 frame on a laptop CPU; no GPU or X needed)
+docker run --rm --init -v $HOME/SCOT/simulation_framework:/ws -v $HOME/SCOT/runs:/runs scot:noetic bash -lc \
+  'source /opt/ros/noetic/setup.bash && PYTHONPATH=/ws/src/scot_bench/src:$PYTHONPATH /usr/bin/python3 /ws/src/scot_bench/scripts/render_run.py \
+     --run-dir /runs/<run-id>/data/<subscene>/scot_v2/run_1 --fps 10'
+# -> <run_dir>/debug.mp4
+```
+
+Options: `--run-dir` or `--bag`, `--out`, `--t0/--t1` (s since the first `/odom`), `--fps` (default 10),
+`--panels rgb,depth,bev,ts`, `--size 1920x1080`, `--bev fixed|robot` (+ `--bev-range`), `--eps` (outer
+ellipse = 1-eps region, default 0.05), `--occluder cx,cy,sx,sy` (repeatable; the scene-5 box is added
+automatically if the path contains `occlusion`, or put `occluders.json` in the run dir), `--still T`
+(single PNG, quick look), `--encoder auto|ffmpeg|cv2|png`, `--topic key=/topic`, `--gt-topic`.
+Frames sit on the camera stamps (thinned to `--fps`) so image, boxes and tracks of one frame share a
+stamp; without images they sit on a regular time grid.
+
+Needs `rosbag` (system python3.8 of the image) plus `numpy`, `matplotlib` and `pillow`; the video is
+written by `ffmpeg` (libx264) if it is on PATH, else `cv2.VideoWriter` (mp4v), else a PNG sequence in
+`debug_frames/`. Check once: `python3 -c "import matplotlib, PIL, numpy"` (else
+`pip3 install --user matplotlib pillow` or `apt install python3-matplotlib`).
+
+Panels: (a) RGB + 2D boxes (cyan), projected tracks (colour = id, thick = mover, dashed = tentative,
+dotted = coasting; label id, existence, mover, episode, ambiguity) and appearance requests (magenta =
+pending, green = valid, red = invalid result); (b) depth with the same boxes; (c) bird's-eye (odom):
+robot, executed path, camera FOV, goal, planner trajectory (magenta), T-MPC candidates, GT agents
+(`g<id>`, black), raw 3D detections (teal x), tracks (circle = radius, filled = mover, arrow =
+velocity, solid 1-sigma and dashed 1-eps position ellipses per mode, mode weights, episode label) and the
+predicted modes sent to the planner (`/doa_obstacles_tmpc`: polyline + every 3rd step ellipse, alpha
+by weight, label p = probability incl. existence); (d) time series: cmd v and w raw vs gated, flags
+(perception_ok, safety_stop, MPC success), min clearance to GT, ambiguity mass per track + number
+of modes, tracker_ms and MPC solve time, per-track position error and NEES (2 dof, dashed = 5.99)
+against GT. Tracks are matched to GT greedily within 1 m with sticky pairs, using the
+moment-matched mode mixture.
+
+Tests (no ROS): `cd src/scot_bench && python -m pytest tests/test_debug_geom.py tests/test_debug_render.py`
+(the second renders 2-4 s of a synthetic fake bag end to end).
+
+
+### render_run.py pitfalls (verified on omen 2026-11-06, run render-test-20261106-d)
+- Use `/usr/bin/python3` (plain `python3` in the image is the conda env without rosbag) and APPEND to PYTHONPATH (`PYTHONPATH=<scot_bench>/src:$PYTHONPATH`); overwriting it removes the ROS python path.
+- The image has no ffmpeg: the renderer falls back to cv2/mp4v (612 frames in ~2 min, 18 MB for 60 s at 10 fps).

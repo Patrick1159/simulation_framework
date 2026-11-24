@@ -28,6 +28,14 @@
   <!-- Absolute path to a yaml of DOA perception param overrides (loaded after
        simulation.yaml; see perception_dispatch.launch). "" = none. -->
   <arg name="perception_overrides" default=""/>
+  <!-- scot_v2 only (ignored by every other method):
+       export_level: scot_to_tmpc export level (0a 1a 1b 2a 2b 2c, see mpc_nav/scripts/scot_bridge.py)
+       sigma_a:      white-noise-acceleration density of the adapter; MUST equal sigma_a in
+                     DOA umap/config/scot_tracker.yaml (or in scot_tracker_params)
+       scot_tracker_params: "" = umap/config/scot_tracker.yaml, else absolute path of a yaml -->
+  <arg name="export_level" default="0a"/>
+  <arg name="sigma_a" default="0.15"/>  <!-- must equal scot_tracker.yaml sigma_a (calibrated 2026-11-06, reviews/scot_v2_hyperparameters.md) -->
+  <arg name="scot_tracker_params" default=""/>
 
   <!-- 1. Scene config. The yaml's top-level is already `scene:` (and
        `runner:`), so we load it without a namespace; this produces
@@ -77,6 +85,7 @@
     <arg name="method" value="$(arg method)"/>
     <arg name="dynamic_scene" value="$(arg dynamic_scene)"/>
     <arg name="perception_overrides" value="$(arg perception_overrides)"/>
+    <arg name="scot_tracker_params" value="$(arg scot_tracker_params)"/>
   </include>
 
   <!-- 5. Static TF: world -> map (identity).
@@ -91,7 +100,8 @@
 
   <!-- 6. DOA -> T-MPC adapter: only for ours_* methods.
        dodt has its own dodt_to_tmpc.py bridge in perception_dispatch.launch.
-       oracle_gt/fapp/stage1_only are not fully supported end-to-end. -->
+       oracle_gt/fapp/stage1_only are not fully supported end-to-end.
+       scot_v2 is deliberately NOT in this list (see 6b). -->
   <group if="$(eval arg('method') in ['ours_full','ours_no_clip','ours_no_sam'])">
     <node pkg="mpc_nav" type="doa_to_tmpc.py" name="doa_to_tmpc" output="screen">
       <param name="target_frame" value="odom"/>
@@ -99,6 +109,31 @@
       <param name="dt" value="0.2"/>
       <param name="max_age" value="0.2"/>
       <param name="watchdog_timeout" value="0.01"/>
+    </node>
+  </group>
+
+  <!-- 6b. SCOT v2 downstream (scot_v2 only): /scot/tracks -> scot_to_tmpc ->
+       /doa_obstacles_tmpc (planner input, same topic the other adapters use, so the
+       planner-obstacle metrics are unchanged) and safety_gate
+       /mpc/cmd_vel_raw -> /cmd_vel (zero velocity while /scot/perception_ok is
+       False or stale for t_dead s). The planner itself and the goal publisher are
+       started by sections 7 and 8 (planner output remapped below). -->
+  <group if="$(eval arg('method') == 'scot_v2')">
+    <node pkg="mpc_nav" type="scot_to_tmpc.py" name="scot_to_tmpc" output="screen">
+      <param name="input_topic" value="/scot/tracks"/>
+      <param name="output_topic" value="/doa_obstacles_tmpc"/>
+      <param name="target_frame" value="odom"/>
+      <param name="N" value="30"/>
+      <param name="dt" value="0.2"/>
+      <param name="rate" value="20.0"/>
+      <param name="t_dead" value="0.5"/>
+      <param name="export_level" value="$(arg export_level)"/>
+      <param name="sigma_a" value="$(arg sigma_a)"/>
+    </node>
+    <node pkg="mpc_nav" type="safety_gate.py" name="safety_gate" output="screen">
+      <param name="input_topic" value="/mpc/cmd_vel_raw"/>
+      <param name="output_topic" value="/cmd_vel"/>
+      <param name="t_dead" value="0.5"/>
     </node>
   </group>
 
@@ -115,7 +150,8 @@
       <remap from="/input/state" to="/odom"/>
       <remap from="/input/goal" to="/move_base_simple/goal"/>
       <remap from="/input/obstacles" to="/doa_obstacles_tmpc"/>
-      <remap from="/output/command" to="/cmd_vel"/>
+      <remap from="/output/command"
+             to="$(eval '/mpc/cmd_vel_raw' if arg('method') == 'scot_v2' else '/cmd_vel')"/>
     </node>
     <!-- Contouring-based configs (lmpcc, tmpc) need a reference path; same path for both. -->
     <group if="$(eval arg('planner') in ['lmpcc', 'tmpc'])">

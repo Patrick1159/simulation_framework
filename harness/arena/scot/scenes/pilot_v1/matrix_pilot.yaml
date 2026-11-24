@@ -1,0 +1,125 @@
+version: 1
+master_seed: 20261122
+seeds: [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009, 1010, 1011, 1012, 1013, 1014, 1015, 1016, 1017, 1018, 1019, 1020]
+start_mode: progress
+vref: 1.2
+t_lag: 0.75
+lighting: lit
+ref_path: global
+duration_rule: ceil((t_lag + route/vref + 12) / 0.05) * 0.05 + 3.0
+duration_slack_s: 3.0
+job_timeout_s: 900
+outer_attempts: 8
+inner_attempts: 40
+maps:
+  M1: {name: scot_m1_corridor, floor_z: 0.0}
+  M2: {name: scot_m2_rackhall, floor_z: 0.0}
+  M3: {name: scot_m3_office, floor_z: 0.0}
+  M4: {name: scot_m4_tjunction, floor_z: 0.0}
+density_bands:
+  low: [1, 3]
+  mid: [4, 8]
+  high: [9, 15]
+static:
+  counts:
+    M1: {low: 3, mid: 2, tall: 2, pole: 2}
+    M2: {low: 2, mid: 1, tall: 1, pole: 2}
+    M3: {low: 3, mid: 2, tall: 2, pole: 2}
+    M4: {low: 2, mid: 2, tall: 2, pole: 2}
+  near_route: {low: 1, pole: 1}
+  route_keepout_m: {low: 0.45, mid: 0.45, tall: 0.45, pole: 0.45}
+  near_route_range_relaxed_m: [0.0, 1.5]
+  near_relax_after_draws: 2
+  near_route_range_m: [0.0, 0.6]
+  keepout_inflate_regions_m: 0.4
+  keepout_inflate_doors_m: 0.6
+  s2_factor: 2
+  layout_tries_per_object: 150
+  layout_max_attempts: 20
+occlusion:
+  coast_s: {dodt: 0.0, fapp_n1: 1.4, fapp_n3: 0.47, scot_min: 2.8, scot_max: 7.9}
+  long_lower: scot_min
+  allow_hidden_dwell: false
+robustness:
+  default_shift_set_s: [-3.0, -1.5, 0.0, 1.5, 3.0]
+  i6_high_shift_set_s: [-1.5, 0.0, 1.5]
+anchored_crossing_maps: [M1, M2, M3, M4]
+anchored_lead_m: [2.5, 4.0]
+anchor_min_s: {M2: 12.5}
+open_crossing:
+  M3: [lobby]
+  M4: [junction, arm_e]
+open_only_maps: [M3]
+open_exit_along_maps: [M4]
+d_in_m: {M4: 1.0}
+exit_along_maps: [M2, M3, M4]
+min_exit_m: {M1: 1.8, M2: 1.2, M3: 1.2, M4: 1.2}
+route_extension: sink
+fast_clearance: true
+background:
+  t_in_min: 3.5
+  lanes: true
+  window_s: 3.0
+  axis_only: true
+  max_cand: 300
+  i6_max_cand: {mid: 300, high: 600}
+inner_attempts_mid: 8
+clutter_first_interactions: [I4]
+i3_modes:
+  M1: [against, across]
+  M2: [against]
+  M3: [against, across]
+  M4: [against, across]
+skins:
+  status: final
+  pool: [arena_actor1, arena_scot_man_blue, arena_scot_man_green, arena_scot_hunav_casual_man, arena_scot_hunav_elegant_man, arena_scot_hunav_elegant_woman, arena_scot_hunav_regular_man, arena_scot_hunav_worker_man, arena_scot_luca_doctor, arena_scot_luca_nurse, arena_scot_luca_female_visitor, arena_scot_luca_visitor_kid]
+  similar: {}
+frontends: [gt, scot, dodt, fapp]
+frontend_args: {gt: --frontend gt --export-level det, dodt: --frontend dodt --export-level det, fapp: --frontend fapp --export-level det, scot: --frontend scot --export-level 0a}
+common_args: --ref-path global --vref 1.2 --lighting lit
+scene_dir_in_container: /scripts/scenes/study_v1
+cells:
+- {id: M1_I1_low_S1, map: M1, int: I1, dens: low, static: S1}
+- {id: M1_I2_low_S1, map: M1, int: I2, dens: low, static: S1}
+- {id: M1_I2_mid_S1, map: M1, int: I2, dens: mid, static: S1}
+- {id: M1_I3_low_S1, map: M1, int: I3, dens: low, static: S1}
+- {id: M1_I5_low_S1, map: M1, int: I5, dens: low, static: S1}
+- {id: M1_I6_mid_S1, map: M1, int: I6, dens: mid, static: S1}
+- {id: M1_I6_high_S1, map: M1, int: I6, dens: high, static: S1}
+- {id: M2_I1_low_S1, map: M2, int: I1, dens: low, static: S1}
+- {id: M2_I2_low_S1, map: M2, int: I2, dens: low, static: S1}
+- {id: M2_I2_mid_S1, map: M2, int: I2, dens: mid, static: S1}
+- {id: M2_I3_low_S1, map: M2, int: I3, dens: low, static: S1}
+- {id: M2_I3_mid_S1, map: M2, int: I3, dens: mid, static: S1}
+- {id: M2_I4_low_S1, map: M2, int: I4, dens: low, static: S1}
+- {id: M2_I4_mid_S1, map: M2, int: I4, dens: mid, static: S1}
+- {id: M2_I5_low_S1, map: M2, int: I5, dens: low, static: S1}
+- {id: M2_I5_mid_S1, map: M2, int: I5, dens: mid, static: S1}
+- {id: M2_I6_mid_S1, map: M2, int: I6, dens: mid, static: S1}
+- {id: M2_I6_high_S1, map: M2, int: I6, dens: high, static: S1}
+- {id: M2_I2_low_S2, map: M2, int: I2, dens: low, static: S2, dyn: M2_I2_low_S1}
+- {id: M2_I2_mid_S2, map: M2, int: I2, dens: mid, static: S2, dyn: M2_I2_mid_S1}
+- {id: M2_I4_low_S2, map: M2, int: I4, dens: low, static: S2, dyn: M2_I4_low_S1}
+- {id: M2_I4_mid_S2, map: M2, int: I4, dens: mid, static: S2, dyn: M2_I4_mid_S1}
+- {id: M2_I10robot_low_S1, map: M2, int: I10, dens: low, static: S1, kind: robot}
+- {id: M2_I10cart_low_S1, map: M2, int: I10, dens: low, static: S1, kind: cart}
+- {id: M2_I10box_low_S1, map: M2, int: I10, dens: low, static: S1, kind: box}
+- {id: M3_I1_low_S1, map: M3, int: I1, dens: low, static: S1}
+- {id: M3_I2_low_S1, map: M3, int: I2, dens: low, static: S1}
+- {id: M3_I4_low_S1, map: M3, int: I4, dens: low, static: S1}
+- {id: M3_I4_mid_S1, map: M3, int: I4, dens: mid, static: S1}
+- {id: M3_I5_low_S1, map: M3, int: I5, dens: low, static: S1}
+- {id: M3_I6_mid_S1, map: M3, int: I6, dens: mid, static: S1}
+- {id: M3_I10mixed_low_S1, map: M3, int: I10mixed, dens: low, static: S1}
+- {id: M4_I2_low_S1, map: M4, int: I2, dens: low, static: S1}
+- {id: M4_I9short_low_S1, map: M4, int: I9, dens: low, static: S1, level: short}
+- {id: M4_I9medium_low_S1, map: M4, int: I9, dens: low, static: S1, level: medium}
+- {id: M4_I9long_low_S1, map: M4, int: I9, dens: low, static: S1, level: long}
+i2_force_distinct: true
+post_encounter_guard: {keep_m: 2.5, allowance_s: 4.0}
+pilot_variants:
+  P1: [M2_I2_low_S1, distinct, null]
+  P2: [M2_I2_low_S1, identical, P1]
+  P3: [M2_I4_low_S1, distinct, null]
+  P4: [M1_I6_mid_S1, distinct, null]
+  P5: [M1_I1_low_S1, distinct, null]

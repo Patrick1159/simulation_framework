@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # Run inside the scot:noetic container: regenerate the MPC solver for one config and rebuild
 # only the mpc_planner packages that consume the generated code.
-# Usage: select_planner.sh <lmpcc_goal|lmpcc|tmpc>
+# Usage: select_planner.sh <lmpcc_goal|lmpcc|tmpc|tmpc_nostatic>
 # Env: WS=<workspace root> (default /ws; the Arena overlay flow mounts the tree at its host path and sets
 #      WS=$HOME/SCOT/simulation_framework so absolute paths in the generated code are the host paths),
 #      BUILD=0 generates the solver only (the Arena overlay is built by arena/build_overlay.sh).
 set -eo pipefail
 CFG="$1"
 case "$CFG" in
-  lmpcc_goal|lmpcc|tmpc) ;;
-  *) echo "usage: $0 <lmpcc_goal|lmpcc|tmpc>" >&2; exit 2 ;;
+  lmpcc_goal|lmpcc|tmpc|tmpc_nostatic) ;;
+  *) echo "usage: $0 <lmpcc_goal|lmpcc|tmpc|tmpc_nostatic>" >&2; exit 2 ;;
 esac
 [[ -n "${MPC_PY:-}" ]] || { echo "MPC_PY not set (run inside the scot:noetic container)" >&2; exit 2; }
 source /opt/ros/noetic/setup.bash

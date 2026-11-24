@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""Bridge of the SCOT v1.1 front end (closed-loop harness condition `--frontend v11`) to the harness front-end interface.
+
+SCOT v1.1 (DOA branch scot-v1.1, package `umap`, started in the namespace /v11 by arena_v11.launch from the separate v1.1 overlay)
+publishes umap/TrackerDetailArray on /v11/rematch/tracker_details. This node turns it into umap/ScotTrackArray on /frontend/tracks, the
+interface every non-SCOT front end has (see scot_arena.launch, gt_frontend.py), so that scot_to_tmpc.py (export_level det) feeds T-MPC.
+It runs in the v2 environment (/scot_ws) and imports the v2 `umap` messages; TrackerDetail(Array) has the same definition (md5) in both.
+
+* One ScotTrack per TrackerDetail. id = tracker_id. status = CONFIRMED if confidence >= 1.0 (v1.1 `isDynamic` passed the hysteresis), else
+  TENTATIVE (0.5 = early-published candidate). With the adapter's default export variant `existence` both are exported (p = existence = 1);
+  with `confirmed` the tentative ones are dropped. mover = true, existence = 1, last_update = last_update_time.
+* Geometry. position and velocity are in the frame of the array header (odom: the launch sets REMATCH_OUTPUT_FRAME odom; any other frame is
+  refused). box_dimensions is (width, height, thickness) = the extents along the OPTICAL axes x, y, z of the detection (coarse_match_visualization.cpp:
+  `msg.width = optical x-extent, height = optical y-extent, thickness = optical z-extent`). For a level camera y is vertical, so the horizontal
+  footprint is (x, z): radius = 0.5 * max(dim.x, dim.z), height = dim.y. z = position.z (odom).
+* Mode: one, weight 1, x = [px, py, vx, vy] at the header stamp (the v1.1 KF state is propagated to the message stamp = the depth frame's sensor
+  stamp), P = diag(sigma2_xx, sigma2_yy, sigma2_vxvx, sigma2_vyvy) (the det export ignores P; kept so a covariance export is possible).
+* Timing / emptiness (2026-11-24 rule: never publish an empty heartbeat while tracks exist). v1.1 emits a details message only for depth frames in
+  which its coarse tracker has a dynamic obstacle, and with masktrack in the chain its latency often exceeds 0.25 s, so a message is frequently
+  LATE relative to the depth frame it describes. The bridge therefore keeps the newest tracker set (`TrackHold`) and, at every output, publishes
+  the held tracks predicted to the CURRENT time t_now with their own velocity (x + v * (t_now - stamp), horizontal and vertical components as
+  published; the diagonal of P grows by dt^2 * sigma_vv). Output stamp = t_now (rospy.Time.now(), the clock scot_to_tmpc uses), so the planner
+  adapter, which propagates from the header stamp, sees positions already at the output time. Outputs: immediately when a details message
+  arrives, and once per depth frame (camera_info) as the heartbeat. A track is dropped only when it has gone unobserved longer than its coast
+  limit coast_s = MAX_TRACKER_AGE of the v1.1 fine stage (rematch_node, arena_v11.yaml: 1.0 s; the stage itself erases the tracker then),
+  measured from the tracker's own last_update_time. A late details message is never discarded: it replaces the held set if its stamp is newer
+  than the held stamp; an older or duplicate message never overwrites newer state (counted, not published). An empty array is published only when
+  nothing is held (nothing received yet, front end reported an empty set, or every track exceeded its coast limit).
+
+The conversion is ROS-free (`detail_to_fields`, `TrackHold`) and unit tested (test/test_v11_to_scotarray.py); rospy and the messages are imported in run().
+"""
+import math
+
+STATUS_TENTATIVE, STATUS_CONFIRMED = 0, 1
+
+
+def footprint_radius(dims_xyz):
+    """Disc radius [m] of the detection's horizontal footprint from the optical-axis extents (x lateral, y vertical, z depth)."""
+    return 0.5 * max(float(dims_xyz[0]), float(dims_xyz[2]))
+
+
+def detail_to_fields(d):
+    """TrackerDetail (any object with the msg's attributes) -> dict of the ScotTrack fields. No ROS."""
+    r = footprint_radius((d.box_dimensions.x, d.box_dimensions.y, d.box_dimensions.z))
+    if not math.isfinite(r) or r < 0.0:
+        r = 0.0   # 0 = the planner's configured obstacle radius
+    P = [0.0] * 16
+    for k, v in enumerate((d.sigma2_xx, d.sigma2_yy, d.sigma2_vxvx, d.sigma2_vyvy)):
+        v = float(v)
+        P[5 * k] = v if math.isfinite(v) and v >= 0.0 else 0.0
+    return dict(
+        id=int(d.tracker_id),
+        status=STATUS_CONFIRMED if float(d.confidence) >= 1.0 else STATUS_TENTATIVE,
+        mover=True, existence=1.0, radius=r,
+        z=float(d.position.z), vz=float(getattr(d.velocity, "z", 0.0)), height=float(d.box_dimensions.y),
+        last_update=float(d.last_update_time),
+        x=[float(d.position.x), float(d.position.y), float(d.velocity.x), float(d.velocity.y)],
+        P=P)
+
+
+def _finite(v, default=0.0):
+    v = float(v)
+    return v if math.isfinite(v) else default
+
+
+def predict_fields(f, dt):
+    """Constant-velocity prediction of one ScotTrack field dict by dt seconds (dt >= 0): x + v dt for the horizontal position and for z (vz as
+    published); velocity and everything else unchanged; the diagonal of P grows by dt^2 * sigma_vv (position variance from velocity variance)."""
+    g = dict(f)
+    x = f["x"]
+    g["x"] = [x[0] + x[2] * dt, x[1] + x[3] * dt, x[2], x[3]]
+    g["z"] = f["z"] + f.get("vz", 0.0) * dt
+    P = list(f["P"])
+    P[0] += dt * dt * P[10]
+    P[5] += dt * dt * P[15]
+    g["P"] = P
+    return g
+
+
+class TrackHold:
+    """The newest tracker set of the front end, republished predicted to the output time.
+
+    on_details(stamp, tracks) -> True if the message became the held state, False if it was older than or equal to the held stamp (counted in
+        stats["stale_details"], never overwrites). `tracks` = list of detail_to_fields dicts (position/velocity at `stamp`, `last_update`).
+        An EMPTY list newer than the held state clears it (the front end reports nothing tracked).
+    tracks_at(t_now)  -> the held tracks predicted to t_now (list of field dicts, sorted by id); a track whose t_now - last_update exceeds
+        coast_s is dropped from the output and from the held state. Empty list only if nothing is held.
+    """
+    def __init__(self, coast_s=1.0, eps=1e-6):
+        self.coast_s, self.eps = float(coast_s), float(eps)
+        self.stamp = -math.inf
+        self.tracks = []
+        self.stats = {"details": 0, "stale_details": 0, "heartbeats": 0, "empty_heartbeats": 0, "coast_dropped": 0}
+
+    def on_details(self, stamp, tracks):
+        if stamp <= self.stamp + self.eps:
+            self.stats["stale_details"] += 1
+            return False
+        self.stamp = stamp
+        self.tracks = [dict(t) for t in tracks]
+        self.stats["details"] += 1
+        return True
+
+    def tracks_at(self, t_now):
+        out, keep = [], []
+        for t in self.tracks:
+            lu = t.get("last_update", self.stamp)
+            if not math.isfinite(lu) or lu > self.stamp:
+                lu = self.stamp       # no usable own update time: the message stamp
+            if t_now - lu > self.coast_s + self.eps:
+                self.stats["coast_dropped"] += 1
+                continue
+            keep.append(t)
+            out.append(predict_fields(t, max(0.0, t_now - self.stamp)))
+        self.tracks = keep
+        return sorted(out, key=lambda t: t["id"])
+
+    def heartbeat(self, t_now):
+        out = self.tracks_at(t_now)
+        self.stats["heartbeats"] += 1
+        if not out:
+            self.stats["empty_heartbeats"] += 1
+        return out
+
+
+def run():
+    import rospy
+    from sensor_msgs.msg import CameraInfo
+    from umap.msg import ScotTrack, ScotTrackArray, ScotTrackMode, TrackerDetailArray
+
+    rospy.init_node("v11_to_scotarray")
+    details_topic = rospy.get_param("~details_topic", "/v11/rematch/tracker_details")
+    info_topic = rospy.get_param("~camera_info_topic", "/scot_disc/rgbd/depth/camera_info")
+    out_topic = rospy.get_param("~output_topic", "/frontend/tracks")
+    frame = rospy.get_param("~frame", "odom")
+    hold = TrackHold(float(rospy.get_param("~coast_s", 1.0)))
+    pub = rospy.Publisher(out_topic, ScotTrackArray, queue_size=10)
+    bad = {"frame": 0}
+    last_out = {"t": -math.inf}
+
+    def publish():
+        t_now = rospy.Time.now().to_sec()
+        t_now = max(t_now, last_out["t"])   # monotone output stamps
+        last_out["t"] = t_now
+        out = ScotTrackArray()
+        out.header.stamp = rospy.Time.from_sec(t_now)
+        out.header.frame_id = frame
+        for f in hold.heartbeat(t_now):
+            tk = ScotTrack()
+            tk.id, tk.status, tk.mover, tk.existence = f["id"], f["status"], f["mover"], f["existence"]
+            tk.radius, tk.z, tk.height, tk.last_update = f["radius"], f["z"], f["height"], f["last_update"]
+            tk.episode_id = -1
+            tk.ambiguity_mass = 0.0
+            tk.n_candidates = 1
+            tk.appearance_margin = float("nan")
+            m = ScotTrackMode()
+            m.weight, m.x, m.P = 1.0, f["x"], f["P"]
+            tk.modes = [m]
+            out.tracks.append(tk)
+        pub.publish(out)
+
+    def on_details(msg):
+        if msg.header.frame_id != frame:
+            bad["frame"] += 1
+            rospy.logerr_throttle(5.0, "v11_to_scotarray: tracker_details in frame '%s', expected '%s' (set REMATCH_OUTPUT_FRAME): dropped",
+                                  msg.header.frame_id, frame)
+            return
+        if hold.on_details(msg.header.stamp.to_sec(), [detail_to_fields(d) for d in msg.trackers]):
+            publish()
+        else:
+            rospy.logwarn_throttle(5.0, "v11_to_scotarray: older/duplicate tracker_details (stamp %.3f <= held %.3f): ignored (%d so far)",
+                                   msg.header.stamp.to_sec(), hold.stamp, hold.stats["stale_details"])
+
+    def on_info(_info):
+        publish()   # heartbeat: the held tracks predicted to now (empty only if nothing is held)
+
+    rospy.Subscriber(details_topic, TrackerDetailArray, on_details, queue_size=20)
+    rospy.Subscriber(info_topic, CameraInfo, on_info, queue_size=20)
+    rospy.loginfo("v11_to_scotarray: %s + %s (heartbeat of the held tracks predicted to now, coast %.2f s) -> %s, frame %s",
+                  details_topic, info_topic, hold.coast_s, out_topic, frame)
+
+    def report():
+        rospy.loginfo("v11_to_scotarray: stats %s bad_frame %d", hold.stats, bad["frame"])
+    rospy.on_shutdown(report)
+    rospy.spin()
+
+
+if __name__ == "__main__":
+    run()

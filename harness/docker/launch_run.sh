@@ -26,6 +26,6 @@ printf '#!/usr/bin/env bash\n%s %s\n' "$DOCKER" "$INNER" > "$L/cmd.sh"
   echo "image $(docker images -q scot:noetic)"; echo "--- git status"; git -C $WS status --porcelain; } > "$L/cmd.txt"
 tmux has-session -t scot 2>/dev/null || tmux new-session -d -s scot -n idle
 # Target the new window by its unique id (window names can repeat across runs).
-W=$(tmux new-window -d -P -F '#{window_id}' -t scot -n "$R"); tmux set-option -t "$W" remain-on-exit on
+W=$(tmux new-window -d -P -F '#{window_id}' -t scot: -n "$R"); tmux set-option -t "$W" remain-on-exit on
 tmux send-keys -t "$W" "bash -o pipefail -c 'bash $L/cmd.sh 2>&1 | tee $L/run.log'; echo EXIT=\$? | tee -a $L/run.log" C-m
 echo "launched $R"

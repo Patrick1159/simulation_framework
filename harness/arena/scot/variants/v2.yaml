@@ -1,0 +1,2 @@
+# V2: range-edge censoring (detections whose far face reaches max_dist - one U-map depth bin are censored like image-border truncations).
+range_edge_censor: true

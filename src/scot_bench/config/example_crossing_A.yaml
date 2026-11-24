@@ -1,0 +1,18 @@
+# Mirrored A/B crossing pair: produce B with scot_bench.scenario.mirror_pair (only `variant` differs).
+# Robot drives from (-1,-6) toward +y; the pedestrians meet near (0,0) at t=6 s (decision inside the window).
+scenario_id: cross_off0.6_A
+world: arena_empty            # placeholder world id
+seed: 0
+duration: 16.0
+dt: 0.05
+robot: {start: [-1.0, -6.0, 1.5708], goal: [-1.0, 6.0], radius: 0.3}
+camera: {h_fov_deg: 87.0, min_depth: 0.3, max_depth: 8.0}   # sensing range = axial depth z (optical axis); old keys min_range/max_range still read
+limits: {v_max: 2.0, a_max: 2.0}
+map_bounds: [-6.0, 6.0, -7.0, 7.0]
+occluders: []
+crossings:
+  c1: {centre: [0.0, 0.0], angle_deg: 0.0, lateral_offset: 0.6, speed: 1.2, t_cross: 6.0,
+       variant: A_continue, decel_limit: 1.5, relative_angle_deg: 180.0}
+pedestrians:
+  - {id: 101, skin: man_blue_shirt, radius: 0.25, trajectory: {type: crossing, crossing: c1, role: 0}}
+  - {id: 102, skin: man_red_shirt, radius: 0.25, trajectory: {type: crossing, crossing: c1, role: 1}}

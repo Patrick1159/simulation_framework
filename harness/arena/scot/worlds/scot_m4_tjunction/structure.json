@@ -1,0 +1,311 @@
+{
+ "version": 1,
+ "name": "scot_m4_tjunction",
+ "description": "T junction: 3.0 m bar (20 m) with a 3.0 m, 10 m stem; the stem is the hidden arm",
+ "frame": "world = map",
+ "origin": [
+  0.0,
+  0.0
+ ],
+ "resolution": 0.05,
+ "floor_z": 0.0,
+ "canvas": {
+  "x": [
+   0.0,
+   22.0
+  ],
+  "y": [
+   0.0,
+   15.0
+  ]
+ },
+ "polygons": [
+  {
+   "id": "wall_00",
+   "kind": "wall",
+   "height": 2.5,
+   "occludes": true,
+   "box": {
+    "cx": 11.0,
+    "cy": 0.5,
+    "sx": 22.0,
+    "sy": 1.0,
+    "yaw": 0.0
+   },
+   "polygon": [
+    [
+     0.0,
+     0.0
+    ],
+    [
+     22.0,
+     0.0
+    ],
+    [
+     22.0,
+     1.0
+    ],
+    [
+     0.0,
+     1.0
+    ]
+   ]
+  },
+  {
+   "id": "wall_01",
+   "kind": "wall",
+   "height": 2.5,
+   "occludes": true,
+   "box": {
+    "cx": 4.75,
+    "cy": 6.0,
+    "sx": 9.5,
+    "sy": 10.0,
+    "yaw": 0.0
+   },
+   "polygon": [
+    [
+     0.0,
+     1.0
+    ],
+    [
+     9.5,
+     1.0
+    ],
+    [
+     9.5,
+     11.0
+    ],
+    [
+     0.0,
+     11.0
+    ]
+   ]
+  },
+  {
+   "id": "wall_02",
+   "kind": "wall",
+   "height": 2.5,
+   "occludes": true,
+   "box": {
+    "cx": 17.25,
+    "cy": 6.0,
+    "sx": 9.5,
+    "sy": 10.0,
+    "yaw": 0.0
+   },
+   "polygon": [
+    [
+     12.5,
+     1.0
+    ],
+    [
+     22.0,
+     1.0
+    ],
+    [
+     22.0,
+     11.0
+    ],
+    [
+     12.5,
+     11.0
+    ]
+   ]
+  },
+  {
+   "id": "wall_03",
+   "kind": "wall",
+   "height": 2.5,
+   "occludes": true,
+   "box": {
+    "cx": 0.5,
+    "cy": 12.5,
+    "sx": 1.0,
+    "sy": 3.0,
+    "yaw": 0.0
+   },
+   "polygon": [
+    [
+     0.0,
+     11.0
+    ],
+    [
+     1.0,
+     11.0
+    ],
+    [
+     1.0,
+     14.0
+    ],
+    [
+     0.0,
+     14.0
+    ]
+   ]
+  },
+  {
+   "id": "wall_04",
+   "kind": "wall",
+   "height": 2.5,
+   "occludes": true,
+   "box": {
+    "cx": 21.5,
+    "cy": 12.5,
+    "sx": 1.0,
+    "sy": 3.0,
+    "yaw": 0.0
+   },
+   "polygon": [
+    [
+     21.0,
+     11.0
+    ],
+    [
+     22.0,
+     11.0
+    ],
+    [
+     22.0,
+     14.0
+    ],
+    [
+     21.0,
+     14.0
+    ]
+   ]
+  },
+  {
+   "id": "wall_05",
+   "kind": "wall",
+   "height": 2.5,
+   "occludes": true,
+   "box": {
+    "cx": 11.0,
+    "cy": 14.5,
+    "sx": 22.0,
+    "sy": 1.0,
+    "yaw": 0.0
+   },
+   "polygon": [
+    [
+     0.0,
+     14.0
+    ],
+    [
+     22.0,
+     14.0
+    ],
+    [
+     22.0,
+     15.0
+    ],
+    [
+     0.0,
+     15.0
+    ]
+   ]
+  }
+ ],
+ "free_rects": [
+  {
+   "id": "arm_w",
+   "box": [
+    1.0,
+    11.0,
+    9.5,
+    14.0
+   ]
+  },
+  {
+   "id": "junction",
+   "box": [
+    9.5,
+    11.0,
+    12.5,
+    14.0
+   ]
+  },
+  {
+   "id": "arm_e",
+   "box": [
+    12.5,
+    11.0,
+    21.0,
+    14.0
+   ]
+  },
+  {
+   "id": "stem",
+   "box": [
+    9.5,
+    1.0,
+    12.5,
+    11.0
+   ]
+  }
+ ],
+ "doors": [],
+ "routes": [
+  {
+   "id": "main",
+   "start": [
+    3.0,
+    12.5
+   ],
+   "goal": [
+    20.0,
+    12.5
+   ],
+   "yaw": 0.0,
+   "length": 17.0,
+   "clearance_min": 1.0
+  }
+ ],
+ "regions": [
+  {
+   "id": "arm_w",
+   "kind": "arm",
+   "box": [
+    1.0,
+    11.0,
+    9.5,
+    14.0
+   ],
+   "hidden": false
+  },
+  {
+   "id": "junction",
+   "kind": "junction",
+   "box": [
+    9.5,
+    11.0,
+    12.5,
+    14.0
+   ],
+   "hidden": false
+  },
+  {
+   "id": "arm_e",
+   "kind": "arm",
+   "box": [
+    12.5,
+    11.0,
+    21.0,
+    14.0
+   ],
+   "hidden": false
+  },
+  {
+   "id": "stem",
+   "kind": "arm",
+   "box": [
+    9.5,
+    1.0,
+    12.5,
+    11.0
+   ],
+   "hidden": true
+  }
+ ]
+}

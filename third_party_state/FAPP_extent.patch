@@ -1,0 +1,32 @@
+--- a/src/mot_mapping/include/mapping_manager.h
++++ b/src/mot_mapping/include/mapping_manager.h
+@@ -3,6 +3,7 @@
+ 
+ #include <chrono>
+ #include <queue>
++#include <unordered_map>
+ // ROS
+ #include <message_filters/subscriber.h>
+ #include <message_filters/sync_policies/approximate_time.h>
+@@ -111,6 +112,11 @@
+   double last_frame_stamp_ = 0.0;
+   double frame_dt_ = 0.02;   // dt used for the velocity measurement of the current frame
+ 
++  // [bf extent patch] see third_party_state/FAPP_extent.patch.  Horizontal extent of the cluster that FAPP last matched to each tracker:
++  // tracker id -> hypot(size x, size y) [m] of the cluster's axis-aligned bounding box (the `size` that FAPP itself measures in
++  // detections[i].size, pcl::getMinMax3D of the DBSCAN cluster).  Read-only side record for the live front end; FAPP itself never uses it.
++  std::unordered_map<int, double> tracker_extent_xy_;
++
+ private:
+   ros::NodeHandle &nh;
+   ros::Timer ekf_predict_timer_, map_pub_timer_;
+--- a/src/mot_mapping/src/mapping_manger.cpp
++++ b/src/mot_mapping/src/mapping_manger.cpp
+@@ -401,6 +401,7 @@
+       trackers[min_index]->update(detections[i].position, 0.5*vel_detect + 0.5*previous_v[min_index] );
+ 
+       matchedPairs.push_back(std::make_pair(i, min_index));
++      tracker_extent_xy_[trackers[min_index]->id] = std::hypot(detections[i].size[0], detections[i].size[1]);   // [bf extent patch]
+ 
+       ObjectState state;
+       state.position = trackers[min_index]->pos();

@@ -10,7 +10,11 @@
   perception block is inlined here for the `ours_*` variants.
 
   Arg `method` selects exactly one of:
-    ours_full | ours_no_clip | ours_no_sam | stage1_only | dodt | fapp | oracle_gt
+    ours_full | ours_no_clip | ours_no_sam | stage1_only | dodt | fapp | oracle_gt | scot_v2
+
+  scot_v2 = SCOT v2 perception only: umap_extract (depth detections, same params
+  as ours_full) + scot_tracker -> /scot/tracks. The adapter (scot_to_tmpc.py), the
+  safety gate and the planner routing live in avoidance_exp.launch.
 
   ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
   ┃ KNOWN-BROKEN METHODS (see group comments below for details):          ┃
@@ -30,6 +34,8 @@
 
   <arg name="rgb_topic" default="/d435/image_raw"/>
   <arg name="aligned_depth_topic" default="/d435/depth/image_raw"/>
+  <!-- scot_v2 only: parameter file of the scot_tracker node ("" = umap/config/scot_tracker.yaml) -->
+  <arg name="scot_tracker_params" default=""/>
 
   <!-- =====================================================================
        ours_full: full DOA perception (umap + coarse + sam + clip + aggregate
@@ -85,6 +91,31 @@
     <node pkg="mpc_nav" type="doa_to_obstacles.py" name="doa_adapter" output="screen">
       <param name="input_topic" value="/rematch/tracker_details"/>
       <param name="max_age" value="1.0"/>
+    </node>
+  </group>
+
+  <!-- =====================================================================
+       scot_v2: SCOT v2 perception. umap_extract (identical params to ours_full)
+       publishes /umap/3D_bounding_boxes (+2D); scot_tracker turns them into
+       /scot/tracks (umap/ScotTrackArray, published every frame, also empty).
+       NO coarse_match, SAM, CLIP, aggregator, detailed_match, pointcloud nodes.
+       Downstream (scot_to_tmpc, safety_gate, planner) is wired in
+       avoidance_exp.launch.
+       ===================================================================== -->
+  <group if="$(eval arg('method') == 'scot_v2')">
+    <rosparam command="load" file="$(find umap)/config/simulation.yaml"/>
+    <rosparam command="load" file="$(arg perception_overrides)" if="$(eval arg('perception_overrides') != '')"/>
+
+    <node pkg="umap" type="umap_extract" name="umap_node" output="screen">
+      <remap from="/camera/aligned_depth_to_color/image_raw" to="$(arg aligned_depth_topic)"/>
+      <remap from="/camera/color/image_raw" to="$(arg rgb_topic)"/>
+    </node>
+
+    <node pkg="umap" type="scot_tracker" name="scot_tracker" output="screen">
+      <rosparam command="load" file="$(find umap)/config/scot_tracker.yaml"
+                unless="$(eval arg('scot_tracker_params') != '')"/>
+      <rosparam command="load" file="$(arg scot_tracker_params)"
+                if="$(eval arg('scot_tracker_params') != '')"/>
     </node>
   </group>
 

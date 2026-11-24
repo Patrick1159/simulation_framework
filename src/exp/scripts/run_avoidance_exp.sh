@@ -53,7 +53,8 @@ if [[ -f "$WS_ROOT/.planner_config" ]]; then
 fi
 
 ALLOWED_SUBSCENES=(pair_crossing front_crossing random_multi corridor occlusion)
-ALLOWED_METHODS=(ours_full ours_no_clip ours_no_sam stage1_only dodt fapp oracle_gt)
+ALLOWED_METHODS=(ours_full ours_no_clip ours_no_sam stage1_only dodt fapp oracle_gt scot_v2)
+ALLOWED_EXPORT_LEVELS=(0a 1a 1b 2a 2b 2c)
 
 # ----- Helpers -----------------------------------------------------------
 log() { printf '[exp] %s\n' "$*" >&2; }
@@ -64,7 +65,7 @@ Usage: run_avoidance_exp.sh --subscene SUB --method M [options]
 
 Required:
   --subscene {pair_crossing|front_crossing|random_multi|corridor}
-  --method   {ours_full|ours_no_clip|ours_no_sam|stage1_only|dodt|fapp|oracle_gt}
+  --method   {ours_full|ours_no_clip|ours_no_sam|stage1_only|dodt|fapp|oracle_gt|scot_v2}
 
 Options:
   --duration SEC          (default: from yaml runner.default_duration)
@@ -84,6 +85,15 @@ Options:
   --use-rviz {true|false} (default: false)
   --gui {true|false}      (default: true)
   --enable-navigation {true|false} (default: true)
+  --export-level L        scot_v2 only (ignored by other methods): scot_to_tmpc export level,
+                          one of 0a 1a 1b 2a 2b 2c (default: 0a). The output dir does not
+                          contain the level: use a different --out-root per level.
+  --record-debug          also record what scot_bench/scripts/render_run.py needs for the debug video:
+                          RGB + depth (image_transport compressed / compressedDepth if the plugins are
+                          installed, else raw + bag lz4), camera_info, umap 2D boxes and 3D boxes (masks
+                          stripped), /scot/appearance_request|result, planner trajectory + T-MPC guidance
+                          markers, GT topics. Default off; all methods. See SUPPLEMENTAL_EXPERIMENTS.md.
+  --debug-image-hz HZ     image rate of --record-debug (default 10; 0 = full camera rate, ~3x the bag size)
   --no-process            (skip process_bag.sh after each run)
   --dry-run               (print commands, do not execute)
   -h|--help               (print this usage and exit 0)
@@ -128,8 +138,11 @@ OUT_ROOT=""
 USE_RVIZ="true"
 GUI="true"
 ENABLE_NAV="true"
+EXPORT_LEVEL="0a"
 NO_PROCESS=0
 DRY_RUN=0
+RECORD_DEBUG=0
+DEBUG_IMAGE_HZ=10
 
 # ----- Argparse ----------------------------------------------------------
 while [[ $# -gt 0 ]]; do
@@ -145,6 +158,9 @@ while [[ $# -gt 0 ]]; do
     --use-rviz)      USE_RVIZ="$2"; shift 2 ;;
     --gui)                GUI="$2"; shift 2 ;;
     --enable-navigation)  ENABLE_NAV="$2"; shift 2 ;;
+    --export-level)  EXPORT_LEVEL="$2"; shift 2 ;;
+    --record-debug)  RECORD_DEBUG=1; shift ;;
+    --debug-image-hz) DEBUG_IMAGE_HZ="$2"; shift 2 ;;
     --no-process)    NO_PROCESS=1; shift ;;
     --dry-run)       DRY_RUN=1; shift ;;
     -h|--help)       usage; exit 0 ;;
@@ -162,6 +178,11 @@ if ! in_list "$SUBSCENE" "${ALLOWED_SUBSCENES[@]}"; then
 fi
 if ! in_list "$METHOD" "${ALLOWED_METHODS[@]}"; then
   log "ERROR: invalid --method '$METHOD' (allowed: ${ALLOWED_METHODS[*]})"
+  exit 2
+fi
+
+if ! in_list "$EXPORT_LEVEL" "${ALLOWED_EXPORT_LEVELS[@]}"; then
+  log "ERROR: invalid --export-level '$EXPORT_LEVEL' (allowed: ${ALLOWED_EXPORT_LEVELS[*]})"
   exit 2
 fi
 
@@ -205,6 +226,38 @@ WARMUP_SEC="$(yaml_get "$CONFIG" "['runner']['warmup_sec']")"
 FREE_DISK_MIN_GB="$(yaml_get "$CONFIG" "['runner']['free_disk_min_gb']")"
 TOPICS="$(python3 -c "import yaml; print(' '.join(yaml.safe_load(open('$CONFIG'))['runner']['rosbag_topics']))")"
 
+# scot_v2 records its own topics in addition to the yaml list (the yaml files are shared
+# with the other methods and stay untouched).
+SCOT_TOPICS="/scot/tracks /scot/perception_ok /scot/safety_stop /scot/tracker_ms /mpc/cmd_vel_raw"
+if [[ "$METHOD" == "scot_v2" ]]; then TOPICS="$TOPICS $SCOT_TOPICS"; fi
+
+# --record-debug: extra topics for scot_bench/scripts/render_run.py (all methods; topics that no node
+# publishes are simply not recorded). Images are throttled (topic_tools) and compressed
+# (image_transport republish) BEFORE recording, so compression runs at DEBUG_IMAGE_HZ, not 30 Hz.
+# /umap/3D_bounding_boxes is recorded through debug_boxes3d_relay.py (/dbg/boxes3d): the raw topic
+# carries one mono8 mask image per box.
+DEBUG_MODE=""
+ROSBAG_OPTS=()
+if [[ "$RECORD_DEBUG" -eq 1 ]]; then
+  if rospack find compressed_image_transport >/dev/null 2>&1 && \
+     rospack find compressed_depth_image_transport >/dev/null 2>&1; then
+    DEBUG_MODE=compressed
+    DEBUG_IMAGE_TOPICS="/dbg/rgb/compressed /dbg/depth/compressedDepth"
+  else
+    DEBUG_MODE=raw
+    DEBUG_IMAGE_TOPICS="/dbg/rgb_raw /dbg/depth_raw"
+    ROSBAG_OPTS=(--lz4)
+    log "WARNING: compressed(_depth)_image_transport not found: recording RAW throttled images with --lz4 (large bags)"
+  fi
+  DEBUG_TOPICS="$DEBUG_IMAGE_TOPICS /d435/camera_info /d435/depth/camera_info /umap/2D_bounding_boxes /dbg/boxes3d \
+/scot/appearance_request /scot/appearance_result \
+/dbg/mpc_planner/planned_trajectory /dbg/mpc_planner/optimized_trajectories \
+/dbg/mpc_planner/guidance_trajectories \
+/pedsim_simulator/simulated_agents /obstacles /mpc/status /mpc/cmd_vel_raw /cmd_vel /scot/safety_stop /scot/perception_ok"
+  # shellcheck disable=SC2086
+  TOPICS="$(printf '%s\n' $TOPICS $DEBUG_TOPICS | awk '!seen[$0]++' | tr '\n' ' ')"
+fi
+
 if [[ -z "$DURATION" ]]; then DURATION="$DEFAULT_DURATION"; fi
 
 DSCENE="$(dyn_scene_for_subscene "$SUBSCENE")"
@@ -213,13 +266,63 @@ log "subscene=$SUBSCENE method=$METHOD dyn_scene=$DSCENE duration=$DURATION repe
 log "config=$ABS_CONFIG"
 log "planner=$PLANNER"
 log "perception_overrides=${ABS_OVERRIDES:-none}"
+if [[ "$METHOD" == "scot_v2" ]]; then log "export_level=$EXPORT_LEVEL"; fi
 log "out_root=$OUT_ROOT"
+if [[ "$RECORD_DEBUG" -eq 1 ]]; then log "record_debug=$DEBUG_MODE image_hz=$DEBUG_IMAGE_HZ"; fi
+
+# Extra roslaunch args, scot_v2 only (empty for every other method => identical command).
+SCOT_LAUNCH_ARGS=()
+SCOT_LAUNCH_DRY=""
+if [[ "$METHOD" == "scot_v2" ]]; then
+  SCOT_LAUNCH_ARGS=("export_level:=$EXPORT_LEVEL")
+  SCOT_LAUNCH_DRY=" export_level:=$EXPORT_LEVEL"
+fi
 
 # ----- Trap to clean up background processes -----------------------------
 LAUNCH_PID=""
 BAG_PID=""
 GOAL_PID=""
+DBG_PIDS=()
+stop_debug_helpers() {
+  local p
+  for p in ${DBG_PIDS[@]+"${DBG_PIDS[@]}"}; do
+    if kill -0 "$p" 2>/dev/null; then kill -INT "$p" 2>/dev/null || true; wait "$p" 2>/dev/null || true; fi
+  done
+  DBG_PIDS=()
+}
+# Throttle the raw camera topics, compress the throttled copies, strip the 3D-box masks.
+start_debug_helpers() {
+  local hz="$DEBUG_IMAGE_HZ"
+  local log="${RUN_DIR:-/dev/null}/debug_helpers.log"
+  local pair
+  # camera images and the planner's marker topics (a full state per message, so dropping is lossless
+  # for a 10 fps video; the T-MPC marker arrays are ~100 kB each at the planner rate)
+  for pair in /d435/image_raw:/dbg/rgb_raw /d435/depth/image_raw:/dbg/depth_raw \
+              /mpc_planner/planned_trajectory:/dbg/mpc_planner/planned_trajectory \
+              /mpc_planner/guidance_constraints/optimized_trajectories:/dbg/mpc_planner/optimized_trajectories \
+              /mpc_planner/guidance_planner/trajectories:/dbg/mpc_planner/guidance_trajectories; do
+    if [[ "$hz" == "0" ]]; then
+      rosrun topic_tools relay "${pair%%:*}" "${pair##*:}" 2>>"$log" &
+    else
+      rosrun topic_tools throttle messages "${pair%%:*}" "$hz" "${pair##*:}" 2>>"$log" &
+    fi
+    DBG_PIDS+=($!)
+  done
+  if [[ "$DEBUG_MODE" == "compressed" ]]; then
+    # best effort (read when the publisher plugin starts): JPEG q85, PNG level 1 (default 9 is slow)
+    rosparam set /dbg/rgb/compressed/jpeg_quality 85 >/dev/null 2>&1 || true
+    rosparam set /dbg/depth/compressedDepth/png_level 1 >/dev/null 2>&1 || true
+    rosrun image_transport republish raw in:=/dbg/rgb_raw compressed out:=/dbg/rgb __name:=dbg_rgb_republish 2>>"$log" &
+    DBG_PIDS+=($!)
+    rosrun image_transport republish raw in:=/dbg/depth_raw compressedDepth out:=/dbg/depth __name:=dbg_depth_republish 2>>"$log" &
+    DBG_PIDS+=($!)
+  fi
+  rosrun sup_exp debug_boxes3d_relay.py __name:=dbg_boxes3d_relay 2>>"$log" &
+  DBG_PIDS+=($!)
+  sleep 2
+}
 cleanup() {
+  stop_debug_helpers
   if [[ -n "${GOAL_PID:-}" ]] && kill -0 "$GOAL_PID" 2>/dev/null; then
     kill -INT "$GOAL_PID" 2>/dev/null || true
     wait "$GOAL_PID" 2>/dev/null || true
@@ -265,12 +368,15 @@ for ((i=1; i<=LOOP_END; i++)); do
     if [[ "$METHOD" == "fapp" ]]; then
       dry_echo "python3 -c 'import obj_state_msgs'  (skip run if missing)"
     fi
-    dry_echo "roslaunch sup_exp avoidance_exp.launch method:=$METHOD dynamic_scene:=$DSCENE config_file:=$ABS_CONFIG use_rviz:=$USE_RVIZ gui:=$GUI enable_navigation:=$ENABLE_NAV scene_seed:=$SEED planner:=$PLANNER auto_goal:=false${ABS_OVERRIDES:+ perception_overrides:=$ABS_OVERRIDES} &"
+    dry_echo "roslaunch sup_exp avoidance_exp.launch method:=$METHOD dynamic_scene:=$DSCENE config_file:=$ABS_CONFIG use_rviz:=$USE_RVIZ gui:=$GUI enable_navigation:=$ENABLE_NAV scene_seed:=$SEED planner:=$PLANNER auto_goal:=false${ABS_OVERRIDES:+ perception_overrides:=$ABS_OVERRIDES}${SCOT_LAUNCH_DRY} &"
     dry_echo "sleep $WARMUP_SEC  # warmup"
     if [[ "$METHOD" == "fapp" ]]; then
       dry_echo "sleep 3  # fapp extra delay (perception init)"
     fi
     case "$METHOD" in
+      scot_v2)
+        dry_echo "wait for >=2 msgs on /scot/perception_ok (tracker + adapter alive); record export_level.txt, scot_tracker.yaml"
+        ;;
       ours_full)
         dry_echo "wait for >=2 msgs on /rematch_statistics_sam and /rematch_statistics_clip (perception warm-up)"
         ;;
@@ -281,7 +387,10 @@ for ((i=1; i<=LOOP_END; i++)); do
         dry_echo "wait for >=2 msgs on /rematch_statistics_clip (perception warm-up; SAM node not launched)"
         ;;
     esac
-    dry_echo "rosbag record -O $RUN_DIR/raw.bag $TOPICS &"
+    if [[ "$RECORD_DEBUG" -eq 1 ]]; then
+      dry_echo "--record-debug ($DEBUG_MODE, ${DEBUG_IMAGE_HZ} Hz): echo mode > $RUN_DIR/record_debug.txt; start helpers: topic_tools throttle/relay: /d435/image_raw -> /dbg/rgb_raw, /d435/depth/image_raw -> /dbg/depth_raw, /mpc_planner/{planned_trajectory,guidance_constraints/optimized_trajectories,guidance_planner/trajectories} -> /dbg/mpc_planner/*$([[ "$DEBUG_MODE" == compressed ]] && echo "; image_transport republish raw->compressed (/dbg/rgb) and raw->compressedDepth (/dbg/depth)"); sup_exp debug_boxes3d_relay.py (/umap/3D_bounding_boxes -> /dbg/boxes3d, masks stripped)"
+    fi
+    dry_echo "rosbag record ${ROSBAG_OPTS[*]:-} -O $RUN_DIR/raw.bag $TOPICS &"
     dry_echo "wait (max 10s) for $RUN_DIR/raw.bag.active (or raw.bag) to appear, then sleep 1  # recording active"
     if [[ "$ENABLE_NAV" == "true" ]]; then
       dry_echo "rosrun sup_exp goal_publisher.py _delay:=0.5 &  # goal published only after recording started"
@@ -305,6 +414,11 @@ for ((i=1; i<=LOOP_END; i++)); do
     echo "$ABS_OVERRIDES" > "$RUN_DIR/perception_overrides.txt"
   else
     echo none > "$RUN_DIR/perception_overrides.txt"
+  fi
+  if [[ "$METHOD" == "scot_v2" ]]; then
+    echo "$EXPORT_LEVEL" > "$RUN_DIR/export_level.txt"
+    _scot_yaml="$(rospack find umap 2>/dev/null)/config/scot_tracker.yaml"
+    [[ -f "$_scot_yaml" ]] && cp "$_scot_yaml" "$RUN_DIR/scot_tracker.yaml" || true
   fi
 
   # Disk check
@@ -334,7 +448,8 @@ for ((i=1; i<=LOOP_END; i++)); do
     scene_seed:="$SEED" \
     planner:="$PLANNER" \
     auto_goal:=false \
-    ${ABS_OVERRIDES:+perception_overrides:="$ABS_OVERRIDES"} &
+    ${ABS_OVERRIDES:+perception_overrides:="$ABS_OVERRIDES"} \
+    ${SCOT_LAUNCH_ARGS[@]+"${SCOT_LAUNCH_ARGS[@]}"} &
   LAUNCH_PID=$!
 
   log "warmup ${WARMUP_SEC}s"
@@ -362,6 +477,12 @@ for ((i=1; i<=LOOP_END; i++)); do
   }
   WARMUP_TOPIC_TIMEOUT_SEC=60
   case "$METHOD" in
+    scot_v2)
+      # No SAM/CLIP. /scot/perception_ok is published by scot_to_tmpc only after the first
+      # /scot/tracks message, so this confirms umap_extract, scot_tracker and the adapter
+      # are alive; the safety gate is open before the goal is published.
+      wait_for_warm_msgs /scot/perception_ok 2 "$WARMUP_TOPIC_TIMEOUT_SEC"
+      ;;
     ours_full)
       wait_for_warm_msgs /rematch_statistics_sam 2 "$WARMUP_TOPIC_TIMEOUT_SEC"
       wait_for_warm_msgs /rematch_statistics_clip 2 "$WARMUP_TOPIC_TIMEOUT_SEC"
@@ -377,9 +498,15 @@ for ((i=1; i<=LOOP_END; i++)); do
       ;;
   esac
 
+  if [[ "$RECORD_DEBUG" -eq 1 ]]; then
+    printf 'mode=%s\nimage_hz=%s\ntopics=%s\n' "$DEBUG_MODE" "$DEBUG_IMAGE_HZ" "$TOPICS" > "$RUN_DIR/record_debug.txt"
+    log "starting debug helpers ($DEBUG_MODE, ${DEBUG_IMAGE_HZ} Hz)"
+    start_debug_helpers
+  fi
+
   # Rosbag
   # shellcheck disable=SC2086
-  rosbag record -O "$RUN_DIR/raw.bag" $TOPICS &
+  rosbag record ${ROSBAG_OPTS[@]+"${ROSBAG_OPTS[@]}"} -O "$RUN_DIR/raw.bag" $TOPICS &
   BAG_PID=$!
 
   # Wait until the bag file exists (rosbag writes raw.bag.active while
@@ -426,6 +553,7 @@ for ((i=1; i<=LOOP_END; i++)); do
   kill -INT "$BAG_PID" 2>/dev/null || true
   wait "$BAG_PID" 2>/dev/null || true
   BAG_PID=""
+  stop_debug_helpers
 
   log "stopping launch (pid=$LAUNCH_PID)"
   kill -INT "$LAUNCH_PID" 2>/dev/null || true

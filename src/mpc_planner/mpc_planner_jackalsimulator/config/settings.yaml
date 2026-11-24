@@ -32,12 +32,16 @@ recording:
 
 deceleration_at_infeasible: 3.0 # [m/s^2] Deceleration when MPC is infeasible
 max_obstacles: 12 # Max. number of dynamic obstacles
-robot_radius: 0.18 # [m] Robot radius
+robot_radius: 0.25 # [m] THE robot disc radius (real robot / Arena entity scot_disc: cylinder R = 0.25 m). Single source: read by the planner constraints,
+                   # the guidance planner (robot_area), the decomp offset, and by the harness (adapter r_robot, map_check, metrics, static channel).
+                   # Was 0.18 (this key) / 0.14 (robot.width / 2, the radius the code actually used for robot_area) before 2026-11-07.
 robot:
-  length: 0.28 # [m]
-  width: 0.28 # [m]
+  length: 0.5 # [m] derived = 2 * robot_radius at start-up (ros1_jackalsimulator.cpp); only used for visualisation
+  width: 0.5 # [m] derived = 2 * robot_radius
   com_to_back: 0.0 # [m] Distance from center of mass to the back of the robot
-obstacle_radius: 0.3 # [m] Radius of obstacles (not used when provided in the obstacle message)
+obstacle_radius: 0.3 # [m] Fallback radius, used ONLY for an obstacle whose message carries no radius (ObstacleGMM.radius <= 0: old publishers / bags).
+                     # Every obstacle the SCOT adapter (scot_to_tmpc.py) exports has its own radius = tracked radius + the stage margin delta
+                     # (about 0.09 m, scot_bridge.chord_margin: pedestrian 0.25 + 0.09 = 0.34 m), so this value is not used in the arena runs.
 
 linearized_constraints:
   add_halfspaces: 0  # Add static constraints in T-MPC (e.g., for road boundaries)
@@ -45,9 +49,11 @@ linearized_constraints:
 scenario_constraints:
   parallel_solvers: 4
 
-decomp:
-  range: 2.0
-  max_constraints: 12
+decomp: # static channel (perception costmap -> DecompUtil half-spaces); rationale: reviews/scot_v2_hyperparameters.md
+  range: 3.0 # [m] half-width/length of the local box around each reference-path segment (virtual walls at +-range)
+  max_constraints: 12 # [-] half-spaces per stage given to the solver (obstacle half-spaces sorted nearest first, then the 4 box sides)
+  margin: 0.05 # [m] extra clearance on top of robot_radius + half a cell (constraints are tangent to obstacle cell centres)
+  costmap_timeout: 1.0 # [s] no costmap newer than this -> the planner has no static data, does not solve and brakes
 
 road:
   two_way: false # Does road go two ways?
@@ -68,9 +74,10 @@ t-mpc:
   warmstart_with_mpc_solution: false # false = use guidance trajectory always, true = use MPC solution if available (recommended: false)
 
 probabilistic:
-  enable: false # Consider uncertainty when it is provided
-  risk: 0.01 # [0-1] Acceptable risk
-  propagate_uncertainty: true # Propagate the received uncertainty over time
+  enable: true # Consider uncertainty when it is provided (obstacles with zero semi-axes stay deterministic)
+  risk: 0.05 # [0-1] Acceptable collision risk per obstacle (SCOT: epsilon, same as risk_epsilon of tracker/adapter).
+             # Mixtures: each mode h gets eps_h = risk / (M_kept * p_h), chi = -2 ln(eps_h).
+  propagate_uncertainty: false # false: the SCOT adapter sends absolute semi-axes (exact CV covariance); true would accumulate twice
 
 weights: # Weights of the MPC, need to correspond to declared weights in the solver
   goal: 10. #10.
@@ -79,7 +86,7 @@ weights: # Weights of the MPC, need to correspond to declared weights in the sol
   velocity: 0.2
   acceleration: 0.34
   angular_velocity: 0.85
-  reference_velocity: 0.3 #1.5
+  reference_velocity: 1.2 # pilot 1.2 m/s (user 2026-11-06); was 0.3
   contour: 0.05
   preview: 0.0
   lag: 0.75

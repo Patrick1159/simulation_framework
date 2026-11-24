@@ -1,0 +1,436 @@
+[
+ {
+  "variant": "P1",
+  "cell": "M2_I2_low_S1",
+  "seed": 1003,
+  "kind": "build",
+  "error": "generation failed (30 outer attempts, 3145 s): attempt 0: I2: 40 attempts failed; last: validator: ped_overlap: peds 101,102 closest 0.00 m < 0.50 m at t=22.65; pair_gap: ped-ped cross 101,102: achieved gap -0.50 m vs designed 1.00 m; counters {'walk:exit_changed': 40, 'route:sink_leg':"
+ },
+ {
+  "variant": "P1",
+  "cell": "M2_I2_low_S1",
+  "seed": 1006,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P1",
+  "cell": "M2_I2_low_S1",
+  "seed": 1007,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P1",
+  "cell": "M2_I2_low_S1",
+  "seed": 1008,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P1",
+  "cell": "M2_I2_low_S1",
+  "seed": 1009,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P1",
+  "cell": "M2_I2_low_S1",
+  "seed": 1010,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P1",
+  "cell": "M2_I2_low_S1",
+  "seed": 1013,
+  "kind": "build",
+  "error": "generation failed (30 outer attempts, 1860 s): attempt 0: I2: 40 attempts failed; last: validator: ped_overlap: peds 101,102 closest 0.03 m < 0.50 m at t=10.35; pair_gap: ped-ped cross 101,102: achieved gap -0.47 m vs designed 0.30 m; counters {'walk:exit_changed': 40, 'walk:source_too_"
+ },
+ {
+  "variant": "P1",
+  "cell": "M2_I2_low_S1",
+  "seed": 1015,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P1",
+  "cell": "M2_I2_low_S1",
+  "seed": 1016,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P1",
+  "cell": "M2_I2_low_S1",
+  "seed": 1017,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P1",
+  "cell": "M2_I2_low_S1",
+  "seed": 1018,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P1",
+  "cell": "M2_I2_low_S1",
+  "seed": 1019,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P1",
+  "cell": "M2_I2_low_S1",
+  "seed": 1020,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P2",
+  "cell": "M2_I2_low_S1",
+  "seed": 1003,
+  "kind": "build",
+  "error": "generation failed (30 outer attempts, 3145 s): attempt 0: I2: 40 attempts failed; last: validator: ped_overlap: peds 101,102 closest 0.00 m < 0.50 m at t=22.65; pair_gap: ped-ped cross 101,102: achieved gap -0.50 m vs designed 1.00 m; counters {'walk:exit_changed': 40, 'route:sink_leg':"
+ },
+ {
+  "variant": "P2",
+  "cell": "M2_I2_low_S1",
+  "seed": 1006,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P2",
+  "cell": "M2_I2_low_S1",
+  "seed": 1007,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P2",
+  "cell": "M2_I2_low_S1",
+  "seed": 1008,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P2",
+  "cell": "M2_I2_low_S1",
+  "seed": 1009,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P2",
+  "cell": "M2_I2_low_S1",
+  "seed": 1010,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P2",
+  "cell": "M2_I2_low_S1",
+  "seed": 1013,
+  "kind": "build",
+  "error": "generation failed (30 outer attempts, 1860 s): attempt 0: I2: 40 attempts failed; last: validator: ped_overlap: peds 101,102 closest 0.03 m < 0.50 m at t=10.35; pair_gap: ped-ped cross 101,102: achieved gap -0.47 m vs designed 0.30 m; counters {'walk:exit_changed': 40, 'walk:source_too_"
+ },
+ {
+  "variant": "P2",
+  "cell": "M2_I2_low_S1",
+  "seed": 1015,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P2",
+  "cell": "M2_I2_low_S1",
+  "seed": 1016,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P2",
+  "cell": "M2_I2_low_S1",
+  "seed": 1017,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P2",
+  "cell": "M2_I2_low_S1",
+  "seed": 1018,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P2",
+  "cell": "M2_I2_low_S1",
+  "seed": 1019,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P2",
+  "cell": "M2_I2_low_S1",
+  "seed": 1020,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P3",
+  "cell": "M2_I4_low_S1",
+  "seed": 1002,
+  "kind": "build",
+  "error": "generation failed (30 outer attempts, 1220 s): attempt 0: I4: 40 attempts failed; last: I4 long: no occluded pass in band [2.8, 12.0) after 400 candidates; counters {'i4:proxy_leaves_free_space': 11456, 'i4:proxy_no_pattern': 3712, 'i4:proxy_dur_0s': 689, 'i4:proxy_out_of_band': 832, 'i"
+ },
+ {
+  "variant": "P3",
+  "cell": "M2_I4_low_S1",
+  "seed": 1005,
+  "kind": "build",
+  "error": "generation failed (30 outer attempts, 661 s): attempt 0: I4: 40 attempts failed; last: I4 long: no occluded pass in band [2.8, 12.0) after 400 candidates; counters {'i4:proxy_leaves_free_space': 13536, 'i4:proxy_dur_0s': 1015, 'i4:proxy_out_of_band': 1055, 'i4:proxy_no_pattern': 1409, "
+ },
+ {
+  "variant": "P3",
+  "cell": "M2_I4_low_S1",
+  "seed": 1007,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P3",
+  "cell": "M2_I4_low_S1",
+  "seed": 1008,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P3",
+  "cell": "M2_I4_low_S1",
+  "seed": 1009,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P3",
+  "cell": "M2_I4_low_S1",
+  "seed": 1010,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P3",
+  "cell": "M2_I4_low_S1",
+  "seed": 1011,
+  "kind": "build",
+  "error": "generation failed (30 outer attempts, 1099 s): attempt 0: I4: 40 attempts failed; last: I4 long: no occluded pass in band [2.8, 12.0) after 400 candidates; counters {'i4:proxy_leaves_free_space': 13261, 'i4:proxy_no_pattern': 1655, 'i4:proxy_dur_0s': 1006, 'i4:proxy_out_of_band': 1084, "
+ },
+ {
+  "variant": "P3",
+  "cell": "M2_I4_low_S1",
+  "seed": 1014,
+  "kind": "build",
+  "error": "generation failed (30 outer attempts, 760 s): attempt 0: I4: 40 attempts failed; last: I4 long: no occluded pass in band [2.8, 12.0) after 400 candidates; counters {'i4:proxy_leaves_free_space': 15973, 'build_fail:I4 long: no occluded pass in band [2.8, 12.0) after 400 candidates': 40,"
+ },
+ {
+  "variant": "P3",
+  "cell": "M2_I4_low_S1",
+  "seed": 1016,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P3",
+  "cell": "M2_I4_low_S1",
+  "seed": 1017,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P3",
+  "cell": "M2_I4_low_S1",
+  "seed": 1018,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P3",
+  "cell": "M2_I4_low_S1",
+  "seed": 1019,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P3",
+  "cell": "M2_I4_low_S1",
+  "seed": 1020,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P4",
+  "cell": "M1_I6_mid_S1",
+  "seed": 1008,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P4",
+  "cell": "M1_I6_mid_S1",
+  "seed": 1009,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P4",
+  "cell": "M1_I6_mid_S1",
+  "seed": 1010,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P4",
+  "cell": "M1_I6_mid_S1",
+  "seed": 1015,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P4",
+  "cell": "M1_I6_mid_S1",
+  "seed": 1016,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P4",
+  "cell": "M1_I6_mid_S1",
+  "seed": 1017,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P4",
+  "cell": "M1_I6_mid_S1",
+  "seed": 1018,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P4",
+  "cell": "M1_I6_mid_S1",
+  "seed": 1019,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P4",
+  "cell": "M1_I6_mid_S1",
+  "seed": 1020,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P5",
+  "cell": "M1_I1_low_S1",
+  "seed": 1004,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P5",
+  "cell": "M1_I1_low_S1",
+  "seed": 1005,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P5",
+  "cell": "M1_I1_low_S1",
+  "seed": 1006,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P5",
+  "cell": "M1_I1_low_S1",
+  "seed": 1007,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P5",
+  "cell": "M1_I1_low_S1",
+  "seed": 1008,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P5",
+  "cell": "M1_I1_low_S1",
+  "seed": 1009,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P5",
+  "cell": "M1_I1_low_S1",
+  "seed": 1010,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P5",
+  "cell": "M1_I1_low_S1",
+  "seed": 1014,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P5",
+  "cell": "M1_I1_low_S1",
+  "seed": 1015,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P5",
+  "cell": "M1_I1_low_S1",
+  "seed": 1016,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P5",
+  "cell": "M1_I1_low_S1",
+  "seed": 1017,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P5",
+  "cell": "M1_I1_low_S1",
+  "seed": 1018,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P5",
+  "cell": "M1_I1_low_S1",
+  "seed": 1019,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ },
+ {
+  "variant": "P5",
+  "cell": "M1_I1_low_S1",
+  "seed": 1020,
+  "kind": "not_attempted",
+  "error": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+ }
+]

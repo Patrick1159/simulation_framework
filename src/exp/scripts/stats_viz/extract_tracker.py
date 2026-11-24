@@ -103,6 +103,7 @@ def extract_and_transform(bag, topic, odom_tfs, static_tfs, force_legacy_camera_
     prev = {}
     world_frame_topic = topic in ("/tracker/dynamic_obstacles", "/obstacles",
                                   "/doa_obstacles", "/rematch/tracker_details",
+                                  "/scot/tracks",
                                   "/onboard_detector/tracked_bboxes",
                                   "/onboard_detector/dynamic_bboxes",
                                   "/states")
@@ -176,6 +177,16 @@ def extract_and_transform(bag, topic, odom_tfs, static_tfs, force_legacy_camera_
                 rows.append([f"{ts:.6f}", td.tracker_id,
                              f"{p[0]:.4f}", f"{p[1]:.4f}",
                              f"{v[0]:.4f}", f"{v[1]:.4f}"])
+        elif hasattr(msg, 'tracks'):
+            # umap/ScotTrackArray (SCOT v2): odom frame, stable track ids. Use the
+            # highest-weight mode (level-0 export = the only mode).
+            for tr in msg.tracks:
+                if not tr.modes:
+                    continue
+                m = max(tr.modes, key=lambda md: md.weight)
+                rows.append([f"{ts:.6f}", tr.id,
+                             f"{m.x[0]:.4f}", f"{m.x[1]:.4f}",
+                             f"{m.x[2]:.4f}", f"{m.x[3]:.4f}"])
         elif hasattr(msg, 'states'):
             # FAPP obj_state_msgs/ObjectsStates has no explicit object ID.
             # Use per-message index as the best available stable identifier.
@@ -310,7 +321,9 @@ def main():
 
     topic = args.topic
     if topic is None:
-        if has_msgs(topics, "/doa_obstacles"):
+        if has_msgs(topics, "/scot/tracks"):
+            topic = "/scot/tracks"
+        elif has_msgs(topics, "/doa_obstacles"):
             topic = "/doa_obstacles"
         elif has_msgs(topics, "/rematch/tracker_details"):
             topic = "/rematch/tracker_details"
@@ -343,6 +356,8 @@ def main():
     bag.close()
 
     print(f"  Raw detections: {len(rows)}")
+    if topic == "/scot/tracks":
+        args.no_cluster = True  # scot_tracker ids are already stable
     if not args.no_cluster:
         rows = cluster_per_frame(rows)
         print(f"  After clustering: {len(rows)}")

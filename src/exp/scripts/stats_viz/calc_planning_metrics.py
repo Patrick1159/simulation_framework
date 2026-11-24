@@ -84,7 +84,9 @@ def load_mpc_status(bag, topic):
 
 
 def message_item_count(msg):
-    for attr in ("obstacles", "trackers", "objects_states", "states", "box_ids"):
+    # "tracks" = umap/ScotTrackArray (/scot/tracks, SCOT v2); listed last so the
+    # attribute lookup order of every older message type is unchanged.
+    for attr in ("obstacles", "trackers", "objects_states", "states", "box_ids", "tracks"):
         if hasattr(msg, attr):
             try:
                 return len(getattr(msg, attr))
@@ -239,6 +241,39 @@ def compute_goal_metrics(odom_rows, goal_x, goal_y, tolerance,
     }
 
 
+SCOT_METHODS = ("scot_v2",)
+
+
+def is_scot_method(method):
+    return bool(method) and str(method) in SCOT_METHODS
+
+
+def bool_series_stats(samples):
+    """samples: list of (t, bool). Returns (n, n_true, n_rising_edges, true_time_fraction).
+
+    The time fraction weights each sample by the time to the next one (the last sample
+    gets zero weight), so it is a duration share, not a message share.
+    """
+    n = len(samples)
+    if n == 0:
+        return 0, 0, 0, float("nan")
+    samples = sorted(samples, key=lambda x: x[0])
+    n_true = sum(1 for _, v in samples if v)
+    edges = sum(1 for i, (_, v) in enumerate(samples)
+                if v and (i == 0 or not samples[i - 1][1]))
+    total = samples[-1][0] - samples[0][0]
+    if total <= 0.0:
+        return n, n_true, edges, float(n_true) / n
+    true_t = sum(samples[i + 1][0] - samples[i][0]
+                 for i in range(n - 1) if samples[i][1])
+    return n, n_true, edges, true_t / total
+
+
+def load_data_series(bag, topic):
+    """(t, msg.data) for every message on a std_msgs topic (Bool / Float32)."""
+    return [(stamp_to_sec(msg, t), msg.data) for _, msg, t in bag.read_messages(topics=[topic])]
+
+
 def infer_method(run_dir):
     """Method name = parent directory of the run dir (.../<method>/run_<i>/).
 
@@ -258,7 +293,10 @@ def compute_validity(metrics, method=None):
     """Return (valid, reasons) for a metrics dict.
 
     Reasons: static, no-planner-obs, planner-obs-always-empty, no-rematch
-    (ours_* only), goal-without-motion.
+    (ours_* only), no-scot-tracks (scot_v2 only), goal-without-motion.
+
+    For scot_v2, `rematch_msgs` holds the number of NON-EMPTY /scot/tracks messages and
+    `planner_obstacle_msgs` the number of non-empty scot adapter outputs (see main()).
     """
     reasons = []
     path = metrics.get("path_length_m")
@@ -275,6 +313,8 @@ def compute_validity(metrics, method=None):
     if (method and str(method).startswith("ours_")
             and (metrics.get("rematch_msgs", 0) or 0) == 0):
         reasons.append("no-rematch")
+    if is_scot_method(method) and (metrics.get("rematch_msgs", 0) or 0) == 0:
+        reasons.append("no-scot-tracks")
     if metrics.get("goal_success") == 1 and static:
         reasons.append("goal-without-motion")
     return (not reasons), reasons
@@ -471,6 +511,8 @@ def main():
     parser.add_argument("--planner-topic", default="/sup_exp/planner_obstacles")
     parser.add_argument("--coarse-topic", default="/tracker/dynamic_obstacles")
     parser.add_argument("--rematch-topic", default="/rematch/tracker_details")
+    parser.add_argument("--scot-topic", default="/scot/tracks",
+                        help="perception topic counted instead of --rematch-topic when the method is scot_v2")
     parser.add_argument("--goal-topic", default="/move_base_simple/goal",
                         help="Goal read from the bag when --goal-x/--goal-y are not given.")
     parser.add_argument("--method", default=None,
@@ -500,6 +542,8 @@ def main():
     args = parser.parse_args()
 
     os.makedirs(args.output_dir, exist_ok=True)
+    method = args.method or infer_method(os.path.abspath(args.output_dir))
+    scot = is_scot_method(method)
     bag = rosbag.Bag(args.bag, "r")
     gt_by_id = load_gt_obstacles(bag, args.gt_topic)
     odom_rows = load_odom(bag, args.odom_topic)
@@ -516,6 +560,14 @@ def main():
     planner_counts = count_topic_items(bag, args.planner_topic)
     coarse_counts = count_topic_items(bag, args.coarse_topic)
     rematch_counts = count_topic_items(bag, args.rematch_topic)
+    perception_topic = args.rematch_topic
+    scot_ok = scot_stop = scot_ms = None
+    if scot:
+        perception_topic = args.scot_topic
+        rematch_counts = count_topic_items(bag, args.scot_topic)
+        scot_ok = load_data_series(bag, "/scot/perception_ok")
+        scot_stop = load_data_series(bag, "/scot/safety_stop")
+        scot_ms = load_data_series(bag, "/scot/tracker_ms")
     bag.close()
 
     clearance_rows = compute_clearance(odom_rows, gt_by_id, args.robot_radius)
@@ -590,9 +642,29 @@ def main():
         "rematch_mean_count": rematch_counts["mean_count"],
         "rematch_max_count": rematch_counts["max_count"],
     }
+    # Method-agnostic perception keys (additive): the topic whose messages count as
+    # "perception reached the planner side". ours_*: /rematch/tracker_details; scot_v2: /scot/tracks.
+    metrics["perception_topic"] = perception_topic
+    metrics["perception_msgs"] = rematch_counts["msgs"]
+    metrics["perception_nonempty_msgs"] = rematch_counts["nonempty_msgs"]
+    if scot:
+        # scot_v2: /scot/tracks is published every frame, also empty, and the adapter republishes
+        # at a fixed rate, so total message counts say nothing. Keep the legacy keys meaningful:
+        # rematch_msgs = non-empty /scot/tracks, planner_obstacle_msgs = non-empty adapter outputs.
+        metrics["rematch_msgs"] = rematch_counts["nonempty_msgs"]
+        metrics["planner_obstacle_msgs"] = planner_counts["nonempty_msgs"]
+        n_ok, n_ok_true, _, ok_frac = bool_series_stats(scot_ok)
+        n_st, n_st_true, stop_edges, stop_frac = bool_series_stats(scot_stop)
+        ms = [v for _, v in scot_ms if math.isfinite(v)]
+        metrics["scot_perception_ok_samples"] = n_ok
+        metrics["scot_perception_ok_time_frac"] = ok_frac
+        metrics["scot_safety_stop_samples"] = n_st
+        metrics["scot_safety_stop_events"] = stop_edges
+        metrics["scot_safety_stop_time_frac"] = stop_frac
+        metrics["scot_tracker_ms_mean"] = finite_mean(ms)
+        metrics["scot_tracker_ms_p95"] = percentile(ms, 0.95)
     metrics.update(goal_metrics)
     metrics["goal_source"] = goal_source
-    method = args.method or infer_method(os.path.abspath(args.output_dir))
     valid, reasons = compute_validity(metrics, method)
     metrics["method"] = method
     metrics["valid"] = valid

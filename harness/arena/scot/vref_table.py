@@ -17,7 +17,7 @@ for D in sys.argv[1:]:
     ev = t.get("labels", {}).get("events", [])
     mot = t.get("mot_visible_gt", {})
     print("== %s run_%s" % (p["scene_id"], D.rstrip("/").split("_")[-1]))
-    print("  valid=%s %s  vref=%s(%s)  validator=%s" % (p["valid"], p.get("invalid_reasons"), p.get("reference_velocity"), p.get("reference_velocity_source"), s.get("validator")))
+    print("  valid=%s coll_ped=%s coll_static=%s %s  vref=%s(%s)  validator=%s" % (p["valid"], p.get("collision_events_ped"), p.get("collision_events_static"), p.get("invalid_reasons"), p.get("reference_velocity"), p.get("reference_velocity_source"), s.get("validator")))
     print("  speed: cruise(mean|v|>0.2)=%s fit=%s p90=%s max=%s mean_overall=%s  t_lag=%s" % (
         g(p, "cruise_speed_mps", "%.2f"), g(p, "fit_speed_mps", "%.2f"), g(p, "cruise_speed_p90_mps", "%.2f"), g(p, "max_speed_mps", "%.2f"), g(p, "mean_speed_mps", "%.2f"), g(p, "t_lag_s", "%.2f")))
     print("  goal_success=%s final_goal_dist=%.2f time_to_goal=%s path=%.1f end_xy=%s" % (p.get("goal_success"), p.get("final_goal_distance_m", -1), g(p, "time_to_goal_s", "%.1f"), p.get("path_length_m", -1), [round(x, 1) for x in p.get("end_xy", [])]))

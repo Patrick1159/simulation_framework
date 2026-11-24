@@ -1,0 +1,194 @@
+<?xml version="1.0"?>
+<!-- scot_disc: TurtleBot3-Burger-type cylindrical differential-drive robot scaled to OUR real robot (user spec 2026-11-07):
+       body = cylinder R = 0.25 m, height 0.50 m; max speed 1.5 m/s; RGB-D camera on the front of the top disc.
+     Based on Arena's `burger` entity (two driven wheels + passive casters, no laser/IMU/GPS here), with the control stack of Arena's
+     `jackal` entity (ros_control diff_drive_controller, odometry from the Gazebo model state: ground truth) so that velocity/acceleration limits are
+     explicit controller parameters (control.yaml).  Primitive geometry only (no meshes).
+     Frames (all get the robot namespace as tf prefix): base_link = model origin on the floor (z = 0 when the robot stands; the
+     planner's disc centre), chassis_link, wheel_*_link, front_laser (frame only, kept because Arena's costmap params name it),
+     rgbd_camera_link (x-forward, = optical centre) and rgbd_camera_optical_frame (z-forward).
+     Camera: optical centre 0.07 m behind the front tangent => x = R - 0.07 = 0.18 m, z = H + 0.05 = 0.55 m, pitch 0 (horizontal). -->
+<robot name="scot_disc" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:property name="PI" value="3.1415926535897931"/>
+
+  <!-- ===== geometry (single source for the disc: R = 0.25 = planner robot_radius, settings.yaml) ===== -->
+  <xacro:property name="R" value="0.25"/>            <!-- body radius [m] -->
+  <xacro:property name="H" value="0.50"/>            <!-- body top above the floor [m] -->
+  <xacro:property name="clearance" value="0.04"/>    <!-- body bottom above the floor [m] -->
+  <xacro:property name="wheel_r" value="0.06"/>      <!-- drive wheel radius [m] -->
+  <xacro:property name="wheel_w" value="0.04"/>
+  <xacro:property name="track" value="0.40"/>        <!-- wheel separation [m] (wheels inside the disc: 0.20 + 0.02 < 0.25) -->
+  <xacro:property name="caster_x" value="0.17"/>     <!-- two passive casters at x = +-0.17 m -->
+  <xacro:property name="caster_r" value="0.02"/>
+  <xacro:property name="cam_x" value="0.18"/>        <!-- R - 0.07 -->
+  <xacro:property name="cam_z" value="0.55"/>        <!-- H + 0.05 -->
+  <!-- ===== inertia: chassis 10 kg solid cylinder (about its centre) ===== -->
+  <xacro:property name="m_body" value="10.0"/>
+  <xacro:property name="body_h" value="${H - clearance}"/>
+  <xacro:property name="Ixx" value="${m_body * (3 * R * R + body_h * body_h) / 12}"/>
+  <xacro:property name="Izz" value="${0.5 * m_body * R * R}"/>
+  <xacro:property name="m_wheel" value="0.5"/>
+
+  <material name="body_grey"><color rgba="0.35 0.35 0.38 1.0"/></material>
+  <material name="wheel_black"><color rgba="0.1 0.1 0.1 1.0"/></material>
+  <material name="cam_dark"><color rgba="0.05 0.05 0.05 1.0"/></material>
+
+  <link name="base_link"/>
+  <joint name="base_link_joint" type="fixed">
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <parent link="base_link"/>
+    <child link="chassis_link"/>
+  </joint>
+
+  <link name="chassis_link">
+    <visual>
+      <origin xyz="0 0 ${clearance + body_h / 2}" rpy="0 0 0"/>
+      <geometry><cylinder radius="${R}" length="${body_h}"/></geometry>
+      <material name="body_grey"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 ${clearance + body_h / 2}" rpy="0 0 0"/>
+      <geometry><cylinder radius="${R}" length="${body_h}"/></geometry>
+    </collision>
+    <inertial>
+      <origin xyz="0 0 ${clearance + body_h / 2}" rpy="0 0 0"/>
+      <mass value="${m_body}"/>
+      <inertia ixx="${Ixx}" ixy="0" ixz="0" iyy="${Ixx}" iyz="0" izz="${Izz}"/>
+    </inertial>
+  </link>
+
+  <!-- drive wheels (axis y) -->
+  <xacro:macro name="wheel" params="side y">
+    <link name="wheel_${side}_link">
+      <visual>
+        <origin xyz="0 0 0" rpy="${PI / 2} 0 0"/>
+        <geometry><cylinder radius="${wheel_r}" length="${wheel_w}"/></geometry>
+        <material name="wheel_black"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="${PI / 2} 0 0"/>
+        <geometry><cylinder radius="${wheel_r}" length="${wheel_w}"/></geometry>
+      </collision>
+      <inertial>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <mass value="${m_wheel}"/>
+        <inertia ixx="${m_wheel * (3 * wheel_r * wheel_r + wheel_w * wheel_w) / 12}" ixy="0" ixz="0"
+                 iyy="${0.5 * m_wheel * wheel_r * wheel_r}" iyz="0"
+                 izz="${m_wheel * (3 * wheel_r * wheel_r + wheel_w * wheel_w) / 12}"/>
+      </inertial>
+    </link>
+    <gazebo reference="wheel_${side}_link">
+      <material>Gazebo/FlatBlack</material>
+      <selfCollide>false</selfCollide>
+      <mu1>1.0</mu1><mu2>1.0</mu2><kp>10000000.0</kp><kd>1.0</kd><fdir1>1 0 0</fdir1>
+    </gazebo>
+    <joint name="wheel_${side}_joint" type="continuous">
+      <parent link="chassis_link"/>
+      <child link="wheel_${side}_link"/>
+      <origin xyz="0 ${y} ${wheel_r}" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+      <limit effort="40" velocity="40"/>
+    </joint>
+    <transmission name="wheel_${side}_trans">
+      <type>transmission_interface/SimpleTransmission</type>
+      <joint name="wheel_${side}_joint"><hardwareInterface>hardware_interface/VelocityJointInterface</hardwareInterface></joint>
+      <actuator name="wheel_${side}_actuator"><mechanicalReduction>1</mechanicalReduction></actuator>
+    </transmission>
+  </xacro:macro>
+  <xacro:wheel side="left" y="${track / 2}"/>
+  <xacro:wheel side="right" y="${-track / 2}"/>
+
+  <!-- passive casters (low-friction spheres, front and back) -->
+  <xacro:macro name="caster" params="name x">
+    <link name="${name}">
+      <collision>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <geometry><sphere radius="${caster_r}"/></geometry>
+      </collision>
+      <inertial>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <mass value="0.05"/>
+        <inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-5" iyz="0" izz="1e-5"/>
+      </inertial>
+    </link>
+    <gazebo reference="${name}">
+      <selfCollide>false</selfCollide>
+      <mu1>0.01</mu1><mu2>0.01</mu2><kp>10000000.0</kp><kd>1.0</kd>
+    </gazebo>
+    <joint name="${name}_joint" type="fixed">
+      <parent link="chassis_link"/>
+      <child link="${name}"/>
+      <origin xyz="${x} 0 ${caster_r}" rpy="0 0 0"/>
+    </joint>
+  </xacro:macro>
+  <xacro:caster name="caster_front_link" x="${caster_x}"/>
+  <xacro:caster name="caster_back_link" x="${-caster_x}"/>
+
+  <!-- frame only (Arena's costmap params name front_laser; there is no laser on this robot) -->
+  <link name="front_laser"/>
+  <joint name="front_laser_joint" type="fixed">
+    <parent link="chassis_link"/>
+    <child link="front_laser"/>
+    <origin xyz="0 0 0.30" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ===== RGB-D camera: front of the top disc, horizontal ===== -->
+  <link name="rgbd_camera_link">
+    <visual>   <!-- body behind the lens plane, visual only (no collision, no inertia) -->
+      <origin xyz="-0.015 0 0" rpy="0 0 0"/>
+      <geometry><box size="0.03 0.09 0.03"/></geometry>
+      <material name="cam_dark"/>
+    </visual>
+  </link>
+  <joint name="rgbd_camera_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="rgbd_camera_link"/>
+    <origin xyz="${cam_x} 0 ${cam_z}" rpy="0 0 0"/>
+  </joint>
+  <link name="rgbd_camera_optical_frame"/>
+  <joint name="rgbd_camera_optical_joint" type="fixed">
+    <parent link="rgbd_camera_link"/>
+    <child link="rgbd_camera_optical_frame"/>
+    <origin xyz="0 0 0" rpy="-1.5707963 0 -1.5707963"/>
+  </joint>
+
+  <gazebo reference="chassis_link">
+    <material>Gazebo/Grey</material>
+    <turnGravityOff>false</turnGravityOff>
+  </gazebo>
+  <gazebo reference="rgbd_camera_link">
+    <material>Gazebo/Black</material>
+    <sensor type="depth" name="rgbd_camera">
+      <always_on>true</always_on>
+      <visualize>false</visualize>
+      <update_rate>15.0</update_rate>
+      <camera>
+        <horizontal_fov>1.5184</horizontal_fov>   <!-- 87 deg (D435 depth), fx = 320 / tan(43.5 deg) = 337.2 px -->
+        <image><width>640</width><height>480</height><format>R8G8B8</format></image>
+        <clip><near>0.1</near><far>10.0</far></clip>
+      </camera>
+      <plugin name="rgbd_camera_controller" filename="libgazebo_ros_openni_kinect.so">
+        <alwaysOn>true</alwaysOn>
+        <updateRate>15.0</updateRate>
+        <cameraName>rgbd</cameraName>
+        <imageTopicName>rgb/image_raw</imageTopicName>
+        <cameraInfoTopicName>rgb/camera_info</cameraInfoTopicName>
+        <depthImageTopicName>depth/image_raw</depthImageTopicName>
+        <depthImageCameraInfoTopicName>depth/camera_info</depthImageCameraInfoTopicName>
+        <pointCloudTopicName>depth/points</pointCloudTopicName>
+        <frameName>rgbd_camera_optical_frame</frameName>
+        <pointCloudCutoff>0.1</pointCloudCutoff>
+        <pointCloudCutoffMax>10.0</pointCloudCutoffMax>
+        <distortionK1>0</distortionK1><distortionK2>0</distortionK2><distortionK3>0</distortionK3>
+        <distortionT1>0</distortionT1><distortionT2>0</distortionT2>
+        <baseline>0.05</baseline>
+        <Cx>0</Cx><Cy>0</Cy><focalLength>0</focalLength>
+        <hackBaseline>0</hackBaseline>
+      </plugin>
+    </sensor>
+  </gazebo>
+
+  <gazebo>
+    <plugin name="gazebo_ros_control" filename="libgazebo_ros_control.so"/>
+  </gazebo>
+</robot>

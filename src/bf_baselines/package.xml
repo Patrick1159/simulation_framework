@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<package format="2">
+  <name>bf_baselines</name>
+  <version>0.1.0</version>
+  <description>Offline replay loggers for the native DODT (onboard_detector) and FAPP (mot_mapping) pipelines (baseline fail-rate study, SCOT resubmission).</description>
+  <maintainer email="none@example.com">scot</maintainer>
+  <license>TODO</license>
+  <buildtool_depend>catkin</buildtool_depend>
+  <depend>roscpp</depend>
+  <depend>rospy</depend>
+  <depend>sensor_msgs</depend>
+  <depend>nav_msgs</depend>
+  <depend>cv_bridge</depend>
+  <depend>message_filters</depend>
+  <depend>pcl_conversions</depend>
+  <depend>onboard_detector</depend>
+  <depend>obj_state_msgs</depend>
+  <depend>umap</depend>
+  <exec_depend>pointcloud_generator</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+</package>

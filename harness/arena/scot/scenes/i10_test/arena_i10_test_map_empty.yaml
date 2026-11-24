@@ -1,0 +1,32 @@
+scenario_id: arena_i10_test_map_empty
+world: map_empty
+seed: 1
+duration: 20.0
+dt: 0.05
+robot:
+  start: [-1.0, -10.0, 1.5707963267948966]
+  goal: [-1.0, 6.0]
+  radius: 0.25
+camera: {h_fov_deg: 87.0, min_depth: 0.3, max_depth: 7.0, min_range: 0.3, max_range: 7.0}
+limits: {v_max: 2.0, a_max: 2.0}
+map_bounds: null
+occluders: []
+pedestrians:
+- id: 1
+  skin: arena_actor1
+  radius: 0.25
+  trajectory: {type: waypoints, points: [[-7.0, 1.0], [5.0, 1.0]], speed: 1.0, t_start: 0.0, dwell: false}
+- id: 2
+  skin: ''
+  radius: 0.2828
+  kind: box
+  size: [0.4, 0.4, 0.3]
+  color: [0.8, 0.2, 0.2, 1.0]
+  trajectory: {type: waypoints, points: [[1.5, -2.0], [-4.5, -2.0]], speed: 0.5, t_start: 0.0, dwell: false}
+design: {note: I10 integration test, one person + one 0.4 m box crossing at 0.5 m/s}
+arena:
+  offset: [15.0, 12.0]
+  map: map_empty
+  world: map_empty
+  dummy_goal: [30.0, 1.0]
+  note: robot/pedestrian coordinates are local; world = local + offset; map frame = world frame

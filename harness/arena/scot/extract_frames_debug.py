@@ -1,7 +1,7 @@
 import rosbag, sys, numpy as np, cv2
 bag, out = sys.argv[1], sys.argv[2]; tt = [float(x) for x in sys.argv[3:]]
 b = rosbag.Bag(bag); t0 = b.get_start_time()
-want = {"rgb": "/jackal/rgbd/rgb/image_raw/compressed", "depth": "/jackal/rgbd/depth/cdepth/compressedDepth"}
+want = {"rgb": "/scot_disc/rgbd/rgb/image_raw/compressed", "depth": "/scot_disc/rgbd/depth/cdepth/compressedDepth"}
 got = {}
 for topic, m, ts in b.read_messages(topics=list(want.values())):
     s = ts.to_sec() - t0

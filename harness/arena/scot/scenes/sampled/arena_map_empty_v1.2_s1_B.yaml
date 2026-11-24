@@ -11,7 +11,7 @@ robot:
   goal:
   - -1.0
   - 6.0
-  radius: 0.3
+  radius: 0.25
 camera:
   h_fov_deg: 87.0
   min_depth: 0.3
@@ -85,6 +85,7 @@ pedestrians:
     type: crossing
     crossing: c1
     role: 0
+    pre_roll: 1.5
 - id: 102
   skin: arena_actor2
   radius: 0.25
@@ -139,8 +140,11 @@ sampled:
   - arena_actor2
   - arena_actor2
   duration: 20.5
+  pre_roll:
+    '101': 1.5
+    '102': 0.0
   map_ok: true
-  map_min_clearance_ped_path: 8.3
+  map_min_clearance_ped_path: 6.9
   t_leave_map: null
   occlusion_target: blocking
   nominal_occlusion_s_all:

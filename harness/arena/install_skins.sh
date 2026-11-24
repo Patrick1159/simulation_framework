@@ -1,0 +1,1 @@
+scot/skins/install_skins.sh

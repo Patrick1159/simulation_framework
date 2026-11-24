@@ -5,6 +5,7 @@
 #include <mpc_planner_types/module_data.h>
 
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace RosTools
@@ -25,6 +26,9 @@ namespace MPCPlanner
     {
         Trajectory trajectory;
         bool success{false};
+        int exit_flag{-1};      /// solver exit flag of the last solve (1 = success, see Solver::explainExitFlag); -1: no solve (data not ready)
+        std::string exit_text;  /// Solver::explainExitFlag(exit_flag) (empty when no solve)
+        GuidanceDiag guidance;  /// T-MPC guidance / parallel-solver diagnostics of this cycle (logging only, never read by the control)
 
         PlannerOutput(double dt, int N) : trajectory(dt, N) {}
 

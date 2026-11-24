@@ -1,0 +1,40 @@
+<launch>
+  <!-- LIVE FAPP front end: the chain of fapp.launch (camera_pose.py -> pointcloud_generator processor -> mot_mapping) with the
+       fapp_live node = FAPP's own tracker sources built with third_party_state/FAPP_rate.patch, additionally publishing
+       umap/ScotTrackArray on /frontend/tracks (the trackers matched in each callback = /states, per sensor frame, cloud stamp).
+       rate_correct:=true (default): the hard-coded 0.02 s of FAPP's velocity measurement / EKF predict is the actual frame interval
+       (variant "fapp_rate" of baseline_failrate/ports/port_fapp.py); false = native FAPP timing.
+       floor_z (REQUIRED): z of the floor in the map frame (see dodt_live.launch); static_ground_z_max = floor_z + 0.05 (v1 value).
+       csv_prefix: if non-empty also write the logger CSVs (<prefix>_native.csv, _frames.csv, _states.csv, _diag.txt). -->
+  <arg name="floor_z"/>
+  <arg name="rate_correct" default="true"/>
+  <arg name="frame_id" default="odom"/>
+  <arg name="tracks_topic" default="/frontend/tracks"/>
+  <arg name="csv_prefix" default=""/>
+
+  <node pkg="pointcloud_generator" type="camera_pose.py" name="d435_pose" output="screen">
+    <param name="parent_frame_id" value="map"/>   <!-- ARENA: map == scot_disc/odom (static identity) -->
+    <param name="child_frame_id" value="scot_disc/rgbd_camera_optical_frame"/>
+  </node>
+  <node pkg="bf_baselines" type="dummy_color.py" name="bf_dummy_color" output="screen"/>
+
+  <node pkg="pointcloud_generator" type="processor" name="camera_node" output="screen">
+    <rosparam file="$(find bf_baselines)/config/pcgen_arena.yaml" command="load"/>
+    <param name="pointcloud_generate/static_ground_z_max" value="$(eval round(float(arg('floor_z')) + 0.05, 3))"/>
+    <remap from="/RED/pointcloud_process/camera_pose" to="/camera/current_pose"/>
+    <remap from="/RED/pointcloud_process/odom" to="/scot_disc/odom"/>
+    <remap from="/RED/pointcloud_process/depth_image" to="/scot_disc/rgbd/depth/image_raw"/>
+  </node>
+
+  <node pkg="bf_baselines" type="fapp_live" name="mapping_node" output="screen">
+    <rosparam file="$(find bf_baselines)/config/fapp_mapping_arena.yaml" command="load"/>
+    <param name="rate_correct" value="$(arg rate_correct)"/>
+    <param name="publish_tracks" value="true"/>
+    <param name="tracks_topic" value="$(arg tracks_topic)"/>
+    <param name="frame_id" value="$(arg frame_id)"/>
+    <param name="csv_log" value="$(eval arg('csv_prefix') != '')"/>
+    <param name="out_prefix" value="$(arg csv_prefix)"/>
+    <remap from="/map_generator/obj_cloud" to="/RED/pointcloud_process/pointcloud"/>
+    <remap from="/drone_0_visual_slam/odom" to="/scot_disc/odom"/>
+  </node>
+</launch>

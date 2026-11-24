@@ -85,6 +85,10 @@ namespace MPCPlanner
         double radius;
         ObstacleType type{ObstacleType::DYNAMIC};
 
+        /** Per-obstacle acceptable risk for GAUSSIAN predictions (SCOT mixture risk allocation).
+         *  Negative = not set, modules fall back to CONFIG["probabilistic"]["risk"]. */
+        double risk{-1.0};
+
         Prediction prediction;
 
         DynamicObstacle(int _index, const Eigen::Vector2d &_position, double _angle, double _radius, ObstacleType _type = ObstacleType::DYNAMIC);

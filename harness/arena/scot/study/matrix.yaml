@@ -1,0 +1,150 @@
+# Scene matrix of the large-scale Arena closed-loop study (scenes_spec.md FINAL matrix, scene_build_plan.md 7.1; phase 2).
+# 36 cells x 10 seeds. make_study_scenes.py reads this file; everything that changes a scene is here (and in the skin table, which is a separate input).
+version: 1
+master_seed: 20261122
+seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+start_mode: progress             # decision 2026-11-21/22: robot-progress trigger for all study scenes (study.start_mode)
+vref: 1.2
+t_lag: 0.75
+lighting: lit
+ref_path: global
+duration_rule: "ceil((t_lag + route/vref + 12) / 0.05) * 0.05 + 3.0"      # D14 + 3 s slack for progress-mode group delay (plan 7.1); the queue passes the same number
+duration_slack_s: 3.0
+job_timeout_s: 480               # wall-clock limit per (cell, seed) build; a timeout is a reported failure, never a silent resample
+outer_attempts: 2                # fresh layout + fresh pedestrian rng stream per outer attempt (rng = [master, crc32(id), seed, attempt]); the attempt used is in the manifest
+inner_attempts: 40               # make_scene retries per outer attempt (a failing draw is cheap; a layout draw on M2 costs 5-17 s)
+
+maps:
+  M1: {name: scot_m1_corridor, floor_z: 0.0}
+  M2: {name: scot_m2_rackhall, floor_z: 0.0}
+  M3: {name: scot_m3_office,   floor_z: 0.0}
+  M4: {name: scot_m4_tjunction, floor_z: 0.0}
+
+density_bands: {low: [1, 3], mid: [4, 8], high: [9, 15]}
+
+# Static layouts. S1 everywhere (mixed height classes, 2 designated near-route objects = 1 low + 1 pole, counts include them). S2 = S1 partner + the same
+# number of extra objects (2x), only in the four M2 comparison cells. Counts are per map (free-area scaled, engineering default; M2 = plan D5).
+static:
+  counts:
+    M1: {low: 3, mid: 2, tall: 2, pole: 2}
+    M2: {low: 2, mid: 1, tall: 1, pole: 2}      # 6 objects: the 4 m main aisle is the only free space for clutter; S2 = 12 (9 objects did not fit once S2 doubles them)
+    M3: {low: 3, mid: 2, tall: 2, pole: 2}
+    M4: {low: 2, mid: 2, tall: 2, pole: 2}
+  near_route: {low: 1, pole: 1}
+  # Objects may sit on the route (the reference path now comes from a global planner): the 2 designated near-route objects of every scene do (0-0.6 m).
+  # Laptop test: with low/mid objects ALLOWED anywhere (keepout 0) 14 of 18 builds failed on straight-line blockage in M2-M4; 0.9 m (plan value) is infeasible in the 4 m main aisle of M2 (no layout in 40 attempts), so every layout object keeps 0.45 m from the route (edge to centre line, 0.2 m beside the robot disc; 0.6 m left no layout in M2 either).
+  # tall objects (h >= 1.5 m, also copied into scn.occluders) and poles keep 0.6 m from the nominal route so that the nominal camera is not inside an
+  # occluder (change here).
+  route_keepout_m: {low: 0.45, mid: 0.45, tall: 0.45, pole: 0.45}   # layout stage 1 (tall, pole) uses the larger of its two, stage 2 (low, mid) likewise
+  near_route_range_relaxed_m: [0.0, 1.5]   # used from layout draw `near_relax_after_draws` on, when the pedestrian paths leave no spot within 0.6 m of the route (flag study.near_route_relaxed)
+  near_relax_after_draws: 2
+  near_route_range_m: [0.0, 0.6]   # the 2 designated near-route objects (1 low, 1 pole) are within 0.6 m of the route, 0 = ON it
+  keepout_inflate_regions_m: 0.4   # hidden regions (pockets, aisles, rooms, stem) + door mouths stay free of clutter, so every pedestrian source keeps its way out
+  keepout_inflate_doors_m: 0.6
+  s2_factor: 2
+  layout_tries_per_object: 150
+  layout_max_attempts: 20
+
+# Occlusion bands (I4, I9): scene_stats.occlusion_bands from the front-end coast times scene_stats.COAST_S. "long" would be [7.9, 12) s. The laptop probe
+# (phase2_report.md section 3) shows that no standing or walking person can be blocked in the nominal FOV that long on these maps (best standing run
+# 2.75-3.75 s, M3 5.7 s at the map edge), so long falls back to the longest achievable blocked time: [scot_min, 12) = [2.8, 12) s.
+occlusion:
+  coast_s: {dodt: 0.0, fapp_n1: 1.4, fapp_n3: 0.47, scot_min: 2.8, scot_max: 7.9}
+  long_lower: scot_min           # scot_min (fallback, current) | scot_max (strict, infeasible)
+  allow_hidden_dwell: false
+
+# I6 high: relaxed undesignated-pedestrian robustness rule (group shifts +-1.5 s, i.e. +-3 s between any two groups) and the label is kept with the achieved
+# in-view level reported. mid keeps the plan rule (+-3 s per group).
+robustness:
+  default_shift_set_s: [-3.0, -1.5, 0.0, 1.5, 3.0]
+  i6_high_shift_set_s: [-1.5, 0.0, 1.5]
+
+# Crossing points of I2 / I5-cross tied to the side pockets / door mouths / rack aisles of the map (structure.json hidden regions).
+anchored_crossing_maps: [M1, M2, M3, M4]   # (was M1 only; the exit leg problem below is solved by exit_along)
+anchored_lead_m: [2.5, 4.0]    # robot lead [m] to an anchored I2 crossing point (plan: U(3,5)); the hidden source of a narrow map needs the time (laptop: 0 of 80 attempts built in M2 with 3-5 m)
+anchor_min_s: {M2: 10.5}       # rack aisles at progress < 10.5 m are too close to the start for a hidden source to arrive (source_too_far_for_T in every candidate)
+open_crossing: {M3: [lobby], M4: [junction, arm_e]}
+open_only_maps: [M3]            # M3: the door anchors (rooms) leave no free approach line for a pair (line_not_free in every candidate), the lobby does
+open_exit_along_maps: [M4]      # the 3 m bar of M4 has no free line across it: the pair of an open crossing leaves along the bar (T-merge)
+d_in_m: {M4: 1.0}               # straight approach leg [m] of an anchored walk (default 2.0): in the 3 m bar an approach at 30-60 deg off the lateral needs <= 1 m   # I2 crossing points drawn in the open region (real crossing) with the pockets / doors / stem as alternatives (decision: brief_phase2b)
+exit_along_maps: [M2, M3, M4]   # narrow passages (3-4 m): crossing pairs / crossing I5 / crossing I10 walk off ALONG the route after the meeting point (M1, 6 m, crosses straight)
+# (history) # M2 (4 m aisle) and M3 (3 m corridor) leave no 2.5 m exit leg behind a crossing at an aisle mouth / door: free crossing points there (laptop test)
+
+# Shortest free exit leg behind the meeting point of an anchored walk (study_primitives default 2.5 m). Narrow maps need less: a 4 m rack aisle / 3 m corridor
+# has no 2.5 m free line across it; the pedestrian then turns in place at the end of the leg and walks back (designed dwell, as for every route end).
+min_exit_m: {M1: 1.8, M2: 1.2, M3: 1.2, M4: 1.2}
+
+# Route extension (phase 2b): a pedestrian whose script ends before the scene does walks on to far waypoint-graph nodes (>= 3 m from the meeting point and from what it
+# walked) instead of retracing its last leg, so a pair that met does not meet again. retrace = the old behaviour of C's realize.
+route_extension: sink
+# Builders query the clearance field ~10^5 times per scene (graph, free lines, string pulling): structure polygons come from a once-per-map raster distance transform (0.025 m,
+# error <= ~0.02 m); the study checks (check_scene, check_study) still use the exact polygon distances, so a scene that passes them passes exactly.
+fast_clearance: true
+
+# Background persons (density bands mid / high, I6 flow): in-view candidates enter no earlier than t_in_min [s] (earlier ones cannot have a hidden source in time), on lanes 1 m apart
+# (the +-6 s relative-shift gap rule rejects almost every free-lateral candidate in a 6 m corridor), up to max_cand candidates per attempt; I6 has its own limit per band.
+background: {t_in_min: 3.5, lanes: true, window_s: 3.0, axis_only: true, max_cand: 300, i6_max_cand: {mid: 300, high: 600}}
+# window_s: every background candidate of a scene enters the view inside one 3 s window (centre drawn per attempt): level 4 in 5 candidates / 2 s instead of 880 candidates / 190 s (M1 I6 mid, laptop)
+inner_attempts_mid: 8            # a mid / high attempt already costs up to max_cand candidates
+
+# Order of pedestrians and clutter: pedestrians first, clutter drawn around their paths (>= 0.45 m), full checks on the result. Exception: interactions listed
+# here need the layout first (I4: the occluders are tall S1 objects and racks; the pedestrian then walks around the objects, as the waypoint graph is built on them).
+clutter_first_interactions: [I4]
+
+# I3 walking direction per map (alternating over seed pairs); a 4 m rack aisle has no free perpendicular line for a hidden group
+i3_modes: {M1: [against, across], M2: [against], M3: [against, across], M4: [against, across]}
+
+# Skins: a separate input (--skins file.json overrides). status placeholder = the two stock actor skins, "similar" = the same skin id.
+skins:
+  status: placeholder
+  pool: [arena_actor1, arena_actor2]
+  similar: {arena_actor1: arena_actor1, arena_actor2: arena_actor2}
+
+frontends: [gt, scot, dodt, fapp]
+# Per-front-end run flags (rotation order of the queue: per scene the list is rotated by the scene index, D15).
+frontend_args:
+  gt:   "--frontend gt --export-level det"
+  dodt: "--frontend dodt --export-level det"
+  fapp: "--frontend fapp --export-level det"
+  scot: "--frontend scot --export-level 0a"      # UNVERIFIED: --export-variant / SCOT argument set of the main study is the coordinator's to fill
+common_args: "--ref-path global --vref 1.2 --lighting lit"
+scene_dir_in_container: /scripts/scenes/study_v1
+
+# cells: id, map, interaction, density (in-view band), static level. dyn = the cell whose pedestrian stream an S2 cell shares (its S1 partner).
+cells:
+  - {id: M1_I1_low_S1,  map: M1, int: I1, dens: low,  static: S1}
+  - {id: M1_I2_low_S1,  map: M1, int: I2, dens: low,  static: S1}
+  - {id: M1_I2_mid_S1,  map: M1, int: I2, dens: mid,  static: S1}
+  - {id: M1_I3_low_S1,  map: M1, int: I3, dens: low,  static: S1}
+  - {id: M1_I5_low_S1,  map: M1, int: I5, dens: low,  static: S1}
+  - {id: M1_I6_mid_S1,  map: M1, int: I6, dens: mid,  static: S1}
+  - {id: M1_I6_high_S1, map: M1, int: I6, dens: high, static: S1}
+  - {id: M2_I1_low_S1,  map: M2, int: I1, dens: low,  static: S1}
+  - {id: M2_I2_low_S1,  map: M2, int: I2, dens: low,  static: S1}
+  - {id: M2_I2_mid_S1,  map: M2, int: I2, dens: mid,  static: S1}
+  - {id: M2_I3_low_S1,  map: M2, int: I3, dens: low,  static: S1}
+  - {id: M2_I3_mid_S1,  map: M2, int: I3, dens: mid,  static: S1}
+  - {id: M2_I4_low_S1,  map: M2, int: I4, dens: low,  static: S1}
+  - {id: M2_I4_mid_S1,  map: M2, int: I4, dens: mid,  static: S1}
+  - {id: M2_I5_low_S1,  map: M2, int: I5, dens: low,  static: S1}
+  - {id: M2_I5_mid_S1,  map: M2, int: I5, dens: mid,  static: S1}
+  - {id: M2_I6_mid_S1,  map: M2, int: I6, dens: mid,  static: S1}
+  - {id: M2_I6_high_S1, map: M2, int: I6, dens: high, static: S1}
+  - {id: M2_I2_low_S2,  map: M2, int: I2, dens: low,  static: S2, dyn: M2_I2_low_S1}
+  - {id: M2_I2_mid_S2,  map: M2, int: I2, dens: mid,  static: S2, dyn: M2_I2_mid_S1}
+  - {id: M2_I4_low_S2,  map: M2, int: I4, dens: low,  static: S2, dyn: M2_I4_low_S1}
+  - {id: M2_I4_mid_S2,  map: M2, int: I4, dens: mid,  static: S2, dyn: M2_I4_mid_S1}
+  - {id: M2_I10robot_low_S1, map: M2, int: I10, dens: low, static: S1, kind: robot}
+  - {id: M2_I10cart_low_S1,  map: M2, int: I10, dens: low, static: S1, kind: cart}
+  - {id: M2_I10box_low_S1,   map: M2, int: I10, dens: low, static: S1, kind: box}
+  - {id: M3_I1_low_S1,  map: M3, int: I1, dens: low,  static: S1}
+  - {id: M3_I2_low_S1,  map: M3, int: I2, dens: low,  static: S1}
+  - {id: M3_I4_low_S1,  map: M3, int: I4, dens: low,  static: S1}
+  - {id: M3_I4_mid_S1,  map: M3, int: I4, dens: mid,  static: S1}
+  - {id: M3_I5_low_S1,  map: M3, int: I5, dens: low,  static: S1}
+  - {id: M3_I6_mid_S1,  map: M3, int: I6, dens: mid,  static: S1}
+  - {id: M3_I10mixed_low_S1, map: M3, int: I10mixed, dens: low, static: S1}
+  - {id: M4_I2_low_S1,  map: M4, int: I2, dens: low,  static: S1}
+  - {id: M4_I9short_low_S1,  map: M4, int: I9, dens: low, static: S1, level: short}
+  - {id: M4_I9medium_low_S1, map: M4, int: I9, dens: low, static: S1, level: medium}
+  - {id: M4_I9long_low_S1,   map: M4, int: I9, dens: low, static: S1, level: long}

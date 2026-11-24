@@ -27,7 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import map_check as mc  # noqa: E402
 
 FX, CX, CY = 337.2, 320.5, 240.5
-OPT = "jackal/rgbd_camera_optical_frame"
+OPT = "scot_disc/rgbd_camera_optical_frame"
 
 
 def img_to_np(m):
@@ -50,6 +50,7 @@ def main():
     ap.add_argument("--sx", type=float, required=True)
     ap.add_argument("--sy", type=float, required=True)
     ap.add_argument("--phase-secs", type=float, default=10.0)
+    ap.add_argument("--save-raw", action="store_true", help="also write rgb.npy (uint8 HxWx3) and depth.npy (float32 m) of the captured frame (render backend comparison)")
     a, _ = ap.parse_known_args([x for x in sys.argv[1:] if not x.startswith("__")])
     rospy.init_node("arena_world_probe")
     res = {"map": a.map}
@@ -76,20 +77,20 @@ def main():
         w0, s0 = time.time(), rospy.Time.now().to_sec()
         time.sleep(secs)
         w1, s1 = time.time(), rospy.Time.now().to_sec()
-        phases[name] = {"wall_s": w1 - w0, "sim_s": s1 - s0, "rtf": (s1 - s0) / (w1 - w0),
+        phases[name] = {"wall_t0": w0, "wall_t1": w1, "wall_s": w1 - w0, "sim_s": s1 - s0, "rtf": (s1 - s0) / (w1 - w0),
                         "depth_hz_wall": (cnt["depth"] - c0["depth"]) / (w1 - w0), "depth_hz_sim": (cnt["depth"] - c0["depth"]) / max(1e-6, s1 - s0),
                         "rgb_hz_wall": (cnt["rgb"] - c0["rgb"]) / (w1 - w0), "rgb_hz_sim": (cnt["rgb"] - c0["rgb"]) / max(1e-6, s1 - s0)}
     phase("idle", a.phase_secs)
-    sd = rospy.Subscriber("/jackal/rgbd/depth/image_raw", Image, on_d, queue_size=1, buff_size=2 ** 24)
+    sd = rospy.Subscriber("/scot_disc/rgbd/depth/image_raw", Image, on_d, queue_size=1, buff_size=2 ** 24)
     time.sleep(2.0)
     phase("depth", a.phase_secs)
-    sr = rospy.Subscriber("/jackal/rgbd/rgb/image_raw", Image, on_r, queue_size=1, buff_size=2 ** 24)
+    sr = rospy.Subscriber("/scot_disc/rgbd/rgb/image_raw", Image, on_r, queue_size=1, buff_size=2 ** 24)
     time.sleep(2.0)
     phase("depth+rgb", a.phase_secs)
     sd.unregister()
     time.sleep(1.0)
     phase("rgb", a.phase_secs)
-    sd = rospy.Subscriber("/jackal/rgbd/depth/image_raw", Image, on_d, queue_size=1, buff_size=2 ** 24)
+    sd = rospy.Subscriber("/scot_disc/rgbd/depth/image_raw", Image, on_d, queue_size=1, buff_size=2 ** 24)
     res["phases"] = phases
     rospy.loginfo("phases %s", json.dumps({k: round(v["rtf"], 3) for k, v in phases.items()}))
 
@@ -141,7 +142,7 @@ def main():
     rospy.Timer(rospy.Duration(0.05), pub_agents)
     time.sleep(4.0)
     last.clear()
-    sr = rospy.Subscriber("/jackal/rgbd/rgb/image_raw", Image, on_r, queue_size=1, buff_size=2 ** 24)
+    sr = rospy.Subscriber("/scot_disc/rgbd/rgb/image_raw", Image, on_r, queue_size=1, buff_size=2 ** 24)
     t0 = time.time()
     while ("rgb" not in last or "depth" not in last) and time.time() - t0 < 20:
         time.sleep(0.1)
@@ -156,6 +157,9 @@ def main():
                   "frac_luma_lt_20": float((lum < 20).mean()), "frac_luma_gt_235": float((lum > 235).mean()),
                   "depth_valid_frac": float((dep > 0).mean()), "depth_median_m": float(np.median(dep[dep > 0])) if (dep > 0).any() else None}
     PImage.fromarray(rgb).save(os.path.join(a.out, "rgb.png"))
+    if a.save_raw:
+        np.save(os.path.join(a.out, "rgb.npy"), np.ascontiguousarray(rgb))
+        np.save(os.path.join(a.out, "depth.npy"), dep)
     dv = np.clip(dep / 7.0 * 255, 0, 255).astype(np.uint8)
     PImage.fromarray(dv).save(os.path.join(a.out, "depth.png"))
     boxed = PImage.fromarray(rgb.copy())
@@ -191,7 +195,7 @@ def main():
     # ---- map <-> world alignment: rotate in place (8 views of 45 deg) and compare the depth of the image centre rows with a ray cast in the
     #      occupancy map from the camera pose (open maps: most views see no wall within 6.5 m, then they do not count)
     from geometry_msgs.msg import Twist
-    cpub = rospy.Publisher("/jackal/cmd_vel", Twist, queue_size=1)
+    cpub = rospy.Publisher("/scot_disc/cmd_vel", Twist, queue_size=1)
 
     def cam_yaw():
         tt = buf.lookup_transform("map", OPT, rospy.Time(0), rospy.Duration(2.0))

@@ -4,9 +4,11 @@
 #include <mpc_planner_modules/controller_module.h>
 
 #include <decomp_util/ellipsoid_decomp.h>
-#include <decomp_util/decomp_geometry/geometric_utils.h>
+#include <decomp_geometry/geometric_utils.h>
 
 #include <ros_tools/projection.h>
+
+#include <ros/publisher.h>
 
 namespace MPCPlanner
 {
@@ -39,6 +41,8 @@ namespace MPCPlanner
     DouglasRachford dr_projection_;
 
     int _max_constraints;
+    double _margin{0.05};
+    ros::Publisher _stats_pub;
 
     bool getOccupiedGridCells(const RealTimeData &data);
 

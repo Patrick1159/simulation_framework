@@ -39,11 +39,23 @@ def first(rows, p, tol, cond=lambda r: True, xi=1, yi=2):
     for r in rows:
         if cond(r) and np.hypot(*(np.array([r[xi],r[yi]])-gtpos(p,r[0])))<tol: return r
     return None
-fr=sorted(set(d[0] for d in dets)); 
+fr=sorted(set(d[0] for d in dets))
+def onset(p, floor=0.05, hw=0.1):
+    """first GT time with speed > floor from POSITION differences (central +-hw s); the vx,vy columns of gt.csv before 2026-11-08 were the planned velocity, also while held"""
+    a=G[p]; t=a[:,0]
+    for k in range(len(t)):
+        lo=np.searchsorted(t,t[k]-hw-1e-9); hi=min(np.searchsorted(t,t[k]+hw+1e-9,side='right')-1,len(t)-1)
+        if hi>lo and np.hypot(*(a[hi,1:3]-a[lo,1:3]))/(t[hi]-t[lo])>floor: return t[k]
+    return None
+
 for p in peds:
-    fov=[t for t in fr if infov(p,t)[0]]
-    if not fov: print(p,'never in FOV'); continue
+    fov_all=[t for t in fr if infov(p,t)[0]]
+    if not fov_all: print(p,'never in FOV'); continue
+    t_on=onset(p)
+    fov=[t for t in fov_all if t_on is not None and t>=t_on-1e-9]     # chain starts at max(FOV entry, motion onset)
+    if not fov: print(p,'in FOV but never moves while visible (onset %s)'%t_on); continue
     t0=fov[0]; nin=len(fov)
+    print(f'ped {p}: FOV entry {fov_all[0]:.2f}, GT motion onset {t_on:.2f} -> chain start {t0:.2f}')
     hits=sum(1 for t in fov if any(abs(d[0]-t)<1e-6 and np.hypot(d[1]-gtpos(p,t)[0],d[2]-gtpos(p,t)[1])<0.6 for d in dets))
     d1=first(dets,p,0.6)
     tr=first(tracks,p,0.8,xi=5,yi=6); tc=first(tracks,p,0.8,lambda r:r[2]==1,5,6); tm=first(tracks,p,0.8,lambda r:r[3],5,6)

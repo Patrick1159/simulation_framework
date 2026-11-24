@@ -9,6 +9,7 @@
 #include <ros_tools/logging.h>
 #include <ros_tools/math.h>
 
+#include <algorithm>
 #include <numeric>
 
 namespace MPCPlanner
@@ -116,7 +117,10 @@ namespace MPCPlanner
                                 double min_dist = 1e5;
 
                                 Eigen::Vector2d direction(std::cos(state.get("psi")), std::sin(state.get("psi")));
-                                for (int k = 0; k < CONFIG["N"].as<int>(); k++)
+                                const size_t n_steps = obstacle.prediction.modes.empty()
+                                                           ? 0
+                                                           : std::min<size_t>(CONFIG["N"].as<int>(), obstacle.prediction.modes[0].size());
+                                for (size_t k = 0; k < n_steps; k++)
                                 {
                                         // Linearly scaled
                                         dist = (double)(k + 1) * 0.6 *
@@ -172,11 +176,15 @@ namespace MPCPlanner
                 if (prediction.type != PredictionType::GAUSSIAN)
                         return;
 
+                if (prediction.modes.empty())
+                        return;
+
                 double dt = CONFIG["integrator_step"].as<double>();
                 double major = 0.;
                 double minor = 0.;
 
-                for (int k = 0; k < CONFIG["N"].as<int>(); k++)
+                const size_t n_steps = std::min<size_t>(CONFIG["N"].as<int>(), prediction.modes[0].size());
+                for (size_t k = 0; k < n_steps; k++)
                 {
                         major = std::sqrt(std::pow(major, 2.0) + std::pow(prediction.modes[0][k].major_radius * dt, 2.));
                         minor = std::sqrt(std::pow(minor, 2.0) + std::pow(prediction.modes[0][k].minor_radius * dt, 2.));

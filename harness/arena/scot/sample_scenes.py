@@ -20,9 +20,21 @@ Distributions (all uniform, ranges are CLI-overridable constants below):
   (rejection sampling until the nominal robot (v_ref, straight line) loses sight of >= 1 pedestrian for 0.6..3 s before the event),
   otherwise none; plus n_extra ~ U{1,3} clutter models that must NOT occlude (< 0.05 s). Blocker and clutter model uniform over the `occludes` models of
   static_models.json (shelf, pallet2, pallet_jack_3, warehouse_shelf: solid >= 1.1 m; low models would be solid polygons for the labeler); yaw U[0,2pi) (clutter) / U[0,pi) (blocker).
+Pre-roll (2026-11-08): no pedestrian may stand in view before it moves. The script clock t = 0 is the robot's GO; a pedestrian whose pose P(0) is
+  visible from the robot start pose (axial depth <= max_depth, |bearing| <= h_fov/2: scot_bench.labeler.ped_visibility, the one visibility
+  definition) gets a `pre_roll` = the smallest time such that P(-pre_roll), its own path extended backwards at its constant speed, is invisible
+  (scot_bench.validator.required_pre_rolls); it walks from there before GO and is at P(0) exactly at GO, so t_cross and the crossing geometry are
+  unchanged. The extended path must stay on map free space (MAP_MARGIN), else the seed is rejected (RuntimeError, like any other infeasibility);
+  the pre-roll path is part of the keep-out for occluders. `sampled.pre_roll` records {ped id: seconds}; the validator re-checks the pre-go
+  visibility of the final scene (kind `visible_before_motion`).
 Constraints (rejection): occluder footprint >= 0.9 m from the robot route, >= 0.55 m from both pedestrian trajectories (A and B), >= 0.4 m
   from other occluders, all footprints and the whole pedestrian trajectories / robot route on map free space with margin (distance transform
   of the Arena map png/yaml), robot start/goal free; the scot_bench validator must accept both variants.
+LIBRARY MODE (2026-11-08, spec_motion_library.md): ``--library`` samples continuous scripted-pedestrian episodes from the motion library
+(scot_bench.motion_episode: waypoint graph, primitives P1-P8, labels, pre-run survivability) instead of the mirrored crossing; one scene per (map, seed),
+world-frame coordinates, `timed` pedestrian trajectories the scene node replays exactly:
+  PYTHONPATH=<scot_bench>/src python3 sample_scenes.py OUT_DIR --library --map arena_rooms1 --seeds 1 2 3 [--s-range 2 6] --maps-root <worlds dir>
+``--s-range lo hi`` resamples (new salt) until the pre-run difficulty (survivability, 0-10) is inside: exposes the stratification, does not fix a design.
 Maps: MAPS below (offset, site, goal, dummy goal); a map is plugged in by adding a profile whose route is free along +y; the map image
   comes from --maps-root/<map>/{map.png,map.yaml} (default: <this dir>/maps, copies of simulation-setup/worlds/<map>/map/).
 """
@@ -42,7 +54,7 @@ from scot_bench import geometry as geo
 from scot_bench.labeler import FovParams, ped_visibility
 from scot_bench.scenario import dump_scenario, make_crossing_scenario, mirror_pair, Occluder, scenario_from_dict
 from scot_bench.trajectory import build_trajectories, crossing_geometry
-from scot_bench.validator import validate_scenario
+from scot_bench.validator import PreRollInfeasible, required_pre_rolls, validate_scenario, with_pre_rolls
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAPS = {   # offset: world = local + offset; goal/start in local coords; dummy_goal: world, inside the wall (Arena must never reach it)
@@ -50,7 +62,7 @@ MAPS = {   # offset: world = local + offset; goal/start in local coords; dummy_g
 }
 RANGES = dict(speed=(1.0, 1.4), angle_deg=(-25.0, 25.0), lateral_offset=(0.55, 1.0), t_jitter=(-0.5, 0.5),
               start_x=(-0.3, 0.3), start_y0=(-1.0, 1.0), start_yaw=(-0.1, 0.1))
-ROBOT_R, PED_R = 0.3, 0.25
+ROBOT_R, PED_R = 0.25, 0.25   # robot disc radius = planner settings.yaml robot_radius (scot_disc; 0.3 for the Jackal queue), GT pedestrian radius
 MIN_ROUTE_CLEAR, MIN_PED_CLEAR, MIN_OCC_GAP, MAP_MARGIN = 0.9, 0.55, 0.4, 0.45
 
 
@@ -142,8 +154,14 @@ def sample_scene(map_name, seed, vref, models, skins, grid, p_block=0.7, t_lag=0
                                   robot_start=tuple(v["robot_start"]), robot_goal=tuple(goal), occluders=[])
     base.camera.h_fov_deg, base.camera.min_depth, base.camera.max_depth = 87.0, 0.3, 7.0
     fov = FovParams(87.0, 0.3, 7.0)
+    try:    # pre-roll so that no pedestrian waits in view (no occluders yet: conservative, occluders can only hide more)
+        pre = required_pre_rolls(base, free_fn=lambda xy: grid.clearance(np.asarray(xy, float) + off) >= MAP_MARGIN)
+    except PreRollInfeasible as e:
+        raise RuntimeError("seed %d: %s" % (seed, e))
+    v["pre_roll"] = {str(k): float(x) for k, x in pre.items()}
+    base = with_pre_rolls(base, pre)
     A, B = mirror_pair(base)
-    tr_a, tr_b = build_trajectories(A), build_trajectories(B)
+    tr_a, tr_b = build_trajectories(A, with_pre_roll=True), build_trajectories(B, with_pre_roll=True)
     # map checks: pedestrian paths (both variants) and the robot route on free space
     route = np.stack([np.linspace(x0, goal[0], 80), np.linspace(y0, goal[1], 80)], 1)
     te = crossing_geometry(A.crossings["c1"])["t_event"]
@@ -224,6 +242,7 @@ def build_outputs(v, placed, off, prof, models, outdir, variant_ids=("A", "B")):
     base.camera.h_fov_deg, base.camera.min_depth, base.camera.max_depth = 87.0, 0.3, 7.0
     for p, sk in zip(base.pedestrians, v["skins"]):
         p.skin = sk
+    base = with_pre_rolls(base, {int(k): x for k, x in v["pre_roll"].items()})
     pair = mirror_pair(base)
     files = []
     for s in pair:
@@ -266,8 +285,17 @@ def main():
     ap.add_argument("--maps-root", default=os.path.join(HERE, "maps"))
     ap.add_argument("--models", default=None, help="static_models.json (default: next to this script)")
     ap.add_argument("--p-block", type=float, default=0.7)
+    ap.add_argument("--library", action="store_true", help="motion-library episodes (continuous scripted pedestrians) instead of the mirrored crossing")
+    ap.add_argument("--s-range", type=float, nargs=2, default=None, help="library mode: keep episodes whose pre-run difficulty (0-10) is in [lo, hi]")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
+    if a.library:
+        from scot_bench.motion_episode import dump_episode, sample_episode
+        for sd in a.seeds:
+            ep = sample_episode(a.map, sd, a.maps_root, vref=a.vref, s_range=tuple(a.s_range) if a.s_range else None)
+            print("wrote", dump_episode(ep, a.out), "| primitives", ep.notes["plan"], "| S %.2f difficulty %.2f | encounters %d" % (
+                ep.survivability["S"], ep.survivability["difficulty_0_10"], ep.labels["encounters_robot"]))
+        return
     grid, models, skins = MapGrid(a.maps_root, a.map), load_models(a.models), a.skins.split(",")
     for sd in a.seeds:
         v, placed, off, prof = sample_scene(a.map, sd, a.vref, models, skins, grid, p_block=a.p_block)

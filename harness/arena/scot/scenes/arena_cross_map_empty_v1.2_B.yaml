@@ -11,7 +11,7 @@ robot:
   goal:
   - -1.0
   - 6.0
-  radius: 0.3
+  radius: 0.25
 camera:
   h_fov_deg: 87.0
   min_depth: 0.3
@@ -110,6 +110,9 @@ design:
   ped_speed: 1.2
   free_halfwidth_W: 13.999999999999966
   reach: 8.4
+  pre_roll:
+    '101': 0.0
+    '102': 0.0
   t_cross: t_lag + (d - d_pre) / vref
   heading_deg: 90
 arena:

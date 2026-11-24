@@ -203,7 +203,7 @@ class ContouringSecondOrderUnicycleModel(DynamicsModel):
         # w = 0.8
         self.lower_bound = [-2.0, -1.2, -2000.0, -2000.0, -np.pi * 4, -0.01, -1.0]
         #                   a_lb   w_lb   x_lb     y_lb     psi_lb     v_lb   spline_lb
-        self.upper_bound = [1.0, 1.2, 2000.0, 2000.0, np.pi * 4, 1.0, 10000.0]
+        self.upper_bound = [1.0, 1.2, 2000.0, 2000.0, np.pi * 4, 1.5, 10000.0]  # v ub 1.0 -> 2.0 (2026-11-06) -> 1.5 (user 2026-11-07: robot v_max 1.5 m/s for all methods; adapter param v_max must match)
 
     def continuous_model(self, x, u):
 
@@ -282,8 +282,11 @@ class ContouringSecondOrderUnicycleModelWithSlack(DynamicsModel):
         self.states = ["x", "y", "psi", "v", "spline", "slack"]
         self.inputs = ["a", "w"]
 
-        self.lower_bound = [-2.0, -0.8, -2000.0, -2000.0, -np.pi * 4, -0.01, -1.0, 0.0]  # v -0.01
-        self.upper_bound = [2.0, 0.8, 2000.0, 2000.0, np.pi * 4, 3.0, 10000.0, 5000.0]  # w 0.8
+        # Same bounds as ContouringSecondOrderUnicycleModel (a in [-2, 1], w +-1.2, v in [-0.01, 1.5]) so that `tmpc` (with the
+        # static channel, this model) and `tmpc_nostatic` have identical dynamics limits; slack in [0, 5000].
+        # (was: a 2.0, w 0.8, v 3.0 -- upstream rosnavigation values, unused by the experiments before 2026-11-07)
+        self.lower_bound = [-2.0, -1.2, -2000.0, -2000.0, -np.pi * 4, -0.01, -1.0, 0.0]
+        self.upper_bound = [1.0, 1.2, 2000.0, 2000.0, np.pi * 4, 1.5, 10000.0, 5000.0]
 
     def continuous_model(self, x, u):
 

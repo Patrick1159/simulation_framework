@@ -15,6 +15,9 @@
 
 #include <ros_tools/profiling.h>
 
+#include <std_msgs/Float64MultiArray.h>
+
+#include <algorithm>
 #include <chrono>
 #include <limits>
 
@@ -26,10 +29,31 @@ JackalPlanner::JackalPlanner(ros::NodeHandle &nh)
 
     Configuration::getInstance().initialize(SYSTEM_CONFIG_PATH(__FILE__, "settings")); // Initialize the configuration
 
-    // _data.robot_area = {Disc(0., CONFIG["robot_radius"].as<double>())}; // Zero offset single disc
-    _data.robot_area = defineRobotArea(CONFIG["robot"]["length"].as<double>(),
-                                       CONFIG["robot"]["width"].as<double>(),
-                                       CONFIG["n_discs"].as<int>());
+    // Per-run override of the reference velocity (private ROS param ~reference_velocity), so a sweep needs no yaml edit.
+    // All readers (mpc_base weights, contouring, guidance_constraints) read CONFIG["weights"]["reference_velocity"] after this point.
+    {
+        ros::NodeHandle nh_priv("~");
+        double vref_override;
+        const double vref_yaml = CONFIG["weights"]["reference_velocity"].as<double>();
+        if (nh_priv.getParam("reference_velocity", vref_override))
+        {
+            CONFIG["weights"]["reference_velocity"] = vref_override;
+            LOG_INFO("reference_velocity overridden by ROS param: " << vref_override << " (yaml: " << vref_yaml << ")");
+        }
+        LOG_INFO("reference_velocity in use: " << CONFIG["weights"]["reference_velocity"].as<double>());
+    }
+
+    // ONE robot disc: settings.yaml `robot_radius` is the only radius (ellipsoid/guidance/decomp constraints, guidance planner via
+    // robot_area, decomp offset, visualisation). The robot is a cylinder (TurtleBot3-Burger type, Arena entity scot_disc), so a single
+    // zero-offset disc is exact. `robot.length/width` are derived from it (they used to define a second, different radius = width/2).
+    ROSTOOLS_ASSERT(CONFIG["n_discs"].as<int>() == 1, "the cylindrical robot is modelled with n_discs = 1");
+    {
+        const double robot_radius = CONFIG["robot_radius"].as<double>();
+        CONFIG["robot"]["length"] = 2. * robot_radius;
+        CONFIG["robot"]["width"] = 2. * robot_radius;
+        _data.robot_area = {Disc(0., robot_radius)};
+        LOG_INFO("robot disc radius (settings.yaml robot_radius): " << robot_radius << " m");
+    }
 
     _planner = std::make_unique<Planner>(); // Initialize the planner
 
@@ -82,6 +106,13 @@ void JackalPlanner::initializeSubscribersAndPublishers(ros::NodeHandle &nh)
         "/input/obstacles", 1,
         boost::bind(&JackalPlanner::obstacleCallback, this, _1));
 
+    // Static channel (absolute-name remap in the launch file): costmap_2d_node's OccupancyGrid built from perception only
+    _costmap_sub = nh.subscribe<nav_msgs::OccupancyGrid>(
+        "/input/costmap", 1,
+        boost::bind(&JackalPlanner::costmapCallback, this, _1));
+    _costmap_timeout = CONFIG["decomp"]["costmap_timeout"].as<double>();
+    _costmap_stats_pub = nh.advertise<std_msgs::Float64MultiArray>("/mpc/costmap_stats", 10);
+
     _cmd_pub = nh.advertise<geometry_msgs::Twist>(
         "/output/command", 1);
 
@@ -111,8 +142,10 @@ void JackalPlanner::startEnvironment()
 
 bool JackalPlanner::objectiveReached()
 {
-    // Simple conditions for resetting the simulation
-    return _state.get("x") > 25.; //    Straight
+    // Upstream demo condition "x > 25 -> reset the simulation" removed (SCOT harness, 2026-11-08): the Arena harness ends every run itself
+    // (arena_wait.py), and a robot that starts or drives at x > 25 in world coordinates (map_empty library scenes) made the planner reset at
+    // every loop, so it never solved (mpc_status_msgs = 0, robot static). Runs that never reach x > 25 behave exactly as before.
+    return false;
     // return RosTools::distance(_state.getPos(), Eigen::Vector2d(24., 24.)) < 4.0; // Diagonal
 }
 
@@ -140,6 +173,25 @@ void JackalPlanner::loop(const ros::TimerEvent &event)
     auto &loop_benchmarker = BENCHMARKERS.getBenchmarker("loop");
     loop_benchmarker.start();
 
+    // Static channel: a stale costmap is NOT replaced by an old one. Without a fresh costmap the planner has no static data,
+    // solveMPC reports "data missing" and the loop brakes (the failure shows in /mpc/status and the metrics).
+    if (_costmap)
+    {
+        const double age = (ros::Time::now() - _costmap_received).toSec();
+        std_msgs::Float64MultiArray cs;
+        cs.data = {ros::Time::now().toSec(), (ros::Time::now() - _costmap_stamp).toSec(), (_costmap_received - _costmap_stamp).toSec(),
+                   (double)_costmap_lethal};
+        _costmap_stats_pub.publish(cs);
+        if (age > _costmap_timeout)
+        {
+            if (_data.costmap != nullptr)
+                LOG_WARN("costmap older than " << _costmap_timeout << " s (age " << age << " s): planner has no static data until a new one arrives");
+            _data.costmap = nullptr;
+        }
+        else
+            _data.costmap = _costmap.get();
+    }
+
     const auto solve_t0 = std::chrono::steady_clock::now();
     auto output = _planner->solveMPC(_state, _data); // Main MPC Function
     const double solve_time_ms =
@@ -154,6 +206,15 @@ void JackalPlanner::loop(const ros::TimerEvent &event)
         status_msg.solve_time_ms = static_cast<float>(solve_time_ms); // wall clock around solveMPC
         status_msg.cost = std::numeric_limits<float>::quiet_NaN();    // solver cost not exposed by Planner
         status_msg.status_text = output.success ? "ok" : "infeasible";
+        status_msg.exit_flag = output.exit_flag;   // solver exit code and its explanation (logging only, no effect on the control)
+        status_msg.exit_text = output.exit_text;
+        // T-MPC diagnostics (logging only): guidance classes found, selected solver / class, every parallel solver's exit code
+        status_msg.n_guidance = output.guidance.n_guidance;
+        status_msg.best_solver = output.guidance.best_solver;
+        status_msg.best_class = output.guidance.best_class;
+        status_msg.solver_exit_codes.assign(output.guidance.solver_exit_codes.begin(), output.guidance.solver_exit_codes.end());
+        status_msg.solver_classes.assign(output.guidance.solver_classes.begin(), output.guidance.solver_classes.end());
+        status_msg.solver_objectives.assign(output.guidance.solver_objectives.begin(), output.guidance.solver_objectives.end());
         _status_pub.publish(status_msg);
     }
 
@@ -276,29 +337,101 @@ void JackalPlanner::pathCallback(const nav_msgs::Path::ConstPtr &msg)
     _planner->onDataReceived(_data, "reference_path");
 }
 
+void JackalPlanner::costmapCallback(const nav_msgs::OccupancyGrid::ConstPtr &msg)
+{
+    // costmap_2d_node publishes cost scaled to 0..100 (obstacle_layer LETHAL -> 100), -1 unknown (not tracked here).
+    // The decomp module treats every cell != FREE_SPACE as occupied, so only >= 50 is turned into LETHAL_OBSTACLE.
+    const unsigned int w = msg->info.width, h = msg->info.height;
+    if (w == 0 || h == 0 || msg->data.size() != (size_t)w * h)
+    {
+        LOG_WARN("empty or inconsistent costmap message ignored");
+        return;
+    }
+    // A fresh Costmap2D per message (origin = world position of the lower-left corner of cell (0,0), as in OccupancyGrid; the
+    // rolling window moves the origin every update). 280 x 280 cells = 78 kB.
+    _costmap = std::make_unique<costmap_2d::Costmap2D>(w, h, msg->info.resolution, msg->info.origin.position.x, msg->info.origin.position.y);
+
+    unsigned char *cells = _costmap->getCharMap(); // row-major, index = y * size_x + x, same layout as OccupancyGrid
+    int lethal = 0;
+    for (size_t i = 0; i < msg->data.size(); i++)
+    {
+        const bool occ = msg->data[i] >= 50;
+        cells[i] = occ ? costmap_2d::LETHAL_OBSTACLE : costmap_2d::FREE_SPACE;
+        lethal += occ;
+    }
+    _costmap_lethal = lethal;
+    _costmap_stamp = msg->header.stamp;
+    _costmap_received = ros::Time::now();
+}
+
+// Per-obstacle disc radius: the message value when > 0, else the planner config obstacle_radius
+// (old publishers and bags leave the field at 0, so they behave as before).
+static double obstacleRadius(const mpc_planner_msgs::ObstacleGMM &obstacle)
+{
+    return obstacle.radius > 0. ? obstacle.radius : CONFIG["obstacle_radius"].as<double>();
+}
+
 void JackalPlanner::obstacleCallback(const mpc_planner_msgs::ObstacleArray::ConstPtr &msg)
 {
     _data.dynamic_obstacles.clear();
 
+    const double eps = CONFIG["probabilistic"]["risk"].as<double>();
+
     for (auto &obstacle : msg->obstacles)
     {
-        // Save the obstacle (ID, position, orientation, radius)
-        _data.dynamic_obstacles.emplace_back(
-            obstacle.id,
-            Eigen::Vector2d(obstacle.pose.position.x, obstacle.pose.position.y),
-            RosTools::quaternionToAngle(obstacle.pose),
-            CONFIG["obstacle_radius"].as<double>());
-        auto &dynamic_obstacle = _data.dynamic_obstacles.back();
-
-        if (obstacle.probabilities.size() == 0) // No Predictions!
-            continue;
-
-        // Save the prediction
-        if (obstacle.probabilities.size() == 1) // One mode
+        if (obstacle.probabilities.size() == 0 || obstacle.gaussians.size() == 0) // No Predictions!
         {
+            _data.dynamic_obstacles.emplace_back(
+                obstacle.id,
+                Eigen::Vector2d(obstacle.pose.position.x, obstacle.pose.position.y),
+                RosTools::quaternionToAngle(obstacle.pose),
+                obstacleRadius(obstacle));
+            continue;
+        }
+
+        // Mixture: every mode with enough probability becomes its own Gaussian pseudo-obstacle with the
+        // risk eps_h = eps / (M_kept * p_h) (SCOT mixture chance constraint, n1_upgrade_plan 3.7).
+        // M_kept = number of modes with eps / (M * p_h) < 1. Modes with eps_h >= 1 are not avoided at all.
+        // One mode with p = 1 gives eps_h = eps, i.e. the previous single-mode behaviour.
+        const size_t n_modes = std::min(obstacle.probabilities.size(), obstacle.gaussians.size());
+        size_t m_kept = 0;
+        for (size_t h = 0; h < n_modes; h++)
+        {
+            if (obstacle.probabilities[h] > 0. && eps / (double(n_modes) * obstacle.probabilities[h]) < 1.)
+                m_kept++;
+        }
+
+        for (size_t h = 0; h < n_modes; h++)
+        {
+            if (m_kept == 0 || !(obstacle.probabilities[h] > 0.))
+                continue;
+            const double eps_h = eps / (double(m_kept) * obstacle.probabilities[h]);
+            if (eps_h >= 1.)
+                continue;
+
+            const auto &mode = obstacle.gaussians[h];
+
+            // Current position of THIS mode. Modes of one track can start at different positions (e.g. keep vs
+            // swap hypotheses), so obstacle.pose (the first mode) is not used for h > 0. The SCOT adapter sends
+            // poses at now + (k+1)*dt of a constant-velocity mode, so now = 2*p0 - p1 exactly.
+            Eigen::Vector2d mode_now(obstacle.pose.position.x, obstacle.pose.position.y);
+            const auto &mp = mode.mean.poses;
+            if (h > 0 && mp.size() >= 2)
+                mode_now = Eigen::Vector2d(2. * mp[0].pose.position.x - mp[1].pose.position.x,
+                                           2. * mp[0].pose.position.y - mp[1].pose.position.y);
+
+            // Save the obstacle (index, position, orientation, radius); index is made unique after the loop
+            _data.dynamic_obstacles.emplace_back(
+                obstacle.id,
+                mode_now,
+                RosTools::quaternionToAngle(obstacle.pose),
+                obstacleRadius(obstacle));
+            auto &dynamic_obstacle = _data.dynamic_obstacles.back();
+            dynamic_obstacle.risk = eps_h;
+
+            // Save the prediction
             dynamic_obstacle.prediction = Prediction(PredictionType::GAUSSIAN);
 
-            const auto &mode = obstacle.gaussians[0];
             for (size_t k = 0; k < mode.mean.poses.size(); k++)
             {
                 // Add prediction at time step k (position, orientation, major/minor bivariate Gaussian size)
@@ -314,11 +447,11 @@ void JackalPlanner::obstacleCallback(const mpc_planner_msgs::ObstacleArray::Cons
             else
                 dynamic_obstacle.prediction.type = PredictionType::GAUSSIAN;
         }
-        else
-        {
-            ROSTOOLS_ASSERT(false, "Multiple modes not yet supported");
-        }
     }
+    // Pseudo-obstacles of one track share its id; give every obstacle a unique index (as ensureObstacleSize does
+    // when it truncates), so guidance and visualisation never see duplicate indices.
+    for (size_t i = 0; i < _data.dynamic_obstacles.size(); i++)
+        _data.dynamic_obstacles[i].index = static_cast<int>(i);
     ensureObstacleSize(_data.dynamic_obstacles, _state); // Ensure that there are `max_obstacles` obstacles (possibly adding dummies)
 
     if (CONFIG["probabilistic"]["propagate_uncertainty"].as<bool>())

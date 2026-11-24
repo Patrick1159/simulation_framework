@@ -66,7 +66,9 @@ namespace MPCPlanner
       /** @note The first prediction step is index 1 of the optimization problem, i.e., k-1 maps to the predictions for this stage */
       setSolverParameterEllipsoidObstX(k, _solver->_params, mode[k - 1].position(0), i);
       setSolverParameterEllipsoidObstY(k, _solver->_params, mode[k - 1].position(1), i);
-      setSolverParameterEllipsoidObstPsi(k, _solver->_params, mode[k - 1].angle, i);
+      /** @note The generated constraint evaluates (R(psi) d)^T diag(1/a^2, 1/b^2) (R(psi) d), i.e. the major
+       *  axis lies along -psi. The prediction angle is the major-axis direction, hence the sign flip. */
+      setSolverParameterEllipsoidObstPsi(k, _solver->_params, -mode[k - 1].angle, i);
       setSolverParameterEllipsoidObstR(k, _solver->_params, obstacle.radius, i);
 
       if (obstacle.prediction.type == PredictionType::DETERMINISTIC)
@@ -77,7 +79,8 @@ namespace MPCPlanner
       }
       else if (obstacle.prediction.type == PredictionType::GAUSSIAN)
       {
-        double chi = RosTools::ExponentialQuantile(0.5, 1.0 - _risk);
+        const double risk = (obstacle.risk > 0.) ? obstacle.risk : _risk; // Per-obstacle risk (mixture modes)
+        double chi = RosTools::ExponentialQuantile(0.5, 1.0 - risk);
 
         setSolverParameterEllipsoidObstMajor(k, _solver->_params, mode[k - 1].major_radius, i);
         setSolverParameterEllipsoidObstMinor(k, _solver->_params, mode[k - 1].minor_radius, i);

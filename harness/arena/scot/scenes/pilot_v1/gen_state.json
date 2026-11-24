@@ -1,0 +1,255 @@
+{
+ "M2_I2_low_S1:1012": {
+  "ok": true,
+  "elapsed_s": 7.5,
+  "valid": true,
+  "reason": "",
+  "build_attempt": 0
+ },
+ "M2_I2_low_S1:1011": {
+  "ok": true,
+  "elapsed_s": 8.0,
+  "valid": true,
+  "reason": "",
+  "build_attempt": 0
+ },
+ "M2_I2_low_S1:1002": {
+  "ok": true,
+  "elapsed_s": 10.3,
+  "valid": true,
+  "reason": "",
+  "build_attempt": 0
+ },
+ "M2_I2_low_S1:1001": {
+  "ok": true,
+  "elapsed_s": 40.4,
+  "valid": true,
+  "reason": "",
+  "build_attempt": 0
+ },
+ "M1_I6_mid_S1:1002": {
+  "ok": true,
+  "elapsed_s": 146.4,
+  "valid": true,
+  "reason": "",
+  "build_attempt": 0
+ },
+ "M1_I6_mid_S1:1003": {
+  "ok": true,
+  "elapsed_s": 275.7,
+  "valid": true,
+  "reason": "",
+  "build_attempt": 0
+ },
+ "M2_I4_low_S1:1001": {
+  "ok": true,
+  "elapsed_s": 602.4,
+  "valid": true,
+  "reason": "",
+  "build_attempt": 13
+ },
+ "M1_I6_mid_S1:1012": {
+  "ok": true,
+  "elapsed_s": 1229.3,
+  "valid": true,
+  "reason": "",
+  "build_attempt": 2
+ },
+ "M2_I4_low_S1:1003": {
+  "ok": true,
+  "elapsed_s": 7.2,
+  "valid": true,
+  "reason": "",
+  "build_attempt": 0
+ },
+ "M2_I2_low_S1:1013": {
+  "ok": false,
+  "elapsed_s": 1860.3,
+  "valid": false,
+  "error": "attempt 0: I2: 40 attempts failed; last: validator: ped_overlap: peds 101,102 closest 0.03 m < 0.50 m at t=10.35; pair_gap: ped-ped cross 101,102: achieved gap -0.47 m vs designed 0.30 m; counters {'walk:exit_changed': 40, 'walk:source_too_far_for_T': 276, 'route:sink_guard_changed': 150, 'route:sink_leg': 176; attempt 1: I2: 40 attempts failed; last: validator: ped_overlap: peds 101,102 closest 0.00 m < 0.50 m at t=9.80; pair_gap: ped-ped cross 101,102: achieved gap -0.50 m vs designed 0.30 m; counters {'route:sink_guard_changed': 1222, 'route:sink_leg': 1935, 'walk:ok': 71, 'walk:exit_change"
+ },
+ "M1_I6_mid_S1:1013": {
+  "ok": true,
+  "elapsed_s": 1706.2,
+  "valid": false,
+  "reason": "post-encounter: ped 101 enters the goal region (1.96 m from the goal) at t=11.30 s after its closest approach (t=6.20 s), before the robot's arrival 15.75 s + 4.0 s allowance",
+  "build_attempt": 2
+ },
+ "M1_I6_mid_S1:1014": {
+  "ok": true,
+  "elapsed_s": 17.2,
+  "valid": true,
+  "reason": "",
+  "build_attempt": 0
+ },
+ "M2_I4_low_S1:1012": {
+  "ok": true,
+  "elapsed_s": 27.7,
+  "valid": true,
+  "reason": "",
+  "build_attempt": 0
+ },
+ "M2_I2_low_S1:1014": {
+  "ok": true,
+  "elapsed_s": 71.9,
+  "valid": true,
+  "reason": "",
+  "build_attempt": 1
+ },
+ "M1_I1_low_S1:1001": {
+  "ok": true,
+  "elapsed_s": 2.4,
+  "valid": true,
+  "reason": "",
+  "build_attempt": 0
+ },
+ "M1_I1_low_S1:1002": {
+  "ok": true,
+  "elapsed_s": 2.7,
+  "valid": true,
+  "reason": "",
+  "build_attempt": 0
+ },
+ "M1_I1_low_S1:1003": {
+  "ok": true,
+  "elapsed_s": 2.7,
+  "valid": true,
+  "reason": "",
+  "build_attempt": 0
+ },
+ "M1_I1_low_S1:1011": {
+  "ok": true,
+  "elapsed_s": 2.3,
+  "valid": true,
+  "reason": "",
+  "build_attempt": 0
+ },
+ "M1_I1_low_S1:1012": {
+  "ok": true,
+  "elapsed_s": 2.6,
+  "valid": true,
+  "reason": "",
+  "build_attempt": 0
+ },
+ "M1_I1_low_S1:1013": {
+  "ok": true,
+  "elapsed_s": 2.1,
+  "valid": true,
+  "reason": "",
+  "build_attempt": 0
+ },
+ "M2_I4_low_S1:1013": {
+  "ok": true,
+  "elapsed_s": 41.2,
+  "valid": true,
+  "reason": "",
+  "build_attempt": 0
+ },
+ "M1_I6_mid_S1:1001": {
+  "ok": true,
+  "elapsed_s": 2085.2,
+  "valid": false,
+  "reason": "post-encounter: ped 101 enters the goal region (1.98 m from the goal) at t=8.95 s after its closest approach (t=4.20 s), before the robot's arrival 16.44 s + 4.0 s allowance; post-encounter: ped 133 enters the goal region (1.95 m from the goal) at t=20.20 s after its closest approach (t=17.40 s), before the robot's arrival 16.44 s + 4.0 s allowance",
+  "build_attempt": 3
+ },
+ "M2_I4_low_S1:1002": {
+  "ok": false,
+  "elapsed_s": 1219.9,
+  "valid": false,
+  "error": "attempt 0: I4: 40 attempts failed; last: I4 long: no occluded pass in band [2.8, 12.0) after 400 candidates; counters {'i4:proxy_leaves_free_space': 11456, 'i4:proxy_no_pattern': 3712, 'i4:proxy_dur_0s': 689, 'i4:proxy_out_of_band': 832, 'i4:proxy_dur_1s': 143, 'build_fail:I4 long: no occluded pass in band [2.; attempt 1: I4: 40 attempts failed; last: I4 long: no occluded pass in band [2.8, 12.0) after 400 candidates; counters {'i4:proxy_leaves_free_space': 13817, 'i4:proxy_no_pattern': 1170, 'i4:proxy_dur_0s': 1013, 'i4:proxy_out_of_band': 1013, 'build_fail:I4 long: no occluded pass in band ["
+ },
+ "M1_I6_mid_S1:1004": {
+  "ok": true,
+  "elapsed_s": 238.8,
+  "valid": false,
+  "reason": "post-encounter: ped 108 enters the goal region (1.94 m from the goal) at t=9.65 s after its closest approach (t=4.40 s), before the robot's arrival 15.75 s + 4.0 s allowance",
+  "build_attempt": 2
+ },
+ "M2_I4_low_S1:1011": {
+  "ok": false,
+  "elapsed_s": 1099.2,
+  "valid": false,
+  "error": "attempt 0: I4: 40 attempts failed; last: I4 long: no occluded pass in band [2.8, 12.0) after 400 candidates; counters {'i4:proxy_leaves_free_space': 13261, 'i4:proxy_no_pattern': 1655, 'i4:proxy_dur_0s': 1006, 'i4:proxy_out_of_band': 1084, 'i4:proxy_dur_1s': 78, 'build_fail:I4 long: no occluded pass in band [2; attempt 1: I4: 40 attempts failed; last: I4 long: no occluded pass in band [2.8, 12.0) after 400 candidates; counters {'i4:proxy_leaves_free_space': 14476, 'i4:proxy_dur_0s': 764, 'i4:proxy_out_of_band': 764, 'i4:proxy_no_pattern': 760, 'build_fail:I4 long: no occluded pass in band [2.8"
+ },
+ "M1_I6_mid_S1:1011": {
+  "ok": true,
+  "elapsed_s": 2532.1,
+  "valid": true,
+  "reason": "",
+  "build_attempt": 4
+ },
+ "M2_I4_low_S1:1004": {
+  "ok": true,
+  "elapsed_s": 582.6,
+  "valid": false,
+  "reason": "post-encounter: ped 108 enters the goal region (1.52 m from the goal) at t=15.10 s after its closest approach (t=15.05 s), before the robot's arrival 15.02 s + 4.0 s allowance",
+  "build_attempt": 10
+ },
+ "M1_I6_mid_S1:1005": {
+  "ok": true,
+  "elapsed_s": 450.7,
+  "valid": false,
+  "reason": "post-encounter: ped 102 enters the goal region (1.99 m from the goal) at t=12.05 s after its closest approach (t=8.75 s), before the robot's arrival 15.77 s + 4.0 s allowance",
+  "build_attempt": 1
+ },
+ "M2_I4_low_S1:1014": {
+  "ok": false,
+  "elapsed_s": 760.0,
+  "valid": false,
+  "error": "attempt 0: I4: 40 attempts failed; last: I4 long: no occluded pass in band [2.8, 12.0) after 400 candidates; counters {'i4:proxy_leaves_free_space': 15973, 'build_fail:I4 long: no occluded pass in band [2.8, 12.0) after 400 candidates': 40, 'i4:proxy_dur_0s': 11, 'i4:proxy_out_of_band': 11, 'i4:proxy_no_patter; attempt 1: I4: 40 attempts failed; last: I4 long: no occluded pass in band [2.8, 12.0) after 400 candidates; counters {'i4:proxy_leaves_free_space': 11610, 'i4:proxy_no_pattern': 2366, 'i4:proxy_dur_1s': 76, 'i4:proxy_out_of_band': 2024, 'i4:proxy_dur_0s': 1948, 'build_fail:I4 long: no "
+ },
+ "M2_I4_low_S1:1015": {
+  "ok": true,
+  "elapsed_s": 4.3,
+  "valid": true,
+  "reason": "",
+  "build_attempt": 0
+ },
+ "M2_I2_low_S1:1003": {
+  "ok": false,
+  "elapsed_s": 3145.3,
+  "valid": false,
+  "error": "attempt 0: I2: 40 attempts failed; last: validator: ped_overlap: peds 101,102 closest 0.00 m < 0.50 m at t=22.65; pair_gap: ped-ped cross 101,102: achieved gap -0.50 m vs designed 1.00 m; counters {'walk:exit_changed': 40, 'route:sink_leg': 4591, 'route:sink_guard_changed': 4157, 'walk:realize_failed:onset -0.; attempt 1: I2: 40 attempts failed; last: validator: ped_overlap: peds 101,102 closest 0.00 m < 0.50 m at t=25.05; pair_gap: ped-ped cross 101,102: achieved gap -0.50 m vs designed 1.00 m; counters {'walk:exit_changed': 40, 'walk:source_too_far_for_T': 444, 'route:sink_guard_changed': 46"
+ },
+ "M2_I2_low_S1:1004": {
+  "ok": true,
+  "elapsed_s": 53.4,
+  "valid": false,
+  "reason": "post-encounter: ped 102 enters the goal region (1.56 m from the goal) at t=13.85 s after its closest approach (t=13.80 s), before the robot's arrival 14.99 s + 4.0 s allowance",
+  "build_attempt": 0
+ },
+ "M2_I2_low_S1:1005": {
+  "ok": true,
+  "elapsed_s": 7.0,
+  "valid": true,
+  "reason": "",
+  "build_attempt": 0
+ },
+ "M2_I4_low_S1:1005": {
+  "ok": false,
+  "elapsed_s": 660.6,
+  "valid": false,
+  "error": "attempt 0: I4: 40 attempts failed; last: I4 long: no occluded pass in band [2.8, 12.0) after 400 candidates; counters {'i4:proxy_leaves_free_space': 13536, 'i4:proxy_dur_0s': 1015, 'i4:proxy_out_of_band': 1055, 'i4:proxy_no_pattern': 1409, 'i4:proxy_dur_1s': 37, 'build_fail:I4 long: no occluded pass in band [2; attempt 1: I4: 40 attempts failed; last: I4 long: no occluded pass in band [2.8, 12.0) after 400 candidates; counters {'i4:proxy_leaves_free_space': 13485, 'i4:proxy_dur_0s': 986, 'i4:proxy_out_of_band': 1072, 'i4:proxy_no_pattern': 1443, 'i4:proxy_dur_1s': 86, 'build_fail:I4 long: no o"
+ },
+ "M2_I4_low_S1:1006": {
+  "ok": true,
+  "elapsed_s": 44.0,
+  "valid": true,
+  "reason": "",
+  "build_attempt": 1
+ },
+ "M1_I6_mid_S1:1006": {
+  "ok": true,
+  "elapsed_s": 904.1,
+  "valid": false,
+  "reason": "post-encounter: ped 200 enters the goal region (1.96 m from the goal) at t=11.65 s after its closest approach (t=9.60 s), before the robot's arrival 16.18 s + 4.0 s allowance",
+  "build_attempt": 2
+ },
+ "M1_I6_mid_S1:1007": {
+  "ok": true,
+  "elapsed_s": 204.4,
+  "valid": true,
+  "reason": "",
+  "build_attempt": 1
+ }
+}

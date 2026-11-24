@@ -1,0 +1,71 @@
+--- a/src/mot_mapping/include/mapping_manager.h
++++ b/src/mot_mapping/include/mapping_manager.h
+@@ -103,6 +103,14 @@
+ 
+   ros::Time t_start;
+ 
++  // [bf rate patch] see third_party_state/FAPP_rate.patch.  rate_correct_ (param ~rate_correct, default false = native FAPP):
++  // the hard-coded 0.02 s of the velocity measurement and of the EKF predict is replaced by the actual time between consecutive
++  // processed sensor frames (cloud stamps); the 0.02 s predict timer is then a no-op and every frame does ONE predict with that dt.
++  bool rate_correct_ = false;
++  bool have_last_frame_stamp_ = false;
++  double last_frame_stamp_ = 0.0;
++  double frame_dt_ = 0.02;   // dt used for the velocity measurement of the current frame
++
+ private:
+   ros::NodeHandle &nh;
+   ros::Timer ekf_predict_timer_, map_pub_timer_;
+--- a/src/mot_mapping/src/mapping_manger.cpp
++++ b/src/mot_mapping/src/mapping_manger.cpp
+@@ -10,6 +10,8 @@
+   t_start = ros::Time::now();
+   frame_num = 1;
+   id = 0;
++  nh.param("rate_correct", rate_correct_, false);   // [bf rate patch]
++  ROS_INFO("[bf rate patch] rate_correct = %d", (int)rate_correct_);
+ 
+   Remaining_Points.reset(new Points);
+   ikdtree_ptr.reset(new KD_TREE<PointType>(0.3, 0.6, 0.05));
+@@ -108,6 +110,24 @@
+ 
+ void MappingRos::cloudOdomCallback(const sensor_msgs::PointCloud2ConstPtr& msg, 
+                                    const nav_msgs::OdometryConstPtr& odom) {
++  // [bf rate patch] actual time between consecutive sensor frames (every callback = one frame, empty clouds included).
++  // One EKF predict per frame with that dt replaces the 0.02 s timer predicts; the same dt replaces the /0.02 of the velocity
++  // measurement below.  Nothing else (Qt, Rt, gate, deletion rule) changes.
++  if (rate_correct_) {
++    const double stamp = msg->header.stamp.toSec();
++    frame_dt_ = 0.02;
++    if (have_last_frame_stamp_ && stamp > last_frame_stamp_) {
++      frame_dt_ = stamp - last_frame_stamp_;
++      for (size_t k = 0; k < trackers.size(); ++k) {
++        trackers[k]->A(0, 3) = frame_dt_;
++        trackers[k]->A(1, 4) = frame_dt_;
++        trackers[k]->A(2, 5) = frame_dt_;
++        trackers[k]->predict();
++      }
++    }
++    last_frame_stamp_ = stamp;
++    have_last_frame_stamp_ = true;
++  }
+   PointsPtr latest_cloud(new Points);
+   pcl::fromROSMsg(*msg, *latest_cloud);
+ 
+@@ -377,7 +397,7 @@
+ 
+     if (min_dist < 0.8) {
+       // std::cout << "id:" << trackers[min_index]->id << std::endl;
+-      Eigen::Vector3d vel_detect = (detections[i].position - previous_p[min_index]) / 0.02;
++      Eigen::Vector3d vel_detect = (detections[i].position - previous_p[min_index]) / (rate_correct_ ? frame_dt_ : 0.02);   // [bf rate patch]
+       trackers[min_index]->update(detections[i].position, 0.5*vel_detect + 0.5*previous_v[min_index] );
+ 
+       matchedPairs.push_back(std::make_pair(i, min_index));
+@@ -423,6 +443,8 @@
+ }
+ 
+ void MappingRos::ekfPredictCallback(const ros::TimerEvent& e) {
++  if (rate_correct_)   // [bf rate patch] predicts are done once per sensor frame in cloudOdomCallback
++    return;
+   if (trackers.size() == 0)
+     return;
+ 

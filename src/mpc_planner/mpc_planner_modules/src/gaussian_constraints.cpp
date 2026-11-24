@@ -73,7 +73,7 @@ namespace MPCPlanner
           setSolverParameterGaussianObstMinor(k, _solver->_params, 0.001, i);
         }
         setSolverParameterGaussianObstRisk(k, _solver->_params, CONFIG["probabilistic"]["risk"].as<double>(), i);
-        setSolverParameterGaussianObstR(k, _solver->_params, CONFIG["obstacle_radius"].as<double>(), i);
+        setSolverParameterGaussianObstR(k, _solver->_params, obstacle.radius, i);
       }
     }
   }

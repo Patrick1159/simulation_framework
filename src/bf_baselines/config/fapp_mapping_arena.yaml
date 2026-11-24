@@ -1,0 +1,14 @@
+# mot_mapping params (private ns of the node, /mapping_node).  IDENTICAL to the patched v1 sim_mapping.launch
+# (config/sim_mapping_v1.launch); nothing here is sensor specific.  The two topic remaps are in launch/fapp.launch.
+dbscan:
+  core_pts: 3
+  tolerance: 0.15
+  min_cluster: 4
+  max_cluster: 50000
+detection:
+  thresh_dist: 0.005
+  thresh_var: 3.0
+lidar:
+  range_x: 15.0
+  range_y: 15.0
+  range_z: 5.0

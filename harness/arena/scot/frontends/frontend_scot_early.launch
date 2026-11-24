@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<!-- SCOT-v2 front end (early stage): the CLIP appearance worker, the slow loader (CLIP load + warm-up ~10-30 s). arena_scot_run.sh starts it
+     (scot_arena.launch stage:=early) as soon as the ROS master and /clock exist, in parallel with Arena's bring-up; the readiness gate
+     (/scot/appearance_ready) is unchanged. Publishes the latched /scot/appearance_ready after warm-up. -->
+<launch>
+  <arg name="rgb_topic"/>
+  <arg name="depth_topic"/>
+  <include file="$(find umap)/launch/appearance_worker.launch">
+    <arg name="rgb_topic" value="$(arg rgb_topic)"/>
+    <arg name="depth_topic" value="$(arg depth_topic)"/>
+  </include>
+</launch>

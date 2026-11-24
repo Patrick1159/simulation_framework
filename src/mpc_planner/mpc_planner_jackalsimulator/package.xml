@@ -19,6 +19,7 @@
   <depend>ros_tools</depend>
   <depend>dynamic_reconfigure</depend>
   <depend>tf2_ros</depend>
+  <depend>costmap_2d</depend>
 
   <depend>nav_msgs</depend>
   <depend>mpc_nav</depend>

@@ -1,7 +1,7 @@
 """Validity table for every planning_metrics.json under the given dirs.
 A run is VALID when the robot moved, perception reached the planner, and metrics are self-consistent."""
 import json, sys, glob, os
-K = ["path_length_m", "goal_success", "final_goal_distance_m", "min_clearance_m", "collision_events",
+K = ["path_length_m", "goal_success", "final_goal_distance_m", "min_clearance_m", "collision_events", "collision_events_ped", "collision_events_static", "min_clearance_static_m",
      "coarse_obstacle_nonempty_msgs", "rematch_msgs", "planner_obstacle_nonempty_msgs", "mpc_solve_time_mean_ms"]
 def verdict(d, method):
     if "valid" in d:  # written by calc_planning_metrics.py (authoritative rules)

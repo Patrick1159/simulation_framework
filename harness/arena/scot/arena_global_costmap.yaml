@@ -1,0 +1,84 @@
+# Global costmap of the off-the-shelf global planner (ROS global_planner `planner` node, Costmap2DROS) that supplies T-MPC's reference path
+# (arena_global_path.launch / arena_global_path.py, `arena_scot_run.sh --ref-path global`). Loaded into <node>/costmap
+# (the `planner` executable builds Costmap2DROS("costmap") in its private namespace).
+#
+# What the planner knows, and from where:
+#   static_layer    the Arena map (/map, latched by Arena's map_server: walls, racks). Prior knowledge of the building, the same for every front end.
+#   obstacle_layer  PERCEPTION: the same clouds, heights and ranges as the static channel (arena_static_costmap.yaml): marking + clearing
+#                   /scot/static_points (non-ground points minus exported dynamic tracks = the post-exclusion cloud), clearing /umap/ground_points. Clutter that
+#                   is not in the map enters the path only through this layer. The layer is EMPTIED before every plan (arena_global_path.py calls
+#                   /global_planner_node/clear_obstacle_layers, then waits for a new cloud): the grid keeps no mark from an earlier view, so the path depends on
+#                   the prior map and the current perception only (a non-rolling grid otherwise keeps every mark until a ground ray clears it, which left
+#                   pedestrian traces that bent routes by 0.4-0.9 m). Memory of what was seen stays in T-MPC's own static channel.
+#   inflation_layer robot radius 0.25 m (= settings.yaml robot_radius) and a cost slope out to 0.65 m, see below.
+#
+# Frame: global_frame is `map`, not `odom`: global_planner's make_plan service hard-codes header.frame_id = "map" for start and goal and
+# rejects poses that are not in the costmap's global frame. In Arena map == odom == world (identity TF, measured 2026-11-21), so the
+# path published on /input/reference_path in frame `odom` is the same set of coordinates.
+global_frame: map
+robot_base_frame: scot_disc/base_link
+rolling_window: false                 # the master grid takes the size of /map (study maps up to 24.4 x ~20 m = 488 x 400 cells at 0.05 m): the whole
+                                      # building is planned over (no 14 m window as in the static channel); marks do not outlive the clear before the next plan
+resolution: 0.05                      # [m] = the map's resolution = the static channel's cell size
+update_frequency: 5.0                 # [Hz] the layers are updated at 5 Hz (the path is requested at 1 Hz; 15 Hz on 195k cells is wasted CPU next to the MPC)
+publish_frequency: 1.0                # [Hz] full grid on <node>/costmap/costmap, recorded by arena_scot_run.sh (global mode)
+always_send_full_costmap: true
+transform_tolerance: 0.3
+track_unknown_space: false            # cells are FREE .. LETHAL (254); unknown map cells count as free (the harness maps are closed rooms)
+robot_radius: 0.25                    # footprint (16-gon) and inscribed radius of the inflation layer = the ONE robot radius (settings.yaml robot_radius)
+plugins:
+  - {name: static_layer,    type: "costmap_2d::StaticLayer"}
+  - {name: obstacle_layer,  type: "costmap_2d::ObstacleLayer"}
+  - {name: inflation_layer, type: "costmap_2d::InflationLayer"}
+static_layer:
+  enabled: true
+  map_topic: /map                     # absolute: Arena's map_server publishes the latched /map (checked in the A3 run topic lists)
+  subscribe_to_updates: false
+  track_unknown_space: false
+  unknown_cost_value: -1
+  lethal_cost_threshold: 100
+  trinary_costmap: true
+obstacle_layer:                       # = arena_static_costmap.yaml obstacle_layer (same sources, heights, ranges, persistence); see there for the reasons
+  enabled: true
+  observation_sources: nonground ground
+  footprint_clearing_enabled: true
+  combination_method: 1
+  nonground:
+    topic: /scot/static_points
+    data_type: PointCloud2
+    sensor_frame: ""
+    marking: true
+    clearing: true
+    min_obstacle_height: 0.0
+    max_obstacle_height: 2.0
+    obstacle_range: 7.5
+    raytrace_range: 7.5
+    observation_persistence: 0.0
+    expected_update_rate: 0.5
+    inf_is_valid: false
+  ground:
+    topic: /umap/ground_points
+    data_type: PointCloud2
+    sensor_frame: ""
+    marking: false
+    clearing: true
+    min_obstacle_height: -1.0
+    max_obstacle_height: 2.0
+    obstacle_range: 7.5
+    raytrace_range: 7.5
+    observation_persistence: 0.0
+    expected_update_rate: 0.5
+    inf_is_valid: false
+# Inflation: cost(d) = 252 * exp(-cost_scaling_factor * (d - inscribed_radius)) for inscribed_radius < d <= inflation_radius, lethal/inscribed
+# (>= 253, not traversable for global_planner, lethal_cost 253) for d <= inscribed_radius. The planner's step cost is neutral_cost 50 + cost_factor 3 * cost.
+#   inflation_radius 0.65 = robot radius 0.25 + 0.4: cost at d = 0.55 m (radius + 0.3) is 252*exp(-3) = 12.5, i.e. +37 on a step cost of 50, and at
+#   d = 0.35 m it is 93 (+280): the path leaves 0.55 m clearance wherever the space allows (a 0.2 m detour costs far less than the cost it saves) and
+#   no preference acts beyond 0.65 m (plateau, shortest path).
+#   A 0.9 m door: the centre line is 0.45 m from both jambs = outside the inscribed radius (0.25), cost 252*exp(-2) = 34 < 253: passable. A 1.3 m aisle:
+#   centre line 0.65 m from the walls = at the edge of the slope, cost ~5: preferred over hugging a wall. Free width below 0.5 m (2 x inscribed) is blocked.
+#   The DecompUtil seed (the path) must stay >= 0.325 m from obstacle cell centres (decomp_constraints.cpp offset: radius + margin + half a cell); a path that keeps ~0.55 m has 0.2 m of margin there.
+inflation_layer:
+  enabled: true
+  inflation_radius: 0.65              # [m]
+  cost_scaling_factor: 10.0           # [1/m]
+  inflate_unknown: false

@@ -1,0 +1,4 @@
+# V5 + V6 (GLRT): coast_mover: drop and U-map continuation censoring (a detection whose U-map surface continues past its box edge is censored like an image-border truncation).
+mover_test: glrt
+coast_mover: drop
+umap_continuation_censor: true

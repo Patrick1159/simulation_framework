@@ -1,0 +1,77 @@
+localization_mode: 1 # 0: pose (default) 1: odom
+
+depth_image_topic: /d435/depth/image_raw
+aligned_depth_image_topic: /d435/depth/image_raw
+pose_topic: /mavros/local_position/pose
+odom_topic: /odom
+
+
+# Camera Parameters
+# Gazebo simulation: horizontal_fov=1.047rad, 640x480
+# fx = fy = (640/2) / tan(1.047/2) = 320 / tan(0.5235) = 554.26
+# cx = 320.0, cy = 240.0  (principal point at image centre)
+depth_intrinsics: [554.26, 554.26, 320.0, 240.0] # fx, fy, cx, cy — Gazebo sim values
+color_intrinsics: [554.26, 554.26, 320.0, 240.0] # same sensor in Gazebo (monocular depth plugin)
+depth_scale_factor: 1000 # 1000 for Intel Realsense Camera
+depth_min_value: 0.5
+depth_max_value: 8.0
+depth_filter_margin: 10 # filter
+depth_skip_pixel: 1  # filter
+image_cols: 640
+image_rows: 480
+body_to_camera: [0.0,  0.0,  1.0,  0.065,
+                -1.0,  0.0,  0.0,  0.01,   
+                 0.0, -1.0,  0.0,  0.12,
+                 0.0,  0.0,  0.0,  1.0]
+body_to_camera_color: [0.0,  0.0,  1.0,  0.065,
+                      -1.0,  0.0,  0.0,  0.025,   
+                       0.0, -1.0,  0.0,  0.12,
+                       0.0,  0.0,  0.0,  1.0]
+
+# Raycasting (max depth)
+raycast_max_length: 8.0
+
+# time difference
+time_difference: 0.033
+
+# sensor data processing
+voxel_occupied_thresh: 2 # min num of points for a voxel to be occupied in voxel filter
+
+# dbscan
+ground_height: 0.2  # height of ground to remove ground points
+dbscan_min_points_cluster: 2 # 20: 4.0m range; 30: 3.5m range 40: 3.0m range
+dbscan_search_range_epsilon: 0.2 # searching range radius
+
+# bounding box filtering
+filtering_BBox_IOU_threshold: 0.05
+yolo_overwrite_distance: 3
+
+# tracking and data association
+history_size: 100 # size of tracking history. history[0] is current detection
+similarity_threshold: 0.02 # similiary threshold for data association matching comparison
+fix_size_history_threshold: 10 # History threshold (num of frames) to fix box size
+fix_size_dimension_threshold: 0.4 # dimension threshold (size of proportional) to fix box size
+
+e_p: 0.25
+e_q_pos: 0.01
+e_q_vel: 0.05
+e_q_acc: 0.05
+e_r_pos: 0.04
+e_r_vel: 0.3
+e_r_acc: 0.6
+
+kalman_filter_averaging_frames: 10
+
+# classification
+frame_skip: 8 # num of frames skiped when comparing 2 point clouds
+dynamic_velocity_threshold: 0.10
+dynamic_voting_threshold: 0.5
+maximum_skip_ratio: 0.5 # the upper limit of points that are skipped(out of previous FOV) to be classfified as dynamic
+frames_force_dynamic: 10 # Range of searching dynamic obstacles in box history
+frames_force_dynamic_check_range: 30 # threshold for forcing dynamic obstacles
+dynamic_consistency_threshold: 1 # obstacles being voted as dynamic for continuous k frames are eligible to be classified as dynamic
+
+# constrain size: match Gazebo cylinder obstacles (radius=0.3 → diameter=0.6, height=1.0)
+# tolerance is ±0.5 per axis; keeping this enabled filters spurious large static clusters.
+constrain_size: false
+target_object_size: [0.6, 0.6, 1.0]

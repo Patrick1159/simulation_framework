@@ -1,6 +1,12 @@
 #include "mpc_planner_modules/decomp_constraints.h"
 
-#include <costmap_2d/costmap_2d_ros.h>
+#include <costmap_2d/costmap_2d.h>
+#include <costmap_2d/cost_values.h>
+
+#include <ros/ros.h>
+#include <std_msgs/Float64MultiArray.h>
+
+#include <chrono>
 
 #include <mpc_planner_solver/mpc_planner_parameters.h>
 
@@ -46,6 +52,16 @@ namespace MPCPlanner
       }
     }
 
+    // Static-channel diagnostics (recorded in the run bag): [stamp, n_occupied_cells, max_rows_used, max_rows_available, update_ms, n_truncated]
+    // rows_available = rows of the SFC polyhedra (obstacle half-spaces + 4 local-bbox sides); rows_used <= max_constraints.
+    {
+      ros::NodeHandle nh_stats;
+      _stats_pub = nh_stats.advertise<std_msgs::Float64MultiArray>("/mpc/decomp_stats", 5);
+    }
+    // Constraint offset: the SFC half-spaces are tangent to obstacle CELL CENTRES (the costmap is not inflated), so the
+    // robot-centre constraint is shifted by robot radius + margin + half a cell (set in update from the costmap resolution).
+    _margin = CONFIG["decomp"]["margin"].as<double>();
+
     LOG_INITIALIZED();
   }
 
@@ -59,6 +75,7 @@ namespace MPCPlanner
 
     _dummy_b = state.get("x") + 100.;
 
+    const auto t_update0 = std::chrono::steady_clock::now();
     getOccupiedGridCells(data); // Retrieve occupied points from the costmap
 
     _decomp_util->set_obs(_occ_pos); // Set them
@@ -80,17 +97,26 @@ namespace MPCPlanner
 
       s += v * _solver->dt;
     }
-    _decomp_util->dilate(path, 0, false);
-
-    _decomp_util->set_constraints(_constraints, 0.); // Map is already inflated
+    // DecompUtil in this tree is the old API (-DDECOMP_OLD): dilate(path, offset_x) + get_constraints() (A x <= b, rows are unit
+    // normals). The map is NOT inflated, so the offset is applied to b here (b - offset |A_i|).
+    _decomp_util->dilate(path, 0);
+    const auto raw_constraints = _decomp_util->get_constraints();
     _polyhedrons = _decomp_util->get_polyhedrons();
+    const double offset = CONFIG["robot_radius"].as<double>() + _margin + 0.5 * data.costmap->getResolution();
+    _constraints.assign(raw_constraints.begin(), raw_constraints.end());
+    for (auto &c : _constraints)
+      for (int r = 0; r < c.A_.rows(); r++)
+        c.b_(r) -= offset * c.A_.row(r).norm();
 
     int max_decomp_constraints = 0;
+    int n_truncated = 0;
 
     for (int k = 0; k < _solver->N - 1; k++)
     {
       const auto &constraints = _constraints[k];
       max_decomp_constraints = std::max(max_decomp_constraints, (int)constraints.A_.rows());
+      if ((int)constraints.A_.rows() > _max_constraints)
+        n_truncated++;
 
       int i = 0;
       for (; i < std::min((int)constraints.A_.rows(), _max_constraints); i++)
@@ -115,6 +141,12 @@ namespace MPCPlanner
 
     if (max_decomp_constraints > _max_constraints)
       LOG_WARN("Maximum number of decomp util constraints exceeds specification: " << max_decomp_constraints << " > " << _max_constraints);
+
+    std_msgs::Float64MultiArray stats;
+    stats.data = {ros::Time::now().toSec(), (double)_occ_pos.size(), (double)std::min(max_decomp_constraints, _max_constraints),
+                  (double)max_decomp_constraints,
+                  std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t_update0).count(), (double)n_truncated};
+    _stats_pub.publish(stats);
 
     LOG_MARK("DecompConstraints::update done");
   }
@@ -223,6 +255,9 @@ namespace MPCPlanner
     (void)module_data;
     PROFILE_FUNCTION();
 
+    if (_polyhedrons.empty()) // update() has not run yet (no costmap / reference path): nothing to draw (was a segfault at start-up)
+      return;
+
     bool visualize_points = false;
 
     auto &publisher = VISUALS.getPublisher("free_space");
@@ -232,7 +267,7 @@ namespace MPCPlanner
 
     auto &polyline = publisher.getNewLine();
     polyline.setScale(0.1, 0.1);
-    for (int k = 0; k < _solver->N; k += CONFIG["visualization"]["draw_every"].as<int>())
+    for (int k = 0; k < std::min<int>(_solver->N, (int)_polyhedrons.size()); k += CONFIG["visualization"]["draw_every"].as<int>())
     {
       const auto &poly = _polyhedrons[k];
       polyline.setColorInt(k, _solver->N);

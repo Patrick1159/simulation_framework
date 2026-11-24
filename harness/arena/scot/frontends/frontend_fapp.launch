@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<!-- Front end FAPP (native mot_mapping + rate correction, live): adds ONLY the front end (camera_pose.py, pointcloud_generator
+     processor, fapp_live), publishing umap/ScotTrackArray on /frontend/tracks.  See bf_baselines/launch/fapp_live.launch.
+     floor_z is REQUIRED (see frontend_dodt.launch).  rate_correct:=true is the closed-loop setting (the 0.02 s FAPP constants are the
+     actual frame interval); false = native timing.  Packages needed in the overlay: bf_baselines, onboard_detector, obj_state_msgs,
+     umap, pointcloud_generator. -->
+<launch>
+  <arg name="floor_z"/>
+  <arg name="rate_correct" default="true"/>
+  <arg name="csv_prefix" default=""/>
+  <include file="$(find bf_baselines)/launch/fapp_live.launch">
+    <arg name="floor_z" value="$(arg floor_z)"/>
+    <arg name="rate_correct" value="$(arg rate_correct)"/>
+    <arg name="csv_prefix" value="$(arg csv_prefix)"/>
+  </include>
+</launch>

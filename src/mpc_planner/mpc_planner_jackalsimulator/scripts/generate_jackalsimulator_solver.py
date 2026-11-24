@@ -26,6 +26,7 @@ from ellipsoid_constraints import EllipsoidConstraintModule
 from gaussian_constraints import GaussianConstraintModule
 from guidance_constraints import GuidanceConstraintModule
 from linearized_constraints import LinearizedConstraintModule
+from decomp_constraints import DecompConstraintModule
 from scenario_constraints import ScenarioConstraintModule
 
 # Import solver models that you want to use
@@ -103,6 +104,33 @@ def configuration_tmpc(settings):
     return model, modules
 
 
+def configuration_tmpc_static(settings):
+    """T-MPC + perception-based static obstacles (DecompUtil half-spaces from the costmap, hard with a slack variable).
+
+    Same objective, dynamics bounds and guidance constraints as `tmpc`; adds DecompConstraintModule, whose constraints
+    a x <= b + slack share ONE slack state (weight `weights.slack`, 10000: the half-spaces are violated only when infeasible).
+    """
+    modules = ModuleManager()
+    model = ContouringSecondOrderUnicycleModelWithSlack()
+
+    base_module = modules.add_module(MPCBaseModule(settings))
+    base_module.weigh_variable(var_name="a", weight_names="acceleration")
+    base_module.weigh_variable(var_name="w", weight_names="angular_velocity")
+    base_module.weigh_variable(var_name="slack", weight_names="slack")
+    if not settings["contouring"]["dynamic_velocity_reference"]:
+        base_module.weigh_variable(var_name="v",
+                                   weight_names=["velocity", "reference_velocity"],
+                                   cost_function=lambda x, w: w[0] * (x - w[1]) ** 2)
+
+    modules.add_module(ContouringModule(settings))
+    if settings["contouring"]["dynamic_velocity_reference"]:
+        modules.add_module(PathReferenceVelocityModule(settings))
+
+    modules.add_module(GuidanceConstraintModule(settings, constraint_submodule=EllipsoidConstraintModule))
+    modules.add_module(DecompConstraintModule(settings))
+    return model, modules
+
+
 def configuration_lmpcc(settings):
     modules = ModuleManager()
     model = ContouringSecondOrderUnicycleModel()
@@ -130,11 +158,15 @@ settings = load_settings()
 # Select the configuration with env var MPC_CONFIG (default: lmpcc_goal).
 #   lmpcc_goal : goal-tracking LMPCC (GoalModule + EllipsoidConstraint), goal from /move_base_simple/goal
 #   lmpcc      : contouring + EllipsoidConstraint (needs a reference path)
-#   tmpc       : contouring + GuidanceConstraint(Ellipsoid) (needs a reference path)
+#   tmpc       : contouring + GuidanceConstraint(Ellipsoid) + DecompConstraint (static half-spaces from a costmap, needs
+#                data.costmap = /input/costmap OccupancyGrid) -- since 2026-11-07 (static channel)
+#   tmpc_nostatic : the previous tmpc (contouring + GuidanceConstraint(Ellipsoid) only), the no-static-channel ablation
+#   (needs a reference path)
 CONFIGURATIONS = {
     "lmpcc_goal": configuration_lmpcc,
     "lmpcc": configuration_basic,
-    "tmpc": configuration_tmpc,
+    "tmpc": configuration_tmpc_static,
+    "tmpc_nostatic": configuration_tmpc,
 }
 config_name = os.environ.get("MPC_CONFIG", "lmpcc_goal") or "lmpcc_goal"
 if config_name not in CONFIGURATIONS:

@@ -3,14 +3,14 @@
 straight-corridor survey. Works on an Arena `worlds/<map>/map/map.yaml` (ROS map_server format; world frame = map frame).
 Needs numpy, scipy, PIL, yaml (laptop python or /opt/arena_venv in the container).
 
-  map_check.py check  --map MAP [--maps-root DIR] --scene SCENE.yaml [--robot-radius 0.3] [--out JSON]
+  map_check.py check  --map MAP [--maps-root DIR] --scene SCENE.yaml [--robot-radius 0.25] [--out JSON]
       scene start/goal/occluders/crossing lines are LOCAL coordinates, world = local + scene arena.offset (as arena_scot_run.sh);
       writes/prints a json with the clearance of start, goal, the straight start->goal route and of the crossers' path
       (exit 1 if start/goal/route is not free for the robot radius).
   map_check.py survey --map MAP [--half-width 0.6] [--min-len 12]
       prints the longest straight axis-parallel free segments whose centre line keeps `half-width` clearance.
-  map_check.py bagtraj --map MAP --bag raw.bag [--robot-radius 0.3]   (clearance of the recorded /jackal/odom path to the map)
-  map_check.py route  --map MAP --sx --sy --gx --gy [--robot-radius 0.3]
+  map_check.py bagtraj --map MAP --bag raw.bag [--robot-radius 0.25]   (clearance of the recorded /scot_disc/odom path to the map)
+  map_check.py route  --map MAP --sx --sy --gx --gy [--robot-radius 0.25]
 """
 import argparse
 import json
@@ -63,6 +63,20 @@ class OccMap:
             return 0.0
         r, c = self.to_px(x, y)
         return float(self.dist[int(round(r)), int(round(c))]) if self.free[int(round(r)), int(round(c))] else 0.0
+
+    def signed_clearance(self, xy):
+        """Vectorised, signed distance [m] from points (n,2) to the nearest NON-FREE cell (occupied or unknown; furniture drawn as
+        unknown counts). Free cell: distance to the nearest non-free cell centre minus half a cell (to its boundary); non-free cell
+        or outside the map: -res/2 (inside an obstacle). Only the sign and the magnitude of free-space distances are meaningful."""
+        xy = np.asarray(xy, float).reshape(-1, 2)
+        c = np.rint((xy[:, 0] - self.origin[0]) / self.res).astype(int)
+        r = np.rint(self.h - 1 - (xy[:, 1] - self.origin[1]) / self.res).astype(int)
+        ins = (r >= 0) & (r < self.h) & (c >= 0) & (c < self.w)
+        out = np.full(len(xy), -0.5 * self.res)
+        rr, cc = r[ins], c[ins]
+        d = self.dist[rr, cc] - 0.5 * self.res
+        out[ins] = np.where(self.free[rr, cc], d, -0.5 * self.res)
+        return out
 
     def segment_clearance(self, p, q, step=0.05):
         n = max(2, int(math.hypot(q[0] - p[0], q[1] - p[1]) / step) + 1)
@@ -123,7 +137,7 @@ def check_scene(m, scene, r_robot, start_world=None):
     return res
 
 
-def bag_traj_clearance(m, bag_path, r_robot, topic="/jackal/odom"):
+def bag_traj_clearance(m, bag_path, r_robot, topic="/scot_disc/odom"):
     """clearance of the robot's recorded path (odom position, GT) to the non-free cells of the occupancy map (occupied OR unknown, so furniture
     drawn as unknown counts). The Arena run metrics only know our spawned boxes and the pedestrians, not the world's own geometry."""
     import rosbag
@@ -137,6 +151,28 @@ def bag_traj_clearance(m, bag_path, r_robot, topic="/jackal/odom"):
     i = int(cl.argmin())
     return {"n": int(len(cl)), "min_clearance_m": float(cl.min()), "min_at": [float(pts[i][0]), float(pts[i][1])],
             "frac_below_robot_radius": float((cl < r_robot).mean()), "robot_radius": r_robot, "any_collision": bool((cl < r_robot).any())}
+
+
+def static_clearance(m, xy, polygons, robot_r):
+    """THE static clearance/collision function of the Arena harness (spec_static_channel.md item 5): per odom sample, distance of the
+    robot DISC (radius robot_r) to the union of (a) the occupancy map's non-free cells (occupied + unknown) and (b) the ground-truth
+    footprints of our spawned occluders/clutter (`polygons`: list of (id, (k,2) world-frame polygon)). Negative = collision.
+    Returns (clearance array (n,), dict of the minimum per source). m may be None (then only (b))."""
+    from scot_bench import geometry as geo
+    xy = np.asarray(xy, float).reshape(-1, 2)
+    per = {}
+    parts = []
+    if m is not None:
+        cm = m.signed_clearance(xy) - robot_r
+        parts.append(cm)
+        per["map_cells"] = float(cm.min()) if len(cm) else None
+    if polygons:
+        cp = np.min(np.stack([geo.points_polygon_distance(xy, p) for _, p in polygons]), axis=0) - robot_r
+        parts.append(cp)
+        per["gt_occluders"] = float(cp.min()) if len(cp) else None
+    if not parts:
+        return None, per
+    return np.min(np.stack(parts), axis=0), per
 
 
 def survey(m, half_width, min_len, step=0.5):
@@ -173,7 +209,7 @@ def main():
         p = sub.add_parser(n)
         p.add_argument("--map", required=True)
         p.add_argument("--maps-root", default=DEFAULT_ROOT)
-        p.add_argument("--robot-radius", type=float, default=0.3)
+        p.add_argument("--robot-radius", type=float, default=0.25)
         if n == "check":
             p.add_argument("--scene", required=True)
             p.add_argument("--out", default="")

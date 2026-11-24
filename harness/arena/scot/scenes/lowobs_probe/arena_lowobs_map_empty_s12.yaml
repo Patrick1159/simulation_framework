@@ -1,0 +1,84 @@
+scenario_id: arena_lowobs_map_empty_s12
+world: map_empty
+seed: 12
+duration: 22.25
+dt: 0.05
+robot:
+  start:
+  - 15.454847454984161
+  - 18.9349319027676
+  - 4.657556444751106
+  goal:
+  - 14.698133490711381
+  - 5.1483100916013775
+  radius: 0.25
+camera:
+  h_fov_deg: 87.0
+  min_depth: 0.3
+  max_depth: 7.0
+  min_range: 0.3
+  max_range: 7.0
+limits:
+  v_max: 2.0
+  a_max: 2.0
+map_bounds: null
+occluders:
+- id: occ1
+  polygon:
+  - - 24.4711
+    - 19.8533
+  - - 25.0225
+    - 21.0527
+  - - 23.9604
+    - 21.5409
+  - - 23.409
+    - 20.3415
+- id: occ2
+  polygon:
+  - - 18.3998
+    - 5.9853
+  - - 19.059
+    - 6.1417
+  - - 18.9191
+    - 6.7312
+  - - 18.2599
+    - 6.5748
+crossings: {}
+pedestrians: []
+arena:
+  offset:
+  - 0.0
+  - 0.0
+  map: map_empty
+  world: map_empty
+  dummy_goal:
+  - 29.97500000000001
+  - 22.875
+  note: 'world frame: scene coordinates = map coordinates (offset 0); occluders (map_empty
+    only) are spawned as boxes by the scene node'
+  clutter:
+  - - 15.2278
+    - 14.7989
+    - 0.05
+    - 0.6
+    - 0.3
+    - -1.62563
+  - - 15.0387
+    - 11.3523
+    - 0.4
+    - 0.4
+    - 0.15
+    - -1.62563
+  - - 14.8495
+    - 7.9056
+    - 0.05
+    - 0.6
+    - 0.15
+    - -1.62563
+design:
+  vref: 1.2
+  t_lag: 0.75
+  nominal_robot: straight start -> goal at vref after t_lag (= the reference path
+    of arena_ref_path.py)
+  lowobs_probe: no scripted pedestrians; clutter on the straight start->goal line,
+    see lowobs_probe/README.md

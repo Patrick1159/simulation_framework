@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<!-- Front end DODT (native onboard_detector, live): common part of scot_arena.launch (umap_extract, adapter, static channel, safety
+     gate, planner) stays in the caller; this file adds ONLY the front end, publishing umap/ScotTrackArray on /frontend/tracks.
+     floor_z is REQUIRED: z of the floor in the map frame (corridor -0.25, hospital_small / map_empty 0.0 = z of /scot_disc/odom while
+     the robot stands at the start).  Packages needed in the overlay: bf_baselines, onboard_detector, obj_state_msgs, umap. -->
+<launch>
+  <arg name="floor_z"/>
+  <arg name="csv_prefix" default=""/>
+  <include file="$(find bf_baselines)/launch/dodt_live.launch">
+    <arg name="floor_z" value="$(arg floor_z)"/>
+    <arg name="csv_prefix" value="$(arg csv_prefix)"/>
+  </include>
+</launch>

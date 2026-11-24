@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Probe of Arena's static model library as the RGB-D camera sees it (runs in the scot-arena container).
 Arena (task generator, tm_obstacles:=scenario) has spawned the models of a probe scenario JSON, all at yaw 0. For each model this node
-teleports the Jackal (gazebo set_model_state, probe only) to 4 viewpoints around it (+-x, +-y at --dist), grabs a depth image, lifts the
-points to world 3D with the Gazebo pose of the Jackal and the tf of the camera, and keeps the points near the model above the floor.
+teleports the robot (gazebo set_model_state, probe only) to 4 viewpoints around it (+-x, +-y at --dist), grabs a depth image, lifts the
+points to world 3D with the Gazebo pose of the robot and the tf of the camera, and keeps the points near the model above the floor.
 Writes <out>/probe.json: per model measured xy extents, convex hull, height, z-slab bboxes, plus model_states poses at start/end
 (Arena must not move static models) and one RGB png per model.
 Usage: probe_static_models.py <out_dir> <models.json: {name: [x, y]}> [--dist 2.5]"""
@@ -42,10 +42,10 @@ def main():
     os.makedirs(out, exist_ok=True)
     rospy.init_node("probe_static_models")
     buf = tf2_ros.Buffer(); tf2_ros.TransformListener(buf)
-    keep = [rospy.Subscriber("/jackal/rgbd/depth/image_raw", Image, lambda m: None, queue_size=1),   # the camera plugin publishes only with image subscribers
-            rospy.Subscriber("/jackal/rgbd/rgb/image_raw", Image, lambda m: None, queue_size=1)]
+    keep = [rospy.Subscriber("/scot_disc/rgbd/depth/image_raw", Image, lambda m: None, queue_size=1),   # the camera plugin publishes only with image subscribers
+            rospy.Subscriber("/scot_disc/rgbd/rgb/image_raw", Image, lambda m: None, queue_size=1)]
     ms = rospy.wait_for_message("/gazebo/model_states", ModelStates, 30)
-    ci = rospy.wait_for_message("/jackal/rgbd/depth/camera_info", CameraInfo, 30)
+    ci = rospy.wait_for_message("/scot_disc/rgbd/depth/camera_info", CameraInfo, 30)
     fx, fy, cx, cy = ci.K[0], ci.K[4], ci.K[2], ci.K[5]
     setst = rospy.ServiceProxy("/gazebo/set_model_state", SetModelState)
 
@@ -60,7 +60,7 @@ def main():
             rx, ry = mx + dist * math.cos(ang), my + dist * math.sin(ang)
             yaw = ang + math.pi
             from gazebo_msgs.msg import ModelState
-            st = ModelState(); st.model_name = "jackal"; st.reference_frame = "world"
+            st = ModelState(); st.model_name = "scot_disc"; st.reference_frame = "world"
             st.pose.position.x, st.pose.position.y, st.pose.position.z = rx, ry, 0.1
             st.pose.orientation.z, st.pose.orientation.w = math.sin(yaw / 2), math.cos(yaw / 2)
             setst(st)
@@ -68,15 +68,15 @@ def main():
             rospy.sleep(1.5)
             d = None
             for _ in range(20):
-                m = rospy.wait_for_message("/jackal/rgbd/depth/image_raw", Image, 10)
+                m = rospy.wait_for_message("/scot_disc/rgbd/depth/image_raw", Image, 10)
                 if m.header.stamp > t_set + rospy.Duration(1.0):
                     d = m; break
             if d is None:
                 continue
-            P = poses()["jackal"]
+            P = poses()["scot_disc"]
             Rb = qmat([0, 0, math.sin(P[3] / 2), math.cos(P[3] / 2)])
             T = None
-            for base in ("jackal/base_link", "base_link", "jackal/base_footprint"):
+            for base in ("scot_disc/base_link", "base_link", "scot_disc/base_footprint"):
                 try:
                     T = buf.lookup_transform(base, d.header.frame_id, rospy.Time(0), rospy.Duration(3)); break
                 except Exception as e:
@@ -96,7 +96,7 @@ def main():
             pts.append(pw[near])
             if k == 0:
                 try:
-                    r = rospy.wait_for_message("/jackal/rgbd/rgb/image_raw", Image, 10)
+                    r = rospy.wait_for_message("/scot_disc/rgbd/rgb/image_raw", Image, 10)
                     a = img_np(r); a = a[:, :, ::-1] if r.encoding == "rgb8" else a
                     cv2.imwrite(os.path.join(out, "rgb_%s.png" % name), a)
                 except Exception as e:
@@ -117,7 +117,7 @@ def main():
         rospy.loginfo("probe %s: %s", name, {k: v for k, v in res["models"][name].items() if k not in ("hull", "slabs")})
     p1 = poses()
     res["model_states_end"] = p1
-    res["moved"] = {n: [p0[n][i] - p1[n][i] for i in range(4)] for n in p0 if n in p1 and n != "jackal" and max(abs(p0[n][i] - p1[n][i]) for i in range(3)) > 1e-3}
+    res["moved"] = {n: [p0[n][i] - p1[n][i] for i in range(4)] for n in p0 if n in p1 and n != "scot_disc" and max(abs(p0[n][i] - p1[n][i]) for i in range(3)) > 1e-3}
     json.dump(res, open(os.path.join(out, "probe.json"), "w"), indent=1)
     rospy.loginfo("probe done, static models moved: %s", res["moved"])
 

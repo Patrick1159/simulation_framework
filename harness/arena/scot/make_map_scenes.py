@@ -7,7 +7,10 @@ The pedestrian speed is capped so that the pedestrians START inside the free ban
 half-width at the crossing centre, clearance 0.45 m): the primitive starts every pedestrian at constant speed `speed*t_cross` away from the
 crossing centre, so a narrow space forces a short run-up and/or a slower pedestrian (see ROUTES comments and docker/arena/README.md).
 Occluders of the map_empty layout are kept where their centre has >= 1.0 m clearance in the map (others dropped). This is the manual route set
-for the harness bring-up; the seed-wise scene sampler is a separate component."""
+for the harness bring-up; the seed-wise scene sampler is a separate component.
+Pre-roll (2026-11-08): a pedestrian whose designed pose at GO is visible from the robot start pose gets a `pre_roll` (sample_scenes.py docstring);
+it must stay on free map space (clearance 0.45 m). A route where the backwards extended path leaves the free space (a corridor as narrow as
+arena_corridor: the crossing starts at the wall) cannot satisfy the rule: it is reported and its files are NOT (re)written."""
 import argparse
 import math
 import os
@@ -17,6 +20,7 @@ import numpy as np
 import yaml
 
 from scot_bench.scenario import Occluder, dump_scenario, make_crossing_scenario, mirror_pair
+from scot_bench.validator import PreRollInfeasible, required_pre_rolls, validate_scenario, with_pre_rolls
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import map_check as mc  # noqa: E402
@@ -57,7 +61,7 @@ def main():
     ap.add_argument("--t-lag", type=float, default=0.75)
     ap.add_argument("--d-pre", type=float, default=2.5)
     ap.add_argument("--ped-speed", type=float, default=1.2)
-    ap.add_argument("--robot-radius", type=float, default=0.3)
+    ap.add_argument("--robot-radius", type=float, default=0.25)
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     for mp in a.maps.split(","):
@@ -91,13 +95,22 @@ def main():
         for p in base.pedestrians:
             p.skin = "arena_actor1"
         base.camera.h_fov_deg, base.camera.min_depth, base.camera.max_depth = 87.0, 0.3, 7.0
+        try:
+            pre = required_pre_rolls(base, free_fn=lambda xy: np.array([m.clearance(p[0] + cx, p[1] + cy) >= 0.45 for p in np.asarray(xy, float)]))
+        except PreRollInfeasible as e:
+            print("INFEASIBLE %s: %s (no scene written; the existing file, if any, is rejected by the validator)" % (mp, e))
+            continue
+        base = with_pre_rolls(base, pre)
+        rep = validate_scenario(base)
+        if not rep.ok:
+            sys.exit("%s: %s" % (mp, rep))
         A, B = mirror_pair(base)
         for s in (A, B):
             fp = os.path.join(a.out, "%s.yaml" % s.scenario_id)
             dump_scenario(s, fp)
             d = yaml.safe_load(open(fp))
             d["design"] = {"vref": a.vref, "d_pre": a.d_pre, "t_lag": a.t_lag, "run_up_d": R["d"], "ped_speed": speed, "free_halfwidth_W": W,
-                           "reach": reach, "t_cross": "t_lag + (d - d_pre) / vref", "heading_deg": R["heading"]}
+                           "reach": reach, "pre_roll": {str(k): v for k, v in pre.items()}, "t_cross": "t_lag + (d - d_pre) / vref", "heading_deg": R["heading"]}
             d["arena"] = {"offset": [cx, cy], "map": mp, "world": mp, "dummy_goal": _dummy_goal(m, (cx, cy)),
                           "note": "robot/pedestrian/occluder coordinates are local; world = local + offset; map frame = world frame"}
             yaml.safe_dump(d, open(fp, "w"), sort_keys=False)

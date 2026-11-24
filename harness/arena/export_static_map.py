@@ -1,0 +1,1 @@
+scot/export_static_map.py

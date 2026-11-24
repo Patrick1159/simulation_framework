@@ -11,6 +11,7 @@
 #include <ros_tools/math.h>
 
 #include <omp.h>
+#include <limits>
 
 namespace MPCPlanner
 {
@@ -104,6 +105,7 @@ namespace MPCPlanner
 
         LOG_MARK("Running Guidance Search");
         global_guidance_->Update(); /** @note The main update */
+        module_data.guidance_diag.n_guidance = global_guidance_->NumberOfGuidanceTrajectories(); // logging only (write, never read by the control)
 
         mapGuidanceTrajectoriesToPlanners();
 
@@ -366,6 +368,23 @@ namespace MPCPlanner
             PROFILE_SCOPE("Decision");
             // DECISION MAKING
             best_planner_index_ = FindBestPlanner();
+
+            // Logging only: the outcome of every parallel solver and the selection (written after the parallel loop; read by nobody in the control)
+            {
+                auto &diag = module_data.guidance_diag;
+                diag.best_solver = best_planner_index_;
+                diag.best_class = best_planner_index_ >= 0 ? planners_[best_planner_index_].result.guidance_ID : -1;
+                diag.solver_exit_codes.clear();
+                diag.solver_classes.clear();
+                diag.solver_objectives.clear();
+                for (const auto &planner : planners_)
+                {
+                    const bool ran = !planner.disabled;
+                    diag.solver_exit_codes.push_back(ran ? planner.result.exit_code : -1);
+                    diag.solver_classes.push_back(ran ? planner.result.guidance_ID : -1);
+                    diag.solver_objectives.push_back(ran ? static_cast<float>(planner.result.objective) : std::numeric_limits<float>::quiet_NaN());
+                }
+            }
             if (best_planner_index_ == -1)
             {
                 LOG_MARK("Failed to find a feasible trajectory in any of the " << std::to_string(planners_.size()) << " optimizations.");

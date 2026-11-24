@@ -1,0 +1,2 @@
+# V4: DODT point-level voting replaces the GLRT mover test (mover_test: dodt_vote, parameters = Arena DODT baseline, see scot_tracker.yaml). birth_suppress_gamma stays at the default 18.4.
+mover_test: dodt_vote

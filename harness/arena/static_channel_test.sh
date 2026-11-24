@@ -1,0 +1,1 @@
+scot/static_channel_test.sh

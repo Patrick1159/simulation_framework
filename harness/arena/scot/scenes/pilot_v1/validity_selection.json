@@ -1,0 +1,350 @@
+{
+ "P1/pilot": {
+  "selected": [
+   1001,
+   1002,
+   1004
+  ],
+  "complete": true,
+  "skipped": [
+   {
+    "seed": 1003,
+    "reason": "generation failed (30 outer attempts, 3145 s): attempt 0: I2: 40 attempts failed; last: validator: ped_overlap: peds 101,102 closest 0.00 m < 0.50 m at t=22.65; pair_gap: ped-ped cross 101,102: achieved gap -0.50 m vs designed 1.00 m; counters {'walk:exit_changed': 40, 'route:sink_leg':"
+   },
+   {
+    "seed": 1006,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1007,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1008,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1009,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1010,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   }
+  ]
+ },
+ "P1/calibration": {
+  "selected": [
+   1011,
+   1012,
+   1014
+  ],
+  "complete": true,
+  "skipped": [
+   {
+    "seed": 1013,
+    "reason": "generation failed (30 outer attempts, 1860 s): attempt 0: I2: 40 attempts failed; last: validator: ped_overlap: peds 101,102 closest 0.03 m < 0.50 m at t=10.35; pair_gap: ped-ped cross 101,102: achieved gap -0.47 m vs designed 0.30 m; counters {'walk:exit_changed': 40, 'walk:source_too_"
+   },
+   {
+    "seed": 1015,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1016,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1017,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1018,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1019,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1020,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   }
+  ]
+ },
+ "P2/pilot": {
+  "selected": [
+   1001,
+   1002,
+   1004
+  ],
+  "complete": true,
+  "skipped": [
+   {
+    "seed": 1003,
+    "reason": "generation failed (30 outer attempts, 3145 s): attempt 0: I2: 40 attempts failed; last: validator: ped_overlap: peds 101,102 closest 0.00 m < 0.50 m at t=22.65; pair_gap: ped-ped cross 101,102: achieved gap -0.50 m vs designed 1.00 m; counters {'walk:exit_changed': 40, 'route:sink_leg':"
+   },
+   {
+    "seed": 1006,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1007,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1008,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1009,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1010,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   }
+  ]
+ },
+ "P2/calibration": {
+  "selected": [
+   1011,
+   1012,
+   1014
+  ],
+  "complete": true,
+  "skipped": [
+   {
+    "seed": 1013,
+    "reason": "generation failed (30 outer attempts, 1860 s): attempt 0: I2: 40 attempts failed; last: validator: ped_overlap: peds 101,102 closest 0.03 m < 0.50 m at t=10.35; pair_gap: ped-ped cross 101,102: achieved gap -0.47 m vs designed 0.30 m; counters {'walk:exit_changed': 40, 'walk:source_too_"
+   },
+   {
+    "seed": 1015,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1016,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1017,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1018,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1019,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1020,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   }
+  ]
+ },
+ "P3/pilot": {
+  "selected": [
+   1001,
+   1003,
+   1004
+  ],
+  "complete": true,
+  "skipped": [
+   {
+    "seed": 1002,
+    "reason": "generation failed (30 outer attempts, 1220 s): attempt 0: I4: 40 attempts failed; last: I4 long: no occluded pass in band [2.8, 12.0) after 400 candidates; counters {'i4:proxy_leaves_free_space': 11456, 'i4:proxy_no_pattern': 3712, 'i4:proxy_dur_0s': 689, 'i4:proxy_out_of_band': 832, 'i"
+   },
+   {
+    "seed": 1005,
+    "reason": "generation failed (30 outer attempts, 661 s): attempt 0: I4: 40 attempts failed; last: I4 long: no occluded pass in band [2.8, 12.0) after 400 candidates; counters {'i4:proxy_leaves_free_space': 13536, 'i4:proxy_dur_0s': 1015, 'i4:proxy_out_of_band': 1055, 'i4:proxy_no_pattern': 1409, "
+   },
+   {
+    "seed": 1007,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1008,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1009,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1010,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   }
+  ]
+ },
+ "P3/calibration": {
+  "selected": [
+   1012,
+   1013,
+   1015
+  ],
+  "complete": true,
+  "skipped": [
+   {
+    "seed": 1011,
+    "reason": "generation failed (30 outer attempts, 1099 s): attempt 0: I4: 40 attempts failed; last: I4 long: no occluded pass in band [2.8, 12.0) after 400 candidates; counters {'i4:proxy_leaves_free_space': 13261, 'i4:proxy_no_pattern': 1655, 'i4:proxy_dur_0s': 1006, 'i4:proxy_out_of_band': 1084, "
+   },
+   {
+    "seed": 1014,
+    "reason": "generation failed (30 outer attempts, 760 s): attempt 0: I4: 40 attempts failed; last: I4 long: no occluded pass in band [2.8, 12.0) after 400 candidates; counters {'i4:proxy_leaves_free_space': 15973, 'build_fail:I4 long: no occluded pass in band [2.8, 12.0) after 400 candidates': 40,"
+   },
+   {
+    "seed": 1016,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1017,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1018,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1019,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1020,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   }
+  ]
+ },
+ "P4/pilot": {
+  "selected": [
+   1001,
+   1002,
+   1003
+  ],
+  "complete": true,
+  "skipped": [
+   {
+    "seed": 1008,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1009,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1010,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   }
+  ]
+ },
+ "P4/calibration": {
+  "selected": [
+   1011,
+   1012,
+   1013
+  ],
+  "complete": true,
+  "skipped": [
+   {
+    "seed": 1015,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1016,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1017,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1018,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1019,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1020,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   }
+  ]
+ },
+ "P5/pilot": {
+  "selected": [
+   1001,
+   1002,
+   1003
+  ],
+  "complete": true,
+  "skipped": [
+   {
+    "seed": 1004,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1005,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1006,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1007,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1008,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1009,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1010,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   }
+  ]
+ },
+ "P5/calibration": {
+  "selected": [
+   1011,
+   1012,
+   1013
+  ],
+  "complete": true,
+  "skipped": [
+   {
+    "seed": 1014,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1015,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1016,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1017,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1018,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1019,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   },
+   {
+    "seed": 1020,
+    "reason": "not attempted (the range already had 3 valid seeds, or the generator was not run for it)"
+   }
+  ]
+ }
+}

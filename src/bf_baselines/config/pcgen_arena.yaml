@@ -1,0 +1,28 @@
+# pointcloud_generator (DOA) params used as FAPP's cloud front-end, loaded into the processor node's private namespace.
+# Differences to the v1 FAPP run (config/pcgen_sim_param_v1.yaml + the <param> overrides in exp/launch/perception_dispatch.launch):
+#  * camera intrinsics -> ARENA camera_info (v1: 525/525/319.5/239.5 -- not even the v1 camera's 554.26).
+#  * dynamic_only/static_only/filter_ground/static_ground_z_max are set in THIS file (private ns /camera_node/...), because the
+#    node reads them with a private NodeHandle.  The v1 launch set them as ABSOLUTE params (/pointcloud_generate/...), which the
+#    node never reads, so in v1 the yaml value dynamic_only=true was in force (-> empty cloud without /model_output/obstacles).
+#    Here the INTENDED v1 setting is used: full cloud, ground removed (filter_ground), not masked by DOA boxes.
+#  * static_ground_z_max: v1 0.05 m above the floor; the ARENA floor z in the map frame depends on the map (corridor -0.25,
+#    hospital_small / map_empty 0.0), so it is set per run from the bag (floor_z = z of /scot_disc/odom, base_link is on the floor).
+camera:
+  view_field: 4.0        # v1 value (pass-through on camera z, m)
+  self_filter: 0.0025    # v1
+  grid_size: 0.05        # v1 voxel leaf (m)
+  eud_range: 0.01        # v1
+  eud_min_points_num: 1  # v1
+  fx: 337.22194822727283   # ARENA
+  fy: 337.22194822727283   # ARENA
+  cx: 320.5                # ARENA
+  cy: 240.5                # ARENA
+  camera_factor: 1         # depth is 32FC1 in metres
+  pointcloud_frame_id: map
+
+pointcloud_generate:
+  dynamic_only: false
+  static_only: false
+  filter_ground: true
+  # static_ground_z_max: set per run by launch/fapp.launch (arg ground_z_max = floor_z + 0.05; v1 value 0.05 m above the floor)
+  segmentation_mode: 0

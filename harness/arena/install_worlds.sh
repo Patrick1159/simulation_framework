@@ -1,0 +1,1 @@
+scot/install_worlds.sh

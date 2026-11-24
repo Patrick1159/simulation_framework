@@ -15,6 +15,9 @@
 #include <std_msgs/Float64.h>
 #include <geometry_msgs/PoseStamped.h>
 #include <nav_msgs/Odometry.h>
+#include <nav_msgs/OccupancyGrid.h>
+#include <costmap_2d/costmap_2d.h>
+#include <costmap_2d/cost_values.h>
 #include <nav_msgs/Path.h>
 #include <derived_object_msgs/ObjectArray.h>
 #include <sensor_msgs/Joy.h>
@@ -49,6 +52,7 @@ public:
     void goalCallback(const geometry_msgs::PoseStamped::ConstPtr &msg);
     void pathCallback(const nav_msgs::Path::ConstPtr &msg);
     void obstacleCallback(const mpc_planner_msgs::ObstacleArray::ConstPtr &msg);
+    void costmapCallback(const nav_msgs::OccupancyGrid::ConstPtr &msg); /** static channel: perception costmap (/input/costmap) */
 
     void reset(bool success = true);
 
@@ -74,6 +78,15 @@ private:
     ros::Subscriber _goal_sub;
     ros::Subscriber _path_sub;
     ros::Subscriber _obstacle_sub, _obstacle_sim_sub;
+    ros::Subscriber _costmap_sub;
+
+    // Static channel: latest costmap (OccupancyGrid -> costmap_2d::Costmap2D, cells >= 50 are LETHAL) and its age bookkeeping
+    std::unique_ptr<costmap_2d::Costmap2D> _costmap;
+    ros::Time _costmap_stamp;      // header stamp of the latest costmap (publication time of costmap_2d_node)
+    ros::Time _costmap_received;   // time the callback ran
+    double _costmap_timeout{1.0};  // [s] decomp.costmap_timeout
+    ros::Publisher _costmap_stats_pub; /// /mpc/costmap_stats: [stamp, age_at_solve_s, receive_delay_s, n_lethal_cells]
+    int _costmap_lethal{0};
 
     ros::Publisher _cmd_pub;
     ros::Publisher _status_pub; /// per-solve status on /mpc/status (mpc_nav/MPCStatus)

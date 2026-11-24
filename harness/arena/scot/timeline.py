@@ -1,9 +1,9 @@
 import rosbag, sys, math, numpy as np, bisect
 b = rosbag.Bag(sys.argv[1])
 odom=[]; obs=[]; gt={}; cmd=[]; stat=[]; trk=[]
-for t, m, ts in b.read_messages(topics=["/jackal/odom","/doa_obstacles_tmpc","/pedsim_simulator/simulated_agents","/mpc/cmd_vel_raw","/mpc/status","/scot/tracks"]):
+for t, m, ts in b.read_messages(topics=["/scot_disc/odom","/doa_obstacles_tmpc","/pedsim_simulator/simulated_agents","/mpc/cmd_vel_raw","/mpc/status","/scot/tracks"]):
     s = ts.to_sec()
-    if t=="/jackal/odom": odom.append((s,m.pose.pose.position.x,m.pose.pose.position.y,m.twist.twist.linear.x))
+    if t=="/scot_disc/odom": odom.append((s,m.pose.pose.position.x,m.pose.pose.position.y,m.twist.twist.linear.x))
     elif t=="/doa_obstacles_tmpc": obs.append((s,[(o.pose.position.x,o.pose.position.y) for o in m.obstacles]))
     elif t=="/mpc/cmd_vel_raw": cmd.append((s,m.linear.x))
     elif t=="/mpc/status": stat.append((s,m.success))

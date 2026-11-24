@@ -23,6 +23,7 @@ class DecompConstraintModule(ConstraintModule):
         self.import_name = "decomp_constraints.h"
 
         self.dependencies.append("decomp_util")
+        self.dependencies.append("costmap_2d")  # decomp_constraints.cpp reads a costmap_2d::Costmap2D (data.costmap)
 
         self.constraints.append(
             LinearConstraints(n_discs=settings["n_discs"], max_constraints=settings["decomp"]["max_constraints"], use_slack=True)

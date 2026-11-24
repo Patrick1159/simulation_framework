@@ -1,7 +1,7 @@
 import rosbag, sys, math
 b = rosbag.Bag(sys.argv[1])
 last = -10
-for t, m, ts in [(t, m, ts) for t, m, ts in b.read_messages(topics=["/jackal/odom"])]:
+for t, m, ts in [(t, m, ts) for t, m, ts in b.read_messages(topics=["/scot_disc/odom"])]:
     s = ts.to_sec()
     if s - last >= 2.0:
         last = s

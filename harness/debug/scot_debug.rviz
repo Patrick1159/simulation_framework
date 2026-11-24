@@ -1,0 +1,193 @@
+# scot_debug.rviz: RViz config of scot_debug.sh. Fixed frame odom (= map = Gazebo world). All GUI changes are lost when the run ends; edit this file to change the default view.
+Panels:
+  - Class: rviz/Displays
+    Name: Displays
+    Property Tree Widget:
+      Expanded: ~
+      Splitter Ratio: 0.5
+    Tree Height: 400
+  - Class: rviz/Views
+    Name: Views
+    Expanded:
+      - /Current View1
+Toolbars:
+  toolButtonStyle: 2
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Alpha: 0.5
+      Cell Size: 1
+      Class: rviz/Grid
+      Color: 90; 90; 90
+      Enabled: true
+      Line Style:
+        Line Width: 0.02
+        Value: Lines
+      Name: Grid 1 m
+      Normal Cell Count: 0
+      Offset: {X: 11, Y: 11, Z: 0}
+      Plane: XY
+      Plane Cell Count: 24
+      Reference Frame: <Fixed Frame>
+      Value: true
+    - Alpha: 0.8
+      Class: rviz/Map
+      Color Scheme: map
+      Draw Behind: true
+      Enabled: true
+      Name: Static map (/map)
+      Topic: /map
+      Unreliable: false
+      Use Timestamp: false
+      Value: true
+    - Alpha: 0.45
+      Class: rviz/Map
+      Color Scheme: costmap
+      Draw Behind: true
+      Enabled: true
+      Name: Static channel costmap (planner)
+      Topic: /scot_arena/static_costmap_planner_3hz
+      Unreliable: false
+      Use Timestamp: false
+      Value: true
+    - Alpha: 1
+      Buffer Length: 1
+      Class: rviz/Path
+      Color: 40; 120; 255
+      Enabled: true
+      Head Diameter: 0.2
+      Head Length: 0.2
+      Length: 0.3
+      Line Style: Lines
+      Line Width: 0.05
+      Name: T-MPC reference path
+      Offset: {X: 0, Y: 0, Z: 0.02}
+      Pose Color: 40; 120; 255
+      Pose Style: None
+      Queue Size: 10
+      Radius: 0.03
+      Shaft Diameter: 0.1
+      Shaft Length: 0.1
+      Topic: /input/reference_path
+      Unreliable: false
+      Value: true
+    - Class: rviz/MarkerArray
+      Enabled: true
+      Marker Topic: /mpc_planner/planned_trajectory
+      Name: T-MPC planned trajectory
+      Namespaces: {}
+      Queue Size: 100
+      Value: true
+    - Class: rviz/MarkerArray
+      Enabled: false
+      Marker Topic: /mpc_planner/obstacle_predictions
+      Name: T-MPC obstacle predictions (off by default, large)
+      Namespaces: {}
+      Queue Size: 100
+      Value: false
+    - Class: rviz/MarkerArray
+      Enabled: false
+      Marker Topic: /scot_obstacles_tmpc_markers
+      Name: Obstacles as the planner gets them (off by default)
+      Namespaces: {}
+      Queue Size: 100
+      Value: false
+    - Class: rviz/MarkerArray
+      Enabled: true
+      Marker Topic: /scot_debug/markers
+      Name: SCOT tracks / GT / robot / 3-D detections (scot_debug_viz)
+      Namespaces: {}
+      Queue Size: 100
+      Value: true
+    - Alpha: 1
+      Autocompute Intensity Bounds: true
+      Autocompute Value Bounds: {Max Value: 2, Min Value: 0.05, Value: false}
+      Axis: Z
+      Channel Name: intensity
+      Class: rviz/PointCloud2
+      Color: 200; 200; 200
+      Color Transformer: AxisColor
+      Decay Time: 0
+      Enabled: true
+      Invert Rainbow: false
+      Max Color: 255; 255; 255
+      Min Color: 30; 40; 120
+      Name: Depth cloud (every 8th point, 4 Hz)
+      Position Transformer: XYZ
+      Queue Size: 1
+      Selectable: false
+      Size (Pixels): 2
+      Size (m): 0.03
+      Style: Points
+      Topic: /scot_debug/cloud
+      Unreliable: false
+      Use Fixed Frame: true
+      Use rainbow: false
+      Value: true
+    - Class: rviz/Image
+      Enabled: true
+      Image Topic: /scot_disc/rgbd/rgb/image_raw
+      Max Value: 1
+      Median window: 5
+      Min Value: 0
+      Name: Robot RGB
+      Normalize Range: true
+      Queue Size: 2
+      Transport Hint: compressed
+      Unreliable: false
+      Value: true
+    - Class: rviz/Image
+      Enabled: true
+      Image Topic: /v11/umap/visualization/bbox_rgb_visualization
+      Max Value: 1
+      Median window: 5
+      Min Value: 0
+      Name: v1.1 detections on RGB
+      Normalize Range: true
+      Queue Size: 2
+      Transport Hint: raw
+      Unreliable: false
+      Value: true
+  Enabled: true
+  Global Options:
+    Background Color: 25; 25; 30
+    Default Light: true
+    Fixed Frame: odom
+    Frame Rate: 20
+  Name: root
+  Tools:
+    - Class: rviz/MoveCamera
+    - Class: rviz/Select
+  Value: true
+  Views:
+    Current:
+      Angle: 0
+      Class: rviz/TopDownOrtho
+      Enable Stereo Rendering:
+        Stereo Eye Separation: 0.06
+        Stereo Focal Distance: 1
+        Swap Stereo Eyes: false
+        Value: false
+      Invert Z Axis: false
+      Name: Current View
+      Near Clip Distance: 0.01
+      Scale: 48
+      Target Frame: <Fixed Frame>
+      X: 11
+      Y: 10.5
+    Saved: ~
+Window Geometry:
+  Displays:
+    collapsed: false
+  Height: 1380
+  Hide Left Dock: false
+  Hide Right Dock: true
+  Robot RGB:
+    collapsed: false
+  v1.1 detections on RGB:
+    collapsed: false
+  Views:
+    collapsed: true
+  Width: 1700
+  X: 0
+  Y: 30

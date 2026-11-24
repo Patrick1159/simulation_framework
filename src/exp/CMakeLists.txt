@@ -35,4 +35,5 @@ catkin_install_python(PROGRAMS
   scripts/perfect_measurement.py
   scripts/umap_to_base.py
   scripts/single_static_obstacle.py
+  scripts/debug_boxes3d_relay.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION})

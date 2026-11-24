@@ -15,6 +15,9 @@
   <depend>ros_tools</depend>
 
   <!-- START SOLVER DEPENDENT -->
+	<depend>guidance_planner</depend>
+	<depend>decomp_util</depend>
+	<depend>costmap_2d</depend>
   <!-- END SOLVER DEPENDENT -->
 
   <export>

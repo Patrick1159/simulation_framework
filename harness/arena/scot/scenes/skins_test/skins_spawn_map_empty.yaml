@@ -1,0 +1,234 @@
+scenario_id: skins_spawn_map_empty
+world: map_empty
+seed: 1
+duration: 16.0
+dt: 0.05
+robot:
+  start:
+  - -1.0
+  - -10.0
+  - 1.5707963267948966
+  goal:
+  - -1.0
+  - 6.0
+  radius: 0.25
+camera:
+  h_fov_deg: 87.0
+  min_depth: 0.3
+  max_depth: 7.0
+  min_range: 0.3
+  max_range: 7.0
+limits:
+  v_max: 2.0
+  a_max: 2.0
+map_bounds: null
+occluders: []
+pedestrians:
+- id: 1
+  skin: arena_actor1
+  radius: 0.25
+  trajectory:
+    type: waypoints
+    points:
+    - - 1.6
+      - 11.0
+    - - 1.6
+      - -3.4000000000000004
+    speed: 0.9
+    t_start: 0.0
+    dwell: false
+- id: 2
+  skin: arena_scot_man_blue
+  radius: 0.25
+  trajectory:
+    type: waypoints
+    points:
+    - - -3.6
+      - 11.0
+    - - -3.6
+      - -3.4000000000000004
+    speed: 0.9
+    t_start: 0.0
+    dwell: false
+- id: 3
+  skin: arena_scot_man_green
+  radius: 0.25
+  trajectory:
+    type: waypoints
+    points:
+    - - 1.6
+      - 10.1
+    - - 1.6
+      - -4.300000000000001
+    speed: 0.9
+    t_start: 0.0
+    dwell: false
+- id: 4
+  skin: arena_scot_man_red
+  radius: 0.25
+  trajectory:
+    type: waypoints
+    points:
+    - - -3.6
+      - 10.1
+    - - -3.6
+      - -4.300000000000001
+    speed: 0.9
+    t_start: 0.0
+    dwell: false
+- id: 5
+  skin: arena_scot_hunav_casual_man
+  radius: 0.25
+  trajectory:
+    type: waypoints
+    points:
+    - - 1.6
+      - 9.2
+    - - 1.6
+      - -5.200000000000001
+    speed: 0.9
+    t_start: 0.0
+    dwell: false
+- id: 6
+  skin: arena_scot_hunav_elegant_man
+  radius: 0.25
+  trajectory:
+    type: waypoints
+    points:
+    - - -3.6
+      - 9.2
+    - - -3.6
+      - -5.200000000000001
+    speed: 0.9
+    t_start: 0.0
+    dwell: false
+- id: 7
+  skin: arena_scot_hunav_elegant_woman
+  radius: 0.25
+  trajectory:
+    type: waypoints
+    points:
+    - - 1.6
+      - 8.3
+    - - 1.6
+      - -6.1
+    speed: 0.9
+    t_start: 0.0
+    dwell: false
+- id: 8
+  skin: arena_scot_hunav_regular_man
+  radius: 0.25
+  trajectory:
+    type: waypoints
+    points:
+    - - -3.6
+      - 8.3
+    - - -3.6
+      - -6.1
+    speed: 0.9
+    t_start: 0.0
+    dwell: false
+- id: 9
+  skin: arena_scot_hunav_worker_man
+  radius: 0.25
+  trajectory:
+    type: waypoints
+    points:
+    - - 1.6
+      - 7.4
+    - - 1.6
+      - -7.0
+    speed: 0.9
+    t_start: 0.0
+    dwell: false
+- id: 10
+  skin: arena_scot_luca_doctor
+  radius: 0.25
+  trajectory:
+    type: waypoints
+    points:
+    - - -3.6
+      - 7.4
+    - - -3.6
+      - -7.0
+    speed: 0.9
+    t_start: 0.0
+    dwell: false
+- id: 11
+  skin: arena_scot_luca_nurse
+  radius: 0.25
+  trajectory:
+    type: waypoints
+    points:
+    - - 1.6
+      - 6.5
+    - - 1.6
+      - -7.9
+    speed: 0.9
+    t_start: 0.0
+    dwell: false
+- id: 12
+  skin: arena_scot_luca_female_visitor
+  radius: 0.25
+  trajectory:
+    type: waypoints
+    points:
+    - - -3.6
+      - 6.5
+    - - -3.6
+      - -7.9
+    speed: 0.9
+    t_start: 0.0
+    dwell: false
+- id: 13
+  skin: arena_scot_luca_visitor_kid
+  radius: 0.25
+  trajectory:
+    type: waypoints
+    points:
+    - - 1.6
+      - 5.6
+    - - 1.6
+      - -8.8
+    speed: 0.9
+    t_start: 0.0
+    dwell: false
+- id: 14
+  skin: arena_scot_man_green_s5
+  radius: 0.25
+  trajectory:
+    type: waypoints
+    points:
+    - - -3.6
+      - 5.6
+    - - -3.6
+      - -8.8
+    speed: 0.9
+    t_start: 0.0
+    dwell: false
+- id: 15
+  skin: arena_scot_man_red_s5
+  radius: 0.25
+  trajectory:
+    type: waypoints
+    points:
+    - - 1.6
+      - 4.7
+    - - 1.6
+      - -9.7
+    speed: 0.9
+    t_start: 0.0
+    dwell: false
+design:
+  note: 'skin spawn test: one pedestrian per skin, head-on in two side lanes'
+arena:
+  offset:
+  - 15.0
+  - 12.0
+  map: map_empty
+  world: map_empty
+  dummy_goal:
+  - 30.0
+  - 1.0
+  note: robot/pedestrian coordinates are local; world = local + offset; map frame
+    = world frame
