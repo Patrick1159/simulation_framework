@@ -176,7 +176,7 @@ occluders:
 crossings: {}
 pedestrians:
 - id: 101
-  skin: arena_actor1
+  skin: arena_scot_actor1hc
   radius: 0.25
   trajectory:
     type: timed
@@ -803,7 +803,7 @@ pedestrians:
       start: {sync_group: g1, s_trigger_m: 2.25, tau_trigger_s: 2.625}
   start: {sync_group: g1, s_trigger_m: 2.25, tau_trigger_s: 2.625}
 - id: 102
-  skin: arena_actor1
+  skin: arena_scot_actor1hc
   radius: 0.25
   trajectory:
     type: timed
@@ -1479,8 +1479,8 @@ study:
     t_cross_s: 8.85
     design_core_ids: [101, 102]
     skin_mode: identical
-    skin_pair: [arena_actor1, arena_actor1]
-  skin_pool: [arena_actor1, arena_scot_man_blue, arena_scot_man_green, arena_scot_hunav_casual_man, arena_scot_hunav_elegant_man, arena_scot_hunav_elegant_woman, arena_scot_hunav_regular_man, arena_scot_hunav_worker_man, arena_scot_luca_doctor, arena_scot_luca_nurse, arena_scot_luca_female_visitor, arena_scot_luca_visitor_kid]
+    skin_pair: [arena_scot_actor1hc, arena_scot_actor1hc]
+  skin_pool: [arena_scot_actor1hc, arena_scot_man_blue, arena_scot_man_green, arena_scot_hunav_casual_man, arena_scot_hunav_elegant_man, arena_scot_hunav_elegant_woman, arena_scot_hunav_regular_man, arena_scot_hunav_worker_man, arena_scot_luca_doctor, arena_scot_luca_nurse, arena_scot_luca_female_visitor, arena_scot_luca_visitor_kid]
   vref: 1.2
   t_lag: 0.75
   route_length_m: 17.0
@@ -1507,7 +1507,7 @@ study:
   variant: P2
   cell_base: M2_I2_low_S1
   skin_mode: identical
-  skin_assignment: {'101': arena_actor1, '102': arena_actor1}
+  skin_assignment: {'101': arena_scot_actor1hc, '102': arena_scot_actor1hc}
   seed_role: pilot
   repeat_count: 1
 pilot: {variant: P2, skin_mode: identical, seed: 1005, seed_role: pilot, cell_base: M2_I2_low_S1, scenario_id: pilot1_P2_M2_I2_low_s1005}

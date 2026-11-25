@@ -4,11 +4,58 @@
 
 文件都在 `~/SCOT/debug/`(由 git snapshot 导出, 见 `SNAPSHOT.txt`)。所有参数的默认值和取值范围在 `debug.conf` 里, 每个 key 一行中文注释。
 
+## 0. 2026-11-25 新增: 分割在前 vs 当前主线, 直接对比着看
+
+`PIPELINE` 选整套管线, 树和参数和 11-25 闭环轮次完全一样(sfa = 分割在前 1-of-1, p1 = U-depth + 深度上限修复):
+
+```bash
+cd ~/SCOT/debug
+./scot_debug.sh                                            # 默认 = 分割在前 (PIPELINE=segfirst), P1 seed 1011
+./scot_debug.sh --pipeline segfirst --variant P4 --seed 1011    # 分割在前, M1 走廊 4 人双向人流 (提升最大的场景)
+./scot_debug.sh --pipeline p1       --variant P4 --seed 1011    # 同一场景, 当前主线, 对照着看
+./scot_debug.sh --pipeline segfirst --variant P3 --seed 1013    # 分割在前两轮都输的场景 (行人 1 m 内没检测)
+./scot_debug.sh --pipeline segfirst --confirm-m 3 --confirm-n 5 # 第二阶段 3-of-5 确认 (sfb)
+./scot_debug.sh --pipeline custom                               # 旧行为: 用 debug.conf 最下面的树 (11-24 标定版)
+```
+
+RViz 里看什么: 紫色方块 = 前端给出的 3-D 检测框(分割在前时就是分割块的框), 橙色圆 = 送进规划器的跟踪; 同一个人身上出现两个橙色圆 = 重复轨迹(分割在前的已知代价)。`bbox_rgb_visualization` 面板是 U-depth 的调试图, 分割在前时是空的; 分割在前看新的 `segfirst viz` 面板(见下一节)。
+
+不重跑, 直接回放闭环轮次里的原始 run(没有 GPU 占用, 只有 RViz; 机器人相机画面看 `/data/scot_pilot/videos/<run-id>/robot.mp4`):
+
+```bash
+./scot_debug.sh replay sfar2-P4s1011-20261125    # 分割在前, 第 2 轮
+./scot_debug.sh replay p1r2-P4s1011-20261125     # 当前主线, 第 2 轮
+./scot_debug.sh replay p1r2-P1s1012-20261125     # 当前主线第 2 轮覆盖率掉到 0.40 的那次
+./scot_debug.sh replay sfa-P3s1013-20261125      # 分割在前在 P3 s1013 输的那次
+```
+
+run id 规则: `sfa-` / `sfb-` = 分割在前第 1 轮 (1-of-1 / 3-of-5), `sfar2-` = 分割在前第 2 轮, `p1-` / `p1r2-` = 当前主线第 1 / 2 轮, 后面跟 `<变体>s<seed>-20261125`, 例如 `p1-P4s1011-20261125`。
+
+注意: 有别人的 Arena 容器在跑时不要开(启动时会警告); debug run 不进正式结果, 只用来看。
+
+## 更困难的场景 (study_v1, 2026-11-25)
+
+`SCENE_MODE=study` 直接用预先生成好的 study_v1 场景集(23 个 cell, 163 个场景), 用 `--cell` + `--seed` 选(同 pilot 的 `--variant` + `--seed`)。`./scot_debug.sh list` 末尾的 study cells 表列出每个 cell 的交互类型、地图、人数和可用的 seed。场景里的旧占位皮肤 arena_actor1/2 在暂存副本里被换成当前在用的 hc 皮肤(`STUDY_SKINS=hc`, 默认; 改成 `stock` 则原样用 Arena 自带旧皮肤), 场景集本身不改。这些场景都比 P1 难, 时长 30 s 左右; 先用 `--dry-run` 看一眼解析结果。
+
+```bash
+cd ~/SCOT/debug
+./scot_debug.sh list                                                                    # 末尾是 study cells 表
+./scot_debug.sh --scene-mode study --cell M1_I6_high_S1  --seed 5 --pipeline segfirst   # M1 走廊, 5 人密集双向人流
+./scot_debug.sh --scene-mode study --cell M2_I6_high_S1  --seed 4 --pipeline segfirst   # M2 货架大厅, 3 人双向人流 (货架挡视线)
+./scot_debug.sh --scene-mode study --cell M2_I4_low_S1   --seed 1 --pipeline segfirst   # M2 遮挡: 行人被柜子挡住后重新出现
+./scot_debug.sh --scene-mode study --cell M4_I9short_low_S1 --seed 1 --pipeline segfirst # M4 T 形路口, 拐角处突然出现 (遮挡最短档)
+./scot_debug.sh --scene-mode study --cell M2_I10cart_low_S1 --seed 2 --pipeline segfirst # M2 低矮非人移动物 (推车迎面)
+./scot_debug.sh --scene-mode study --cell M3_I1_low_S1   --seed 1 --pipeline segfirst   # M3 办公室, 1 人
+./scot_debug.sh --scene-mode study --cell M1_I6_high_S1  --seed 5 --pipeline p1          # 对照: 同一个密集人流场景, 当前主线 p1
+```
+
+怎么读新的 `segfirst viz` 面板(RViz 右侧, 话题 `/v11/segfirst_node/viz`, 每 2 帧刷新一次): 每个半透明色块是本帧参与投票的一个分割块(同一个 id 颜色固定), 标签是轨迹 id; 实线轮廓 = 已确认轨迹, 细虚线加 `id?` = 暂定轨迹(还不发布), 粗轮廓加 `id M` = 已被粗跟踪器锁定为动态; 灰块 `mrg` = 里面的点属于多条轨迹(合并, 无人认领); 小圆点 = 该轨迹的跟踪点, 小叉 = 本帧丢掉的点(KLT / 前后向检验 / 无深度); 被过滤的背景块和被外层块吞掉的嵌套块不画; 顶栏依次是时间戳、原始分割块数、保留块数、轨迹数(已确认 c / 暂定 t)、锁定数、点数、worker 耗时。关掉用 `--seg-viz false`。
+
 ## 1. 启动一次 run
 
 ```bash
 cd ~/SCOT/debug
-./scot_debug.sh                    # 默认: P1 seed 1011, v11vel, dinov2_vits14, 跟踪点速度开
+./scot_debug.sh                    # 默认: 分割在前 (PIPELINE=segfirst), P1 seed 1011, v11velgeo
 ./scot_debug.sh --dry-run          # 只打印解析后的参数和将要执行的命令, 什么都不启动
 ```
 

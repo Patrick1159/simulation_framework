@@ -1,0 +1,5 @@
+# Person (copy of Arena actor1.yaml; the SCOT harness spawns the actor itself, this file only makes the entity listable)
+bodies:
+  - {name: base, pose: [0, 0, 0], type: dynamic, color: [1.0, 1.0, 1.0, 0.75], footprints: [{type: circle, radius: 0.01, center: [0, 0], density: 0, layers: ["static"], collision: false}]}
+plugins:
+  - {type: PedsimMovement, name: pedsim_movement, agent_topic: /pedsim_simulator/simulated_agents, base_body: base, update_rate: 10}

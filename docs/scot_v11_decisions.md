@@ -71,7 +71,42 @@ This file lists the design decisions that are confirmed by data and accepted by 
 
 ## Planner interface
 - T-MPC with the guidance planner (4 guided + 1 unguided solver). Dynamic discs are hard constraints; the static channel uses half-spaces with slack. The reference path is A* on the known static map, computed once.
-- **Slot radius: decided to come from the FastSAM mask's 3-D footprint, estimated as a track state** (PI decision 2026-11-25), not the box half-extent (median 0.51 m against the oracle's 0.343 m). Not built yet.
+- **Slot radius: decided to come from the FastSAM mask's 3-D footprint, estimated as a track state** (PI decision 2026-11-25): per-frame robust half-width (max over rows), track radius = median over frames, no heading gate (PI, keep it simple; DOTP and FAPP use a fixed radius), not the box half-extent (median 0.51 m against the oracle's 0.343 m). Not built yet.
 
 ## Simulation assets
 - High-contrast clothing textures for all pedestrian skins (PI decision 2026-11-25). Sim masks have 7–9× fewer corners than the real recording at matched pixel height. Built in staging; switched between batches.
+
+## Main line switched to the segmentation-first front end (PI decision 2026-11-25)
+- **Problem.** The U-depth horizontal merge glues pedestrians to adjacent pillars and walls. The box is then not one object, which causes three failures:
+  - FastSAM's box prompt picks the structure (60 % of the "coarse track, no ① reading" frames in the diag runs);
+  - the box centre lies 1–3 m off the pedestrian (48 % of the link-1 frames);
+  - ids fragment (3.5 coarse ids per encounter).
+- **Mechanism.** FastSAM-s "everything" on the whole frame comes first. An exclusive, outermost-first partition turns the nested proposals into one segment per pixel (panoptic-style overlap resolution). The tracked points (KLT + forward-backward check) carry identity, and a segment is claimed by the votes of the points inside it. New tracks are tentative until 3 mask claims (SORT/DeepSORT-style initiation). Fragments inside a confirmed track's 3-D box are absorbed. The ① velocity, the χ² test and the latch are unchanged; M-of-N confirmation is available (`dyntest/confirm_m|n`, 1/1 in use).
+- **Evidence.** Arena, 10 cells × 2 reps, hc2 skins, single seed per cell, preliminary:
+  - planner moving coverage 0.852 vs 0.699 for the U-depth P1 config, 8/10 cells, run-to-run spread 0.02 vs 0.12;
+  - static-FP tracks 16 vs 27;
+  - detection → latch 0.70 vs 1.07 s.
+  - Dev recording: EPA 0.518 vs 0.510.
+- **Open costs:**
+  - coarse-node SIGSEGV in 3/34 runs;
+  - duplicate tracks 0.67 vs 0.49 per moving frame;
+  - worker p95 76 ms > 66.7 ms;
+  - P3 s1013 loses (no detection within 1 m).
+- **Baseline.** scot-v1.1 with U-depth plus the masktrack depth-range fix (P1) is frozen as the comparison baseline.
+- Code: branch `segfirst` (`segfirst_node.py`, `segtrack.py`, coarse `tracker_node/EXTERNAL_IDS`, launch arg `frontend:=segfirst`).
+
+- CORRECTION: duplicates per moving frame are 0.053 (segfirst) vs 0.009 (P1) counted per message; the 0.67/0.49 figure was a readout artefact (dup_diag/report.md).
+
+## 2026-11-25 (late): segfirst frozen for the experiment runs
+- **Baseline algorithm:** committed on the segfirst branch (local commit, not pushed).
+- **Freeze on top of it:** an identity-preserving worker speed-up.
+  - Seeding caches.
+  - The mask-independent work runs while FastSAM computes.
+  - GPU seeding regions and percentile gathers.
+  - The worker follows the FastSAM thread's frame.
+- **Identity:** a zero-shed slow replay of the dev bag gives byte-identical tracks for the baseline and the frozen version.
+- **Arena timing, one run per cell:** worker latency median/p95 went from about 48/77 ms to 41/55–58 ms; frames over the 66.7 ms budget fell from 12–14 % to 2 %.
+- **Not in the freeze:**
+  - FP16 FastSAM (user decision pending);
+  - the TF lookup stalls;
+  - the response to sudden pedestrian turns, the first algorithm item of the next stage.

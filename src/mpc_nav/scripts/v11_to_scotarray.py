@@ -12,7 +12,8 @@ It runs in the v2 environment (/scot_ws) and imports the v2 `umap` messages; Tra
 * Geometry. position and velocity are in the frame of the array header (odom: the launch sets REMATCH_OUTPUT_FRAME odom; any other frame is
   refused). box_dimensions is (width, height, thickness) = the extents along the OPTICAL axes x, y, z of the detection (coarse_match_visualization.cpp:
   `msg.width = optical x-extent, height = optical y-extent, thickness = optical z-extent`). For a level camera y is vertical, so the horizontal
-  footprint is (x, z): radius = 0.5 * max(dim.x, dim.z), height = dim.y. z = position.z (odom).
+  footprint is (x, z): radius = 0.5 * max(dim.x, dim.z), height = dim.y. z = position.z (odom). With legacy/mask_radius the fine stage sets TrackerDetail.radius (median of the
+  track's valid FastSAM-mask radii; 0 = none yet, or the switch is off): radius = that value when > 0, else the box value above (delta and scot_to_tmpc are unchanged).
 * Mode: one, weight 1, x = [px, py, vx, vy] at the header stamp (the v1.1 KF state is propagated to the message stamp = the depth frame's sensor
   stamp), P = diag(sigma2_xx, sigma2_yy, sigma2_vxvx, sigma2_vyvy) (the det export ignores P; kept so a covariance export is possible).
 * Timing / emptiness (2026-11-24 rule: never publish an empty heartbeat while tracks exist). v1.1 emits a details message only for depth frames in
@@ -21,11 +22,16 @@ It runs in the v2 environment (/scot_ws) and imports the v2 `umap` messages; Tra
   the held tracks predicted to the CURRENT time t_now with their own velocity (x + v * (t_now - stamp), horizontal and vertical components as
   published; the diagonal of P grows by dt^2 * sigma_vv). Output stamp = t_now (rospy.Time.now(), the clock scot_to_tmpc uses), so the planner
   adapter, which propagates from the header stamp, sees positions already at the output time. Outputs: immediately when a details message
-  arrives, and once per depth frame (camera_info) as the heartbeat. A track is dropped only when it has gone unobserved longer than its coast
-  limit coast_s = MAX_TRACKER_AGE of the v1.1 fine stage (rematch_node, arena_v11.yaml: 1.0 s; the stage itself erases the tracker then),
-  measured from the tracker's own last_update_time. A late details message is never discarded: it replaces the held set if its stamp is newer
-  than the held stamp; an older or duplicate message never overwrites newer state (counted, not published). An empty array is published only when
-  nothing is held (nothing received yet, front end reported an empty set, or every track exceeded its coast limit).
+  arrives, and once per depth frame (camera_info) as the heartbeat. A track is dropped only when its LIFECYCLE age exceeds its coast limit
+  coast_s = MAX_TRACKER_AGE of the v1.1 fine stage (rematch_node, arena_v11.yaml: 1.0 s; the stage itself erases the tracker then). The coast
+  bounds lifecycle age, not transport latency (2026-11-25): the age is a_prod + (t_now - t_recv), where a_prod = msg_stamp - last_update is the
+  track's age at the front end's message stamp (the tracker's own last_update_time, falling back to the message stamp) and t_now - t_recv is the
+  time the message has been held at this bridge (t_recv = bridge time at which it arrived). A message that took 1.5 s to arrive therefore keeps
+  its tracks (a_prod = 0); only a track that was already coasting at production, or a bridge that has gone without a new message, loses them.
+  The prediction is unchanged: to t_now from the message stamp, so the transport latency is still extrapolated, just not counted against the coast.
+  A late details message is never discarded: it replaces the held set if its stamp is newer than the held stamp; an older or duplicate message never
+  overwrites newer state (counted, not published). An empty array is published only when nothing is held (nothing received yet, front end reported
+  an empty set, or every track exceeded its coast limit).
 
 The conversion is ROS-free (`detail_to_fields`, `TrackHold`) and unit tested (test/test_v11_to_scotarray.py); rospy and the messages are imported in run().
 """
@@ -41,7 +47,9 @@ def footprint_radius(dims_xyz):
 
 def detail_to_fields(d):
     """TrackerDetail (any object with the msg's attributes) -> dict of the ScotTrack fields. No ROS."""
-    r = footprint_radius((d.box_dimensions.x, d.box_dimensions.y, d.box_dimensions.z))
+    # switch mask radius (legacy/mask_radius): TrackerDetail.radius = the median of the track's valid mask radii, 0 = no sample yet or the switch is off -> today's box radius
+    r_mask = float(getattr(d, "radius", 0.0))
+    r = r_mask if math.isfinite(r_mask) and r_mask > 0.0 else footprint_radius((d.box_dimensions.x, d.box_dimensions.y, d.box_dimensions.z))
     if not math.isfinite(r) or r < 0.0:
         r = 0.0   # 0 = the planner's configured obstacle radius
     P = [0.0] * 16
@@ -80,23 +88,28 @@ def predict_fields(f, dt):
 class TrackHold:
     """The newest tracker set of the front end, republished predicted to the output time.
 
-    on_details(stamp, tracks) -> True if the message became the held state, False if it was older than or equal to the held stamp (counted in
-        stats["stale_details"], never overwrites). `tracks` = list of detail_to_fields dicts (position/velocity at `stamp`, `last_update`).
+    on_details(stamp, tracks, t_recv) -> True if the message became the held state, False if it was older than or equal to the held stamp (counted
+        in stats["stale_details"], never overwrites). `tracks` = list of detail_to_fields dicts (position/velocity at `stamp`, `last_update`);
+        `t_recv` = bridge time (rospy.Time.now()) at which the message arrived. A new message replaces the held state and resets t_recv.
         An EMPTY list newer than the held state clears it (the front end reports nothing tracked).
-    tracks_at(t_now)  -> the held tracks predicted to t_now (list of field dicts, sorted by id); a track whose t_now - last_update exceeds
-        coast_s is dropped from the output and from the held state. Empty list only if nothing is held.
+    tracks_at(t_now)  -> the held tracks predicted to t_now (list of field dicts, sorted by id); a track whose lifecycle age
+        a_prod + (t_now - t_recv) exceeds coast_s is dropped from the output and from the held state, where a_prod = stamp - last_update >= 0
+        (last_update missing, non-finite or after the stamp: a_prod = 0). The prediction horizon is t_now - stamp (transport latency included),
+        which is not charged to the coast. Empty list only if nothing is held.
     """
     def __init__(self, coast_s=1.0, eps=1e-6):
         self.coast_s, self.eps = float(coast_s), float(eps)
         self.stamp = -math.inf
+        self.t_recv = -math.inf
         self.tracks = []
         self.stats = {"details": 0, "stale_details": 0, "heartbeats": 0, "empty_heartbeats": 0, "coast_dropped": 0}
 
-    def on_details(self, stamp, tracks):
+    def on_details(self, stamp, tracks, t_recv):
         if stamp <= self.stamp + self.eps:
             self.stats["stale_details"] += 1
             return False
         self.stamp = stamp
+        self.t_recv = float(t_recv)
         self.tracks = [dict(t) for t in tracks]
         self.stats["details"] += 1
         return True
@@ -107,7 +120,9 @@ class TrackHold:
             lu = t.get("last_update", self.stamp)
             if not math.isfinite(lu) or lu > self.stamp:
                 lu = self.stamp       # no usable own update time: the message stamp
-            if t_now - lu > self.coast_s + self.eps:
+            a_prod = self.stamp - lu                       # lifecycle age at production (>= 0)
+            held = max(0.0, t_now - self.t_recv)           # time held at the bridge
+            if a_prod + held > self.coast_s + self.eps:
                 self.stats["coast_dropped"] += 1
                 continue
             keep.append(t)
@@ -165,7 +180,8 @@ def run():
             rospy.logerr_throttle(5.0, "v11_to_scotarray: tracker_details in frame '%s', expected '%s' (set REMATCH_OUTPUT_FRAME): dropped",
                                   msg.header.frame_id, frame)
             return
-        if hold.on_details(msg.header.stamp.to_sec(), [detail_to_fields(d) for d in msg.trackers]):
+        t_recv = rospy.Time.now().to_sec()
+        if hold.on_details(msg.header.stamp.to_sec(), [detail_to_fields(d) for d in msg.trackers], t_recv):
             publish()
         else:
             rospy.logwarn_throttle(5.0, "v11_to_scotarray: older/duplicate tracker_details (stamp %.3f <= held %.3f): ignored (%d so far)",

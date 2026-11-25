@@ -72,7 +72,7 @@ i3_modes:
   M4: [against, across]
 skins:
   status: final
-  pool: [arena_actor1, arena_scot_man_blue, arena_scot_man_green, arena_scot_hunav_casual_man, arena_scot_hunav_elegant_man, arena_scot_hunav_elegant_woman, arena_scot_hunav_regular_man, arena_scot_hunav_worker_man, arena_scot_luca_doctor, arena_scot_luca_nurse, arena_scot_luca_female_visitor, arena_scot_luca_visitor_kid]
+  pool: [arena_scot_actor1hc, arena_scot_man_blue, arena_scot_man_green, arena_scot_hunav_casual_man, arena_scot_hunav_elegant_man, arena_scot_hunav_elegant_woman, arena_scot_hunav_regular_man, arena_scot_hunav_worker_man, arena_scot_luca_doctor, arena_scot_luca_nurse, arena_scot_luca_female_visitor, arena_scot_luca_visitor_kid]
   similar: {}
 frontends: [gt, scot, dodt, fapp]
 frontend_args: {gt: --frontend gt --export-level det, dodt: --frontend dodt --export-level det, fapp: --frontend fapp --export-level det, scot: --frontend scot --export-level 0a}

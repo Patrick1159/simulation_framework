@@ -194,7 +194,7 @@ occluders:
 crossings: {}
 pedestrians:
 - id: 101
-  skin: arena_actor1
+  skin: arena_scot_actor1hc
   radius: 0.25
   trajectory:
     type: timed
@@ -880,7 +880,7 @@ study:
     design_core_ids: [101]
     skin_mode: distinct
     similar_appearance: false
-  skin_pool: [arena_actor1, arena_scot_man_blue, arena_scot_man_green, arena_scot_hunav_casual_man, arena_scot_hunav_elegant_man, arena_scot_hunav_elegant_woman, arena_scot_hunav_regular_man, arena_scot_hunav_worker_man, arena_scot_luca_doctor, arena_scot_luca_nurse, arena_scot_luca_female_visitor, arena_scot_luca_visitor_kid]
+  skin_pool: [arena_scot_actor1hc, arena_scot_man_blue, arena_scot_man_green, arena_scot_hunav_casual_man, arena_scot_hunav_elegant_man, arena_scot_hunav_elegant_woman, arena_scot_hunav_regular_man, arena_scot_hunav_worker_man, arena_scot_luca_doctor, arena_scot_luca_nurse, arena_scot_luca_female_visitor, arena_scot_luca_visitor_kid]
   vref: 1.2
   t_lag: 0.75
   route_length_m: 18.0
@@ -908,7 +908,7 @@ study:
   variant: P5
   cell_base: M1_I1_low_S1
   skin_mode: distinct
-  skin_assignment: {'101': arena_actor1}
+  skin_assignment: {'101': arena_scot_actor1hc}
   seed_role: pilot
   repeat_count: 0
 pilot: {variant: P5, skin_mode: distinct, seed: 1003, seed_role: pilot, cell_base: M1_I1_low_S1, scenario_id: pilot1_P5_M1_I1_low_s1003}

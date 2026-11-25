@@ -8,7 +8,7 @@
 #   ./scot_debug.sh stop [run-id]                    stop a running debug run / replay (docker stop + kill its tmux window); default: the newest
 #   --dry-run                                        print the resolved configuration and the exact commands, start nothing
 #   --conf FILE                                      use another conf file instead of debug.conf
-# Mechanism: resolves the config, (SCENE_MODE=gen) generates the scene in the image, then calls the existing arena_launch.sh `scot` mode (tmux session `scot`, window = run id,
+# SCENE_MODE=study: CELL + SEED from harness/arena/scot/scenes/study_v1 (harder scenes; see COMMANDS.md 更困难的场景). Mechanism: resolves the config, (SCENE_MODE=gen) generates the scene in the image, then calls the existing arena_launch.sh `scot` mode (tmux session `scot`, window = run id,
 # cmd.txt + run.log in the run dir) with RENDER=gpu on the host display, and starts gzclient + RViz + the marker node inside the same container with docker exec.
 set -uo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -40,9 +40,25 @@ while [[ $i -lt ${#OVR[@]} ]]; do
   printf -v "$K" '%s' "$v"
   i=$((i+2))
 done
-for b in VIDEOS GZ_GUI RVIZ VELMEAS KEEP_WINDOW; do [[ ${!b} == true || ${!b} == false ]] || die "$b must be true or false (got '${!b}')"; done
+for b in VIDEOS GZ_GUI RVIZ VELMEAS KEEP_WINDOW SEG_VIZ; do [[ ${!b} == true || ${!b} == false ]] || die "$b must be true or false (got '${!b}')"; done
 [[ $FRONTEND == v11vel || $FRONTEND == v11velgeo || $FRONTEND == gt ]] || die "FRONTEND must be v11vel | v11velgeo | gt"
-[[ $SCENE_MODE == pilot || $SCENE_MODE == gen ]] || die "SCENE_MODE must be pilot | gen"
+# pipeline presets (2026-11-25): trees + v1.1 args exactly as the closed-loop rounds sfa (segfirst) and p1 (cmd.txt of sfar2-* / p1r2-*); custom = the trees at the bottom of the conf
+PIPE_ARGS=()
+COMMON_V11=(--v11-arg legacy_dyntest:=true --v11-arg legacy_udepth_thresh:=false --v11-arg umap_visualize:=false --v11-arg masktrack_diag_dump:=false)
+case ${PIPELINE:-custom} in
+  segfirst)
+    [[ $CONFIRM_M =~ ^[0-9]+$ && $CONFIRM_N =~ ^[0-9]+$ && $CONFIRM_M -ge 1 && $CONFIRM_M -le $CONFIRM_N ]] || die "CONFIRM_M / CONFIRM_N must satisfy 1 <= M <= N"
+    SF=$HOME/SCOT/f_ws; OVERLAY=$HOME/SCOT/arena/scot_overlay_ws_fh; OVERLAY_V11=$HOME/SCOT/arena/scot_overlay_ws_sf; SCRIPTS=$HOME/SCOT/f_ws/harness/arena
+    PIPE_ARGS=(--v11-arg frontend:=segfirst --v11-arg "dyntest_confirm_m:=$CONFIRM_M" --v11-arg "dyntest_confirm_n:=$CONFIRM_N" "${COMMON_V11[@]}")
+    [[ $SEG_VIZ == true ]] && PIPE_ARGS+=(--v11-arg segfirst_viz:=true);;     # debug image on /v11/segfirst_node/viz
+  p1)
+    SF=$HOME/SCOT/p1_ws; OVERLAY=$HOME/SCOT/arena/scot_overlay_ws_p1h; OVERLAY_V11=$HOME/SCOT/arena/scot_overlay_ws_p1; SCRIPTS=$HOME/SCOT/p1_ws/harness/arena
+    PIPE_ARGS=("${COMMON_V11[@]}");;
+  custom) ;;
+  *) die "PIPELINE must be segfirst | p1 | custom";;
+esac
+[[ $SCENE_MODE == pilot || $SCENE_MODE == gen || $SCENE_MODE == study ]] || die "SCENE_MODE must be pilot | gen | study"
+[[ $STUDY_SKINS == hc || $STUDY_SKINS == stock ]] || die "STUDY_SKINS must be hc | stock"
 [[ $RENDER == gpu || $RENDER == cpu ]] || die "RENDER must be gpu | cpu"
 [[ $REPEATS =~ ^[0-9]+$ && $REPEATS -ge 1 ]] || die "REPEATS must be a positive integer"
 [[ $RUNS_DIR == /data/* ]] || die "RUNS_DIR must be under /data ('/' on omen is full): $RUNS_DIR"
@@ -87,6 +103,21 @@ for r in rows:
 print("NOT_FOUND\t" + ",".join(sorted(r["seed"] for r in rows if r["variant"] == v)), file=sys.stderr); sys.exit(1)
 PY
 }
+study_lookup() {   # cell seed -> tab: file map n_persons duration density interaction   (manifest.jsonl of the study scene set)
+  python3 - "$SCRIPTS/scenes/study_v1/manifest.jsonl" "$1" "$2" <<'PY'
+import json, sys
+p, c, s = sys.argv[1:4]
+rows = [json.loads(l) for l in open(p) if l.strip()]
+for r in rows:
+    if r["cell"] == c and str(r["seed"]) == s:
+        print("\t".join([r["file"], r["map"], str(r["n_persons"]), str(r["duration_s"]), r.get("density_band_name", ""), r["interaction"]])); sys.exit(0)
+hit = sorted((r["seed"] for r in rows if r["cell"] == c), key=int)
+print("NOT_FOUND\t" + (",".join(map(str, hit)) if hit else "no such cell; cells: " + ",".join(sorted({r["cell"] for r in rows}))), file=sys.stderr); sys.exit(1)
+PY
+}
+study_stage_scene() {   # $1 src scene (host), $2 dest (stage dir): copy; STUDY_SKINS=hc maps the stock Arena skin ids of the study set to the live hc skins (scene set untouched)
+  if [[ $STUDY_SKINS == hc ]]; then sed -E -e 's/arena_actor1\b/arena_scot_actor1hc/g' -e 's/arena_actor2\b/arena_scot_hunav_worker_man/g' "$1" > "$2"; else cp "$1" "$2"; fi
+}
 stage_files() {   # $1 = stage dir (host)
   mkdir -p "$1"
   cp "$HERE/scot_debug.rviz" "$HERE/scot_debug_viz.py" "$HERE/dbg_inside.sh" "$HERE/scot_debug_gen.py" "$1/"
@@ -110,6 +141,20 @@ rows = list(csv.DictReader(open(sys.argv[1])))
 print("%-4s %-5s %-6s %-18s %-9s %-8s %s" % ("var", "seed", "peds", "map", "skins", "valid", "role"))
 for r in rows:
     print("%-4s %-5s %-6s %-18s %-9s %-8s %s" % (r["variant"], r["seed"], r["n_persons"], r["map"], r["skin_mode"], r["valid"], r["seed_role"]))
+PY
+  echo; echo "== study cells ($SCRIPTS/scenes/study_v1/manifest.jsonl): --scene-mode study --cell CELL --seed S"
+  python3 - "$SCRIPTS/scenes/study_v1/manifest.jsonl" <<'PY'
+import json, sys, collections
+rows = [json.loads(l) for l in open(sys.argv[1]) if l.strip()]
+cells = collections.OrderedDict()
+for r in rows:
+    cells.setdefault(r["cell"], []).append(r)
+print("%-20s %-4s %-17s %-7s %s" % ("cell", "int", "map", "persons", "seeds (persons if it differs)"))
+for c, v in cells.items():
+    v = sorted(v, key=lambda r: int(r["seed"]))
+    ps = sorted({r["n_persons"] for r in v})
+    seeds = " ".join(str(r["seed"]) if len(ps) == 1 else "%s(%d)" % (r["seed"], r["n_persons"]) for r in v)
+    print("%-20s %-4s %-17s %-7s %s" % (c, v[0]["interaction"], v[0]["map"].replace("scot_", ""), "-".join(map(str, (ps[0], ps[-1]))) if len(ps) > 1 else ps[0], seeds))
 PY
   echo; echo "== last debug runs in $RUNS_DIR"
   for d in $(ls -1dt "$RUNS_DIR"/dbg-* 2>/dev/null | grep -v -- '-gen$' | head -8); do
@@ -155,15 +200,15 @@ fi
 # ---------------------------------------------------------------- run
 fe_args() {
   FE=(--frontend "$FRONTEND" --export-level det)
-  if [[ $FRONTEND != gt ]]; then FE+=(--v11-arg "appearance_backbone:=$BACKBONE" --v11-arg "legacy_velmeas:=$VELMEAS"); fi
+  if [[ $FRONTEND != gt ]]; then FE+=(--v11-arg "appearance_backbone:=$BACKBONE" --v11-arg "legacy_velmeas:=$VELMEAS" "${PIPE_ARGS[@]}"); fi
 }
 print_block() {  # id seed scenesrc map dur
   cat <<EOF
 ================ scot_debug ================
 run id      : $1
 scene       : $3   (map $4, duration $5 s)
-seed        : $2   mode $SCENE_MODE  variant $VARIANT$([[ $SCENE_MODE == gen ]] && echo "  peds $PEDS  gen-map $GEN_MAP  interaction $GEN_INTERACTION  density $GEN_DENSITY  skins $SKIN_MODE")
-front end   : $FRONTEND  backbone $BACKBONE  velmeas $VELMEAS
+seed        : $2   mode $SCENE_MODE  $([[ $SCENE_MODE == study ]] && echo "cell $CELL  skins $STUDY_SKINS" || echo "variant $VARIANT")$([[ $SCENE_MODE == gen ]] && echo "  peds $PEDS  gen-map $GEN_MAP  interaction $GEN_INTERACTION  density $GEN_DENSITY  skins $SKIN_MODE")
+front end   : pipeline ${PIPELINE:-custom}$([[ ${PIPELINE:-} == segfirst ]] && echo " confirm $CONFIRM_M-of-$CONFIRM_N viz $SEG_VIZ")  $FRONTEND  backbone $BACKBONE  velmeas $VELMEAS
 run         : vref $VREF  lighting $LIGHTING  start-mode $START_MODE  ref-path $REF_PATH  videos $VIDEOS
 display     : $DISPLAY_HOST  gzclient $GZ_GUI  rviz $RVIZ  render $RENDER
 run dir     : $RUNS_DIR/$1
@@ -186,13 +231,21 @@ fi
 
 for S in "${SEEDS[@]}"; do
   if [[ $SCENE_MODE == pilot ]]; then
-    RID=dbg-${VARIANT}s${S}-${FRONTEND}-$(date +%Y%m%d-%H%M%S)
+    RID=dbg-${VARIANT}s${S}-${PIPELINE:-custom}-$(date +%Y%m%d-%H%M%S)
     row=$(scene_lookup "$VARIANT" "$S") || die "pilot scene $VARIANT seed $S not in the manifest (seeds of $VARIANT: ${row:-see ./scot_debug.sh list})"
     IFS=$'\t' read -r sfile smap sn sdur sskin sval <<< "$row"
     SCENE_IN=/scripts/scenes/pilot_v1/$sfile; MAP=$smap; FLOORZ=0.0; DUR=$sdur
     [[ $sval == yes ]] || echo "WARNING: manifest says scene $VARIANT s$S is not valid ($sval)" >&2
+  elif [[ $SCENE_MODE == study ]]; then
+    RID=dbg-${CELL}s${S}-${PIPELINE:-custom}-$(date +%Y%m%d-%H%M%S)
+    row=$(study_lookup "$CELL" "$S") || die "study scene $CELL seed $S not in the manifest (seeds of $CELL / cells: ${row:-see ./scot_debug.sh list})"
+    IFS=$'\t' read -r sfile smap sn sdur sdens sint <<< "$row"
+    STUDY_SRC=$SCRIPTS/scenes/study_v1/$sfile
+    [[ -f $STUDY_SRC ]] || die "no scene file $STUDY_SRC"
+    SCENE_IN=/runs/_stage/$RID/scene.yaml; MAP=$smap; FLOORZ=0.0; DUR=$sdur
+    echo "study scene: $CELL seed $S  $sint  $sn persons  density $sdens  map $smap" >&2
   else
-    RID=dbg-g${GEN_MAP}s${S}$([[ $PEDS -gt 0 ]] && echo "-p$PEDS")-${FRONTEND}-$(date +%Y%m%d-%H%M%S)
+    RID=dbg-g${GEN_MAP}s${S}$([[ $PEDS -gt 0 ]] && echo "-p$PEDS")-${PIPELINE:-custom}-$(date +%Y%m%d-%H%M%S)
     SCENE_IN=/runs/$RID-gen/scene.yaml; MAP="(from generator)"; FLOORZ=0.0; DUR=${DURATION}
   fi
   fe_args
@@ -215,6 +268,7 @@ for S in "${SEEDS[@]}"; do
       echo "  $(run_env) SF_MODE=ro FG=1 bash $ARENA_LAUNCH job $RID-gen '$GEN_CMD'"
       echo "  (then the map/duration are read from $RUNS_DIR/$RID-gen/gen_report.json)"
     fi
+    [[ $SCENE_MODE == study ]] && echo "step 1 (study scene staged, skins $STUDY_SKINS): $STUDY_SRC -> $stage/scene.yaml$([[ $STUDY_SKINS == hc ]] && echo "   (sed: arena_actor1 -> arena_scot_actor1hc, arena_actor2 -> arena_scot_hunav_worker_man; the scene set is not edited)")"
     echo "step 2 (closed loop, tmux window $RID):"
     echo "  mkdir -p $stage; cp <debug dir>/{scot_debug.rviz,scot_debug_viz.py,dbg_inside.sh,scot_debug_gen.py} $stage/"
     echo "  $(run_env) bash $ARENA_LAUNCH scot $RID ${ARGS[*]}"
@@ -225,6 +279,7 @@ for S in "${SEEDS[@]}"; do
   fi
   mkdir -p "$RUNS_DIR" /data/scot_debug 2>/dev/null || die "cannot create $RUNS_DIR"
   stage_files "$stage"
+  [[ $SCENE_MODE == study ]] && study_stage_scene "$STUDY_SRC" "$stage/scene.yaml"
   if [[ $SCENE_MODE == gen ]]; then
     echo "== generating scene ($GEN_MAP, interaction $GEN_INTERACTION, peds $PEDS, seed $S) ..."
     env $(run_env) SF_MODE=ro FG=1 bash "$ARENA_LAUNCH" job "$RID-gen" "$GEN_CMD" 2>&1 | grep -E 'GEN_|build |failed|Error|error|Traceback' || true

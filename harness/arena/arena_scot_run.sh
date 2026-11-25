@@ -74,6 +74,12 @@
 #   Every run writes frontend_variant.txt (gt | scot_v2 | scot_v11vel | scot_v11velgeo | dodt | fapp) and planning_metrics.json `frontend_variant`; `frontend.txt` keeps the raw --frontend value.
 # --no-early-stack: start the whole stack after the scene is up (old order). Default: the CLIP worker (the slow loader) starts as soon as Arena is
 #   launched and /clock exists, in parallel with Arena's bring-up (scot_arena.launch stage:=early); the readiness gate is unchanged.
+# --cpu-pin [--cpu-sets P_LIST:E_LIST] [--omp-threads N] (default off; perf fast lane 2026-11-25): split the container's CPUs by core type (hybrid CPU). Front-end processes
+#   (the v1.1 roslaunch: umap_extract, coarse, masktrack, clip, aggregate, fine; for the other front ends the nodes of FE_PIN_RE) on the P-cores = logical CPUs whose core has
+#   >1 hardware thread; everything else (Gazebo, Arena, planner + bridge, static channel, recorders, scene/trigger nodes) on the E-cores. Auto-detected from `lscpu -p=CPU,CORE`
+#   unless --cpu-sets gives "P_LIST:E_LIST" (e.g. 0-15:16-23). The front-end roslaunch also gets OMP_NUM_THREADS = MKL_NUM_THREADS = OPENBLAS_NUM_THREADS = N (default 4; torch / numpy
+#   intra-op pools); nothing in a node is edited. The effective affinity of every process is written to <run dir>/affinity.txt (at GO and at the end of the episode) and the sets to cpu_pin.txt.
+#   Not combinable with a docker --cpuset-cpus that excludes the lists. The v2 umap_extract of scot_arena.launch (static channel, the same for every front end) stays with the planner on E.
 # --graceful-teardown: old teardown (roslaunch SIGINT escalation, ~15-20 s). Default: close the bag (SIGINT, wait), then SIGKILL the rest of the process
 #   tree (the container is --rm, nothing else persists).
 # --start-mode time|progress: how the scripted agents' clocks start (scene_build_plan.md 4.4). time = open-loop clock from GO (today's behaviour);
@@ -100,13 +106,13 @@
 set -uo pipefail
 SD=/scripts
 LAUNCH_ID=$(basename "${RUN_DIR:-}")   # arena_launch.sh sets RUN_DIR=/runs/<launch id> in the container env (before the script's own RUN_DIR below)
-SCENE=""; METHOD=scot_v2; EXPORT=0a; DURATION=40; SEED=1; DEBUG=0; SIGMA_A=0.15; OUT_ROOT=""; PROCESS=1; MAP=; WORLD=; LIGHTING=arena_default; SCEN_JSON_IN=; MAP_CHECK=1; VREF=""; APPEARANCE=1; SELECTION=topk_nearest; STATIC_CHANNEL=1; REC_DEPTH=0; EXPORT_VARIANT=existence; FRONTEND=scot; VIDEOS=0; V11_DUMP=0; V11_LARGS=""; REF_PATH=astar; FLOOR_Z=""; EXPORT_SET=0; EARLY=1; FAST_TEARDOWN=1; START_MODE=""; START_MODE_SRC=default; DRY_RUN=0; FS_MODE=off; VARIANT=none; DEBUG_TRACKS=0; DIAG_GTFILTER=0; GT_MAX_DEPTH=
+SCENE=""; METHOD=scot_v2; EXPORT=0a; DURATION=40; SEED=1; DEBUG=0; SIGMA_A=0.15; OUT_ROOT=""; PROCESS=1; CPU_PIN=0; CPU_SETS=""; OMP_THREADS=4; MAP=; WORLD=; LIGHTING=arena_default; SCEN_JSON_IN=; MAP_CHECK=1; VREF=""; APPEARANCE=1; SELECTION=topk_nearest; STATIC_CHANNEL=1; REC_DEPTH=0; EXPORT_VARIANT=existence; FRONTEND=scot; VIDEOS=0; V11_DUMP=0; V11_LARGS=""; REF_PATH=astar; FLOOR_Z=""; EXPORT_SET=0; EARLY=1; FAST_TEARDOWN=1; START_MODE=""; START_MODE_SRC=default; DRY_RUN=0; FS_MODE=off; VARIANT=none; DEBUG_TRACKS=0; DIAG_GTFILTER=0; GT_MAX_DEPTH=
 GOAL_TOL=0.6; GOAL_SETTLE=1   # success = min distance to goal <= GOAL_TOL at any time; run ends GOAL_SETTLE s (sim) after the first entry
 READY_TIMEOUT=180             # [s wall] /scot/perception_ok + /scot/appearance_ready (CLIP load + warm-up ~10-30 s)
 while [[ $# -gt 0 ]]; do case "$1" in
   --scene) SCENE="$2"; shift 2;; --method) METHOD="$2"; shift 2;; --export-level) EXPORT="$2"; EXPORT_SET=1; shift 2;; --frontend) FRONTEND="$2"; shift 2;; --ref-path) REF_PATH="$2"; shift 2;; --floor-z) FLOOR_Z="$2"; shift 2;; --no-early-stack) EARLY=0; shift;; --videos) VIDEOS=1; shift;; --v11-dump) V11_DUMP=1; shift;; --v11-arg) V11_LARGS="$V11_LARGS $2"; shift 2;; --graceful-teardown) FAST_TEARDOWN=0; shift;;
   --export-variant) EXPORT_VARIANT="$2"; shift 2;; --rec-depth) REC_DEPTH=1; shift;; --rec-points) REC_POINTS=1; shift;; --duration) DURATION="$2"; shift 2;; --seed) SEED="$2"; shift 2;; --record-debug) DEBUG=1; shift;;
-  --sigma-a) SIGMA_A="$2"; shift 2;; --out-root) OUT_ROOT="$2"; shift 2;; --no-process) PROCESS=0; shift;;
+  --sigma-a) SIGMA_A="$2"; shift 2;; --out-root) OUT_ROOT="$2"; shift 2;; --no-process) PROCESS=0; shift;; --cpu-pin) CPU_PIN=1; shift;; --cpu-sets) CPU_PIN=1; CPU_SETS="$2"; shift 2;; --omp-threads) OMP_THREADS="$2"; shift 2;;
   --vref) VREF="$2"; shift 2;; --selection) SELECTION="$2"; shift 2;; --no-appearance) APPEARANCE=0; shift;; --no-static-channel) STATIC_CHANNEL=0; shift;; --world) WORLD="$2"; shift 2;; --map) MAP="$2"; shift 2;; --lighting) LIGHTING="$2"; shift 2;;
   --scenario-json) SCEN_JSON_IN="$2"; shift 2;; --no-map-check) MAP_CHECK=0; shift;;
   --start-mode) START_MODE="$2"; START_MODE_SRC=flag; shift 2;; --dry-run) DRY_RUN=1; shift;; --fs-mode) FS_MODE="$2"; shift 2;; --variant) VARIANT="$2"; shift 2;; --debug-tracks) DEBUG_TRACKS=1; shift;; --diag-gtfilter) DIAG_GTFILTER=1; shift;; --gt-max-depth) GT_MAX_DEPTH="$2"; shift 2;;
@@ -168,6 +174,29 @@ SCEN_TAG=$SCEN_ID; [[ "$LIGHTING" == arena_default ]] || SCEN_TAG="${SCEN_ID}__$
 RUN_DIR="$OUT_ROOT/$SCEN_TAG/$METHOD/run_$SEED"
 [[ -e "$RUN_DIR" ]] && { echo "run dir exists: $RUN_DIR" >&2; exit 2; }
 mkdir -p "$RUN_DIR"; export ROS_LOG_DIR="$RUN_DIR/roslog"; mkdir -p "$ROS_LOG_DIR"
+# ---- CPU pinning (--cpu-pin): everything started from here on inherits the E-core affinity; the v1.1 roslaunch is started with taskset on the P-cores (maybe_start_v11)
+P_CPUS=""; E_CPUS=""; FE_PIN_RE='scot_tracker|appearance_worker|gt_frontend\.py|bf_baselines|dodt|fapp'
+if [[ $CPU_PIN == 1 ]]; then
+  if [[ -n "$CPU_SETS" ]]; then P_CPUS=${CPU_SETS%%:*}; E_CPUS=${CPU_SETS##*:}
+  else   # P-cores: cores with >1 logical CPU; E-cores: cores with exactly one
+    P_CPUS=$(lscpu -p=CPU,CORE 2>/dev/null | grep -v '^#' | awk -F, '{c[$2]++; core[$1]=$2} END{for (i in core) if (c[core[i]]>1) print i}' | sort -n | paste -sd, -)
+    E_CPUS=$(lscpu -p=CPU,CORE 2>/dev/null | grep -v '^#' | awk -F, '{c[$2]++; core[$1]=$2} END{for (i in core) if (c[core[i]]==1) print i}' | sort -n | paste -sd, -)
+  fi
+  if [[ -n "$P_CPUS" && -n "$E_CPUS" ]] && taskset -pc "$E_CPUS" $$ >/dev/null 2>&1; then
+    echo "pin=on P=$P_CPUS E=$E_CPUS omp_threads=$OMP_THREADS" > "$RUN_DIR/cpu_pin.txt"; log "cpu-pin: front end -> P-cores $P_CPUS, rest -> E-cores $E_CPUS, OMP/MKL threads $OMP_THREADS"
+  else CPU_PIN=0; echo "pin=FAILED (P=[$P_CPUS] E=[$E_CPUS]); running unpinned" > "$RUN_DIR/cpu_pin.txt"; log "WARNING: cpu-pin requested but the core split / taskset failed; unpinned"; fi
+else echo "pin=off" > "$RUN_DIR/cpu_pin.txt"; fi
+dump_affinity() {   # <label>: affinity of every process (all threads of a process share it unless a library pinned them: `taskset -a` lists per thread, uniq'd per process here)
+  [[ -n "${RUN_DIR:-}" ]] || return 0
+  { echo "== $1 $(date +%s.%N)"; for pid in $(ps -eo pid=); do
+      [[ -r /proc/$pid/comm ]] || continue
+      echo "$pid $(cat /proc/$pid/comm) | $(taskset -a -pc $pid 2>/dev/null | sed 's/.*: //' | sort | uniq -c | tr '\n' ';') | $(tr '\0' ' ' < /proc/$pid/cmdline 2>/dev/null | cut -c1-110)"
+    done; } >> "$RUN_DIR/affinity.txt" 2>/dev/null; true
+}
+pin_frontend_pids() {   # non-v11 front ends: pin the processes of FE_PIN_RE to the P-cores (all threads); v11 is pinned by its own roslaunch
+  [[ $CPU_PIN == 1 && "$FRONTEND" != v11 ]] || return 0
+  for pid in $(pgrep -f "$FE_PIN_RE" 2>/dev/null); do taskset -a -pc "$P_CPUS" $pid >/dev/null 2>&1; done; true
+}
 { [[ -f "$(dirname "$OUT_ROOT")/t_launch.txt" ]] && echo "docker_launch $(cat "$(dirname "$OUT_ROOT")/t_launch.txt")"; echo "container_start $T_START"; } > "$RUN_DIR/phase_times.tsv"
 echo "$FS_MODE" > "$RUN_DIR/fs_mode.txt"; echo "$VARIANT" > "$RUN_DIR/variant.txt"; echo "$DEBUG_TRACKS" > "$RUN_DIR/debug_tracks.txt"; echo "$FE_LABEL" > "$RUN_DIR/frontend.txt"; echo "$FE_VARIANT_LABEL" > "$RUN_DIR/frontend_variant.txt"; echo "$DIAG_GTFILTER_BOOL" > "$RUN_DIR/diag_gtfilter.txt"; echo "$REF_PATH" > "$RUN_DIR/ref_path.txt"
 cp "$SCENE" "$RUN_DIR/scene.yaml"; echo "$EXPORT" > "$RUN_DIR/export_level.txt"
@@ -354,7 +383,8 @@ maybe_start_v11() {
   ( set +u; source /v11_ws/devel/setup.bash
     [[ $V11_DUMP == 1 ]] && export PYTHONPATH=/pylib:$PYTHONPATH   # transformers 4.56 for dinov3 (host /data/scot_pilot/pylib_tf456), only for the v1.1 nodes
     export PYTHONUNBUFFERED=1
-    exec roslaunch umap arena_v11.launch config:=$V11_CONFIG depth_topic:=/scot_disc/rgbd/depth/image_raw rgb_topic:=/scot_disc/rgbd/rgb/image_raw kf_log_dir:=$RUN_DIR/kf_log use_appearance:=true legacy_velmeas:=true masktrack_fixed_frame:=odom $V11_DUMP_ARGS $V11_LARGS ) > "$RUN_DIR/roslaunch_v11.log" 2>&1 &
+    PINCMD=(); if [[ $CPU_PIN == 1 ]]; then PINCMD=(taskset -c "$P_CPUS"); export OMP_NUM_THREADS=$OMP_THREADS MKL_NUM_THREADS=$OMP_THREADS OPENBLAS_NUM_THREADS=$OMP_THREADS; fi
+    exec "${PINCMD[@]}" roslaunch umap arena_v11.launch config:=$V11_CONFIG depth_topic:=/scot_disc/rgbd/depth/image_raw rgb_topic:=/scot_disc/rgbd/rgb/image_raw kf_log_dir:=$RUN_DIR/kf_log use_appearance:=true legacy_velmeas:=true masktrack_fixed_frame:=odom $V11_DUMP_ARGS $V11_LARGS ) > "$RUN_DIR/roslaunch_v11.log" 2>&1 &
   V11_PID=$!; PIDS+=($V11_PID); mark v11_launched; log "SCOT v1.1 nodes launched (pid $V11_PID, namespace /v11), parallel to Arena's bring-up"
 }
 VID_PIDS=()
@@ -597,8 +627,10 @@ PIDS+=($!)
 timeout 15 rostopic echo -n1 /scot_arena/goal > /dev/null 2>&1 || log "WARNING: goal not observed"
 log "GO (goal + scripted crossers started)"
 WALL_GO=$(date +%s.%N); mark go
+pin_frontend_pids; ( dump_affinity at_go ) &   # background: the ps/taskset sweep must not delay the episode
 $PY $SD/arena_wait.py $DURATION $GX $GY $GOAL_TOL $GOAL_SETTLE | tee -a "$RUN_DIR/events.txt" >&2
 WALL_END=$(date +%s.%N); mark episode_end
+dump_affinity at_episode_end
 stop_videos
 # ---- 7. stop
 log "stopping recording"
@@ -629,6 +661,7 @@ if [[ $PROCESS == 1 ]]; then
   log "computing metrics"
   bash $SD/process_run.sh "$RUN_DIR" >&2   # (writes metrics.log itself)
 else
+  echo "post_pending $(date +%s.%N)" > "$RUN_DIR/post_pending.txt"   # marker: the metrics step (process_run.sh) has not run; Gazebo-free, ROS-master-free (own roscore), GPU-free
   log "metrics left to process_run.sh / post_queue.sh (--no-process): $RUN_DIR"
 fi
 log "done $RUN_DIR"

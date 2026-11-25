@@ -867,7 +867,7 @@ study:
     design_core_ids: [101]
     skin_mode: distinct
     similar_appearance: false
-  skin_pool: [arena_actor1, arena_scot_man_blue, arena_scot_man_green, arena_scot_hunav_casual_man, arena_scot_hunav_elegant_man, arena_scot_hunav_elegant_woman, arena_scot_hunav_regular_man, arena_scot_hunav_worker_man, arena_scot_luca_doctor, arena_scot_luca_nurse, arena_scot_luca_female_visitor, arena_scot_luca_visitor_kid]
+  skin_pool: [arena_scot_actor1hc, arena_scot_man_blue, arena_scot_man_green, arena_scot_hunav_casual_man, arena_scot_hunav_elegant_man, arena_scot_hunav_elegant_woman, arena_scot_hunav_regular_man, arena_scot_hunav_worker_man, arena_scot_luca_doctor, arena_scot_luca_nurse, arena_scot_luca_female_visitor, arena_scot_luca_visitor_kid]
   vref: 1.2
   t_lag: 0.75
   route_length_m: 17.0

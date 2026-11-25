@@ -148,6 +148,18 @@ Visualization Manager:
       Transport Hint: raw
       Unreliable: false
       Value: true
+    - Class: rviz/Image
+      Enabled: true
+      Image Topic: /v11/segfirst_node/viz
+      Max Value: 1
+      Median window: 5
+      Min Value: 0
+      Name: segfirst viz (segments, ids, tracked points)
+      Normalize Range: true
+      Queue Size: 1
+      Transport Hint: raw
+      Unreliable: false
+      Value: true
   Enabled: true
   Global Options:
     Background Color: 25; 25; 30
@@ -185,6 +197,8 @@ Window Geometry:
   Robot RGB:
     collapsed: false
   v1.1 detections on RGB:
+    collapsed: false
+  segfirst viz (segments, ids, tracked points):
     collapsed: false
   Views:
     collapsed: true
