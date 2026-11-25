@@ -11,7 +11,8 @@ goal / reference path / go follow after `preroll` sim seconds, when they are at 
 Args: gx gy sx sy [spacing=0.5 extension=1.0]; params ~frame_id (odom), ~publish_path (true; `_publish_path:=false` = goal and go only: the path then
 comes from arena_global_path.py, `arena_scot_run.sh --ref-path global`), ~path_file (csv x,y,yaw: publish exactly these poses as the reference path instead of the straight line; written by
 arena_astar_path.py before the run, `--ref-path astar`; the path is NOT recomputed, every republication is the same message). The node then keeps the latched publishers alive and
-republishes the path at 1 Hz (same points: the planner ignores a repeated identical path)."""
+republishes the path at 1 Hz (same points: the planner ignores a repeated identical path).
+~fire_file (default none = start at once, as before): armed start, the node initialises, then waits until this file exists before the preroll / pre_go / goal / path / go sequence (arena_scot_run.sh creates it at GO)."""
 import math
 import sys
 
@@ -33,6 +34,15 @@ pgo = rospy.Publisher("/scot_arena/go", Empty, queue_size=1, latch=True)
 while not rospy.is_shutdown() and rospy.Time.now().to_sec() == 0.0:
     rospy.sleep(0.05)
 rospy.sleep(0.5)
+fire_file = rospy.get_param("~fire_file", "")
+if fire_file:
+    # armed start (2026-11-25): python start-up, publisher registration and the sim-clock wait are done; wait for the harness to create the file at GO, then run the sequence below unchanged
+    import os
+    import time
+    rospy.loginfo("trigger: armed, waiting for %s", fire_file)
+    while not os.path.exists(fire_file) and not rospy.is_shutdown():
+        time.sleep(0.02)
+    rospy.loginfo("trigger: fired")
 try:
     pre = float(rospy.wait_for_message("/scot_arena/preroll", Float32, timeout=10.0).data)
 except rospy.ROSException:

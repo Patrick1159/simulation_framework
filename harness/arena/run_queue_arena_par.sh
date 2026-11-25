@@ -4,6 +4,7 @@
 #   FORMAL=1 run_queue_arena_par.sh <tag> <queue-file>     # formal (paper) results: forces SLOTS=1, default RENDER=cpu (xvfb/llvmpipe)
 #   SLOTS=n / RENDER=cpu|gpu                               # explicit overrides win (SLOTS is still forced to 1 by FORMAL=1)
 #   RENDER=gpu = Gazebo cameras on the host GPU via host X :1; if :1 is unavailable arena_launch.sh falls back to cpu and records it in render.txt (see README)
+#   VIDEOS=1               record overview + robot mp4 (the queue lines' own `--videos`). Default (2026-11-25): `--videos` is removed from every queue line, batch runs do not record.
 #   SLOT_CPUSETS="0-3;4-7"  pin slot k's container to the k-th cpu list (default: no pinning, see below)
 #   POST=queue              metrics out of the slot: runs get --no-process, finished run ids are appended to queue-<tag>.post and post_queue.sh (own tmux
 #                           window post-<tag>, E-cores, nice 10) computes the metrics in a separate container; the summary waits for it. Default: inline (as before).
@@ -81,6 +82,7 @@ launch_job() {   # suffix args attempt  -> 0 when launched
   local suffix=$1 args=$2 att=$3 R out k=0 used r cs=""
   R=q-$TAG-$suffix; [ "$att" -gt 1 ] && R=$R-retry$((att - 1))
   [ "$POST" = queue ] && [[ " $args " != *" --no-process "* ]] && args="$args --no-process"
+  [ "${VIDEOS:-0}" = 1 ] || args=${args// --videos/}   # (2026-11-25) batch runs do not record: the pilot queue files carry `--videos` on every line, it is dropped unless VIDEOS=1 is set for the queue
   if [ -n "${SLOT_CPUSETS:-}" ]; then   # lowest slot index not held by a running job
     for ((k = 0; k < SLOTS; k++)); do used=0; for r in "${running[@]}"; do [ "${SLOT_OF[$r]:-}" = "$k" ] && used=1; done; [ $used = 0 ] && break; done
     cs=${CPUSETS[$k]}

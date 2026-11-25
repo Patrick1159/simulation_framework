@@ -3,7 +3,10 @@
 #
 #   ./scot_debug.sh                                  run with debug.conf as it is
 #   ./scot_debug.sh --variant P2 --seed 1012 --peds 6 --backbone dinov3_vits16 ...    any key of debug.conf: --kebab-case value (or --key=value)
-#   ./scot_debug.sh replay <run-id|run dir> [--rate 0.5] [--start 10]   replay a finished run's bag in RViz (pilot runs under /data/scot_pilot/runs and debug runs)
+#   ./scot_debug.sh replay <batch run id|run dir> [--checkout]   re-run ONE batch run as it was (same scene.yaml / skins / seed, world, start mode, vref, ref path, pipeline, every arena_scot_run.sh argument parsed from its recorded
+#                                                    cmd.sh) with Gazebo GUI + RViz + videos; refuses when the code trees or overlays differ from the recorded revisions, --checkout makes git worktrees of them (alias: --from-run RUN)
+#   ./scot_debug.sh bag-replay <run-id|run dir> [--rate 0.5] [--start 10]   play a finished run's bag in RViz (no Gazebo; pilot runs under /data/scot_pilot/runs and debug runs)
+#   ./scot_debug.sh list-runs [pattern] [--limit N]  batch run dirs under BATCH_RUNS with scene, seed, frontend and whether the replay inputs are complete
 #   ./scot_debug.sh list                             scenes (variant, seed, persons, map) and the last debug runs with headline metrics
 #   ./scot_debug.sh stop [run-id]                    stop a running debug run / replay (docker stop + kill its tmux window); default: the newest
 #   --dry-run                                        print the resolved configuration and the exact commands, start nothing
@@ -16,15 +19,18 @@ die() { echo "ERROR: $*" >&2; exit 1; }
 
 # ---------------------------------------------------------------- arguments
 SUB=run
-case "${1:-}" in run|replay|list|stop|help) SUB=$1; shift;; -h|--help) SUB=help; shift;; esac
-[[ $SUB == help ]] && { sed -n 2,13p "${BASH_SOURCE[0]}"; exit 0; }
+case "${1:-}" in run|replay|bag-replay|list-runs|list|stop|help) SUB=$1; shift;; -h|--help) SUB=help; shift;; esac
+[[ $SUB == help ]] && { sed -n 2,16p "${BASH_SOURCE[0]}"; exit 0; }
 CONF=$HERE/debug.conf; DRY=0; POS=(); OVR=()
-RATE=1.0; START=0
+RATE=1.0; START=0; FROM_RUN=""; CHECKOUT=0; LIMIT=60
 while [[ $# -gt 0 ]]; do case "$1" in
   --dry-run) DRY=1; shift;;
   --conf) CONF=$2; shift 2;;
   --rate) RATE=$2; shift 2;;
   --start) START=$2; shift 2;;
+  --from-run) FROM_RUN=$2; SUB=replay; shift 2;;
+  --checkout) CHECKOUT=1; shift;;
+  --limit) LIMIT=$2; shift 2;;
   --*=*) OVR+=("${1%%=*}" "${1#*=}"); shift;;
   --*) [[ $# -ge 2 ]] || die "$1 needs a value"; OVR+=("$1" "$2"); shift 2;;
   *) POS+=("$1"); shift;;
@@ -174,9 +180,9 @@ if [[ $SUB == stop ]]; then
   echo "done. run dir: $RUNS_DIR/$id"; exit 0
 fi
 
-# ---------------------------------------------------------------- replay
-if [[ $SUB == replay ]]; then
-  arg=${POS[0]:-}; [[ -n $arg ]] || die "usage: scot_debug.sh replay <run-id|run dir>"
+# ---------------------------------------------------------------- bag-replay (RViz + rosbag, no Gazebo)
+if [[ $SUB == bag-replay ]]; then
+  arg=${POS[0]:-}; [[ -n $arg ]] || die "usage: scot_debug.sh bag-replay <run-id|run dir>"
   if [[ -d $arg ]]; then rd=$(readlink -f "$arg"); else
     rd=""; for r in "$RUNS_DIR" /data/scot_pilot/runs "$HOME/SCOT/runs"; do [[ -d $r/$arg ]] && { rd=$r/$arg; break; }; done
   fi
@@ -194,6 +200,148 @@ if [[ $SUB == replay ]]; then
   tmux_run "$rid" "cd $stage; $docker_cmd; echo EXIT=\$? | tee -a $stage/run.log; rm -f $stage/.xauth"
   echo "started in tmux window $rid (session $SESSION). Pause: space in that window (on the compute host: tmux attach -t scot, then select the window)."
   echo "stop: $0 stop $rid"
+  exit 0
+fi
+
+# ---------------------------------------------------------------- list-runs
+BATCH_RUNS=${BATCH_RUNS:-/data/scot_pilot/runs}; GPU_LOCK=${GPU_LOCK-$HOME/SCOT/runs/.gazebo_1up.lock}
+PYR=$HERE/scot_debug_replay.py
+if [[ $SUB == list-runs ]]; then
+  exec python3 "$PYR" list "${POS[0]:-}" --limit "$LIMIT" --runs "$BATCH_RUNS"
+fi
+
+# ---------------------------------------------------------------- replay: re-run one batch run (GUI + RViz + videos)
+if [[ $SUB == replay ]]; then
+  arg=${FROM_RUN:-${POS[0]:-}}; [[ -n $arg ]] || die "usage: scot_debug.sh replay <batch run id|run dir> [--checkout]   (RViz playback of a bag instead: bag-replay)"
+  if [[ -d $arg ]]; then rd=$(readlink -f "$arg"); else
+    rd=""; for r in "$BATCH_RUNS" "$HOME/SCOT/runs" "$RUNS_DIR"; do [[ -d $r/$arg ]] && { rd=$r/$arg; break; }; done
+  fi
+  [[ -n $rd ]] || die "run '$arg' not found in $BATCH_RUNS, ~/SCOT/runs, $RUNS_DIR"
+  rid_src=$(basename "$rd")
+  eval "$(python3 "$PYR" inspect "$rd")" || die "cannot read the recorded command of $rd: ${INPUT_MISSING:-?}"
+  [[ -z $INPUT_MISSING ]] || die "run dir $rd lacks replay inputs: $INPUT_MISSING (change for the batch harness: record them; ./scot_debug.sh list-runs shows which runs are complete)"
+  [[ $SRC_NDATA == 1 ]] || echo "WARNING: $SRC_NDATA run_* dirs under $rd/data; using $SRC_DATA" >&2
+  RC_TREES=0; python3 "$PYR" check "$rd" || RC_TREES=$?
+  [[ $RC_TREES == 0 || $RC_TREES == 3 ]] || die "tree check failed"
+  REPLAY_MAP=""
+  if [[ $RC_TREES == 3 ]]; then
+    if [[ $CHECKOUT == 1 ]]; then
+      echo "--checkout: the recorded revisions are made available as detached git worktrees under ~/SCOT/replay_trees/ and mounted at the recorded host paths"
+      wtargs=(); [[ $DRY == 1 ]] && wtargs=(--dry-run)
+      eval "$(python3 "$PYR" worktrees "$rd" "${wtargs[@]}")" || die "could not prepare the worktrees"
+    else
+      die "refusing to replay: the trees / overlays the replay would mount differ from the recorded ones (table above). Re-run with --checkout to use git worktrees of the recorded revisions."
+    fi
+  fi
+  RTS=$(date +%m%d-%H%M%S)
+  rid=dbg-replay-${rid_src}-$RTS; rid=${rid:0:120}
+  stage=$STAGE_ROOT/$rid
+  # arguments: exactly the recorded ones; only --scene (and --scenario-json) point at the run's own staged copies, and --videos is added
+  SCENE_IN=/runs/_stage/$rid/scene.yaml
+  ARGS=(); i=0
+  while [[ $i -lt ${#REC_ARGS[@]} ]]; do
+    a=${REC_ARGS[$i]}
+    case $a in
+      --scene) ARGS+=("$a" "$SCENE_IN"); i=$((i+2));;
+      --scenario-json) ARGS+=("$a" "/runs/_stage/$rid/arena_scenario.json"); i=$((i+2));;
+      *) ARGS+=("$a"); i=$((i+1));;
+    esac
+  done
+  VIDEOS_NOTE="on (already in the recorded args)"; if [[ $VIDEOS == true && " ${ARGS[*]} " != *" --videos "* ]]; then ARGS+=(--videos); VIDEOS_NOTE="on (--videos added)"; fi
+  [[ $VIDEOS == true ]] || VIDEOS_NOTE="off (--videos false)"
+  AL=$R_SCRIPTS/arena_launch.sh
+  while IFS='=' read -r from to; do [[ -n $from && $R_SCRIPTS == "$from"* ]] && AL=$to${R_SCRIPTS#$from}/arena_launch.sh; done < <(tr ';' '\n' <<< "$REPLAY_MAP")
+  ENVV="SF=$R_SF OVERLAY=$R_OVERLAY SCRIPTS=$R_SCRIPTS OVERLAY_V11=$R_V11 RENDER=$RENDER GPU_DISPLAY=$DISPLAY_HOST RUNS_DIR=$RUNS_DIR VIDEOS_ROOT=$VIDEOS_ROOT IMG=$R_IMG FG=1"
+  [[ $R_CPUSET == all ]] || ENVV+=" CPUSET=$R_CPUSET"
+  cat <<EOT
+================ scot_debug replay ================
+source run  : $rd   (scene $(basename "$(dirname "$(dirname "$SRC_DATA")")"), seed $SRC_SEED, frontend $SRC_FRONT)
+replay id   : $rid   (tmux window = container = run dir name)
+run dir     : $RUNS_DIR/$rid     (replay_of.txt names the source; cmd.txt is the new run's)
+scene       : $SRC_SCENE_FILE  -> staged as $SCENE_IN
+trees       : SF=$R_SF  OVERLAY=$R_OVERLAY  OVERLAY_V11=${R_V11:-none}  SCRIPTS=$R_SCRIPTS${REPLAY_MAP:+
+checkout map: $REPLAY_MAP (host path of the recorded tree -> worktree, applied to the docker -v sources)}
+display     : $DISPLAY_HOST  gzclient $GZ_GUI  rviz $RVIZ  render $RENDER   videos $VIDEOS_NOTE ($VIDEOS_ROOT/$rid/)   GPU lock: ${GPU_LOCK:-none}
+===================================================
+EOT
+  echo "arena_scot_run.sh arguments: replay vs recorded (diff, one token per line; '--out-root' is appended by arena_launch.sh in both):"
+  diff <(printf '%s\n' "${REC_ARGS[@]}") <(printf '%s\n' "${ARGS[@]}") | sed 's/^/    /'; true
+  echo "  (identical apart from the lines above)"
+  echo "launch: $ENVV bash $AL scot $rid ${ARGS[*]}"
+  if [[ $DRY == 1 ]]; then echo "(dry run: nothing started, nothing staged, no worktree created)"; echo; exit 0; fi
+  if [[ $RENDER == gpu && ($GZ_GUI == true || $RVIZ == true) ]]; then
+    [[ -S /tmp/.X11-unix/X${DISPLAY_HOST#:} ]] || die "no X socket for $DISPLAY_HOST (is somebody logged in on omen's screen?; or --render cpu)"
+  fi
+  others=$(docker ps --format '{{.Names}}' | grep -v -E '^(dbg|replay)-' || true)
+  [[ -z $others ]] || echo "WARNING: other containers are running (GPU / ports may be shared): $(echo $others | tr '\n' ' ')" >&2
+  [[ -f $AL ]] || die "no $AL"
+  mkdir -p "$RUNS_DIR" "$VIDEOS_ROOT" 2>/dev/null || die "cannot create $RUNS_DIR"
+  stage_files "$stage"
+  cp "$SRC_SCENE_FILE" "$stage/scene.yaml"
+  [[ -n $SRC_SCENARIO_JSON ]] && cp "$SRC_SCENARIO_JSON" "$stage/arena_scenario.json"
+  {
+    echo "replay of $rd"; echo "source data dir: $SRC_DATA"; echo "replay id: $rid ($(date -Is))"
+    echo "recorded arena_scot_run.sh args: ${REC_ARGS[*]}"; echo "replay args:                     ${ARGS[*]}"
+    echo "launch: $ENVV bash $AL scot $rid ${ARGS[*]}"; echo "checkout map: ${REPLAY_MAP:-none}"; echo "scot_debug.sh args: $*"
+  } > "$stage/replay_of.txt"
+  # docker shim for --checkout: rewrites the host side of the -v mounts of the recorded trees to the worktrees (container paths unchanged, so the overlays' absolute symlinks resolve into the worktree)
+  SHIM=""
+  if [[ -n $REPLAY_MAP ]]; then
+    mkdir -p "$stage/bin"; REALDOCKER=$(command -v docker)
+    { echo '#!/usr/bin/env bash'; echo "MAP=$(printf '%q' "$REPLAY_MAP"); REAL=$REALDOCKER"
+      cat <<'EOS'
+if [[ ${1:-} != run ]]; then exec "$REAL" "$@"; fi
+out=(); prev=""
+for a in "$@"; do
+  if [[ $prev == -v ]]; then
+    while IFS='=' read -r from to; do
+      [[ -n $from ]] || continue
+      if [[ $a == "$from":* || $a == "$from"/* ]]; then a=$to${a#$from}; break; fi
+    done < <(tr ';' '\n' <<< "$MAP")
+  fi
+  out+=("$a"); prev=$a
+done
+exec "$REAL" "${out[@]}"
+EOS
+    } > "$stage/bin/docker"; chmod +x "$stage/bin/docker"; SHIM=1
+  fi
+  {
+    echo '#!/usr/bin/env bash'; echo "cd $stage"
+    [[ -n $SHIM ]] && echo "export PATH=$stage/bin:\$PATH"
+    if [[ -n $GPU_LOCK ]]; then
+      echo "mkdir -p $(dirname "$GPU_LOCK"); exec 9>>$GPU_LOCK"
+      echo "flock -n 9 || { echo \"waiting for the GPU lock $GPU_LOCK (another run holds it; never break it) ...\"; flock 9; }; echo \"GPU lock held\""
+    fi
+    printf 'env %s bash %q scot %q' "$ENVV" "$AL" "$rid"; printf ' %q' "${ARGS[@]}"; echo
+    echo 'exit $?'
+  } > "$stage/launch.sh"
+  tmux_run "$rid" "bash $stage/launch.sh; echo launcher_exit=\$?"
+  echo "started: tmux window $rid (session $SESSION); on the compute host: tmux attach -t scot. stop: $0 stop $rid"
+  for i in $(seq 1 3600); do   # the GPU lock may be held by another run: wait for the container (or the end)
+    container_up "$rid" && break; grep -q '^EXIT=' "$RUNS_DIR/$rid/run.log" 2>/dev/null && break
+    [[ -z $(win_id "$rid") ]] && break
+    [[ -d $RUNS_DIR/$rid && ! -f $RUNS_DIR/$rid/replay_of.txt ]] && cp "$stage/replay_of.txt" "$RUNS_DIR/$rid/replay_of.txt"
+    (( i % 30 == 0 )) && echo "  ... waiting for the container (GPU lock / bring-up), $((i*2)) s"
+    sleep 2
+  done
+  [[ -d $RUNS_DIR/$rid ]] && cp "$stage/replay_of.txt" "$RUNS_DIR/$rid/replay_of.txt"
+  container_up "$rid" || { echo "container $rid did not start; see $RUNS_DIR/$rid/run.log"; tail -5 "$RUNS_DIR/$rid/run.log" 2>/dev/null; exit 1; }
+  if [[ $RENDER == gpu ]]; then
+    docker exec -d -e GZ_GUI=$GZ_GUI -e RVIZ=$RVIZ "$rid" bash "/runs/_stage/$rid/dbg_inside.sh" windows "/runs/_stage/$rid"
+    echo "windows are started inside the container once Gazebo is up (about 30-60 s)."
+  else
+    echo "RENDER=cpu: no windows."
+  fi
+  trap 'echo; echo "interrupted: the run keeps going in tmux window $rid; stop with: $0 stop $rid"; exit 130' INT
+  while container_up "$rid"; do sleep 3; done
+  trap - INT
+  sleep 2
+  ex=$(grep -o '^EXIT=[0-9]*' "$RUNS_DIR/$rid/run.log" 2>/dev/null | tail -1)
+  echo "== $rid ended (${ex:-EXIT unknown}); source run: $rd"; headline "$rid"
+  [[ " ${ARGS[*]} " == *" --no-process "* ]] && echo "  (the batch run used --no-process: no planning_metrics.json here; the source run's metrics are in $rd/data/*/*/run_*/ if processed)"
+  [[ $VIDEOS == true ]] && echo "  videos: $VIDEOS_ROOT/$rid/{overview,robot}.mp4"
+  mkdir -p "$RUNS_DIR/$rid/debug"; cp -a "$stage"/. "$RUNS_DIR/$rid/debug/" 2>/dev/null; rm -rf "$stage"
+  if [[ $KEEP_WINDOW == false && $ex == EXIT=0 ]]; then kill_win "$rid"; fi
   exit 0
 fi
 
@@ -307,6 +455,6 @@ for S in "${SEEDS[@]}"; do
   ex=$(grep -o '^EXIT=[0-9]*' "$RUNS_DIR/$RID/run.log" 2>/dev/null | tail -1)
   echo "== $RID ended (${ex:-EXIT unknown})"; headline "$RID"
   mkdir -p "$RUNS_DIR/$RID/debug"; cp -a "$stage"/. "$RUNS_DIR/$RID/debug/" 2>/dev/null; rm -rf "$stage"
-  echo "replay it: $0 replay $RID"
+  echo "replay the bag: $0 bag-replay $RID"
   if [[ $KEEP_WINDOW == false && $ex == EXIT=0 ]]; then kill_win "$RID"; fi
 done

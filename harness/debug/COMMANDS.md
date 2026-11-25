@@ -20,13 +20,13 @@ cd ~/SCOT/debug
 
 RViz 里看什么: 紫色方块 = 前端给出的 3-D 检测框(分割在前时就是分割块的框), 橙色圆 = 送进规划器的跟踪; 同一个人身上出现两个橙色圆 = 重复轨迹(分割在前的已知代价)。`bbox_rgb_visualization` 面板是 U-depth 的调试图, 分割在前时是空的; 分割在前看新的 `segfirst viz` 面板(见下一节)。
 
-不重跑, 直接回放闭环轮次里的原始 run(没有 GPU 占用, 只有 RViz; 机器人相机画面看 `/data/scot_pilot/videos/<run-id>/robot.mp4`):
+不重跑, 直接回放闭环轮次里的原始 run 的 bag(命令 `bag-replay`, 没有 GPU 占用, 只有 RViz; 机器人相机画面看 `/data/scot_pilot/videos/<run-id>/robot.mp4`; 想把同样的 run 重新跑一遍见"复现批量跑里的某一次"):
 
 ```bash
-./scot_debug.sh replay sfar2-P4s1011-20261125    # 分割在前, 第 2 轮
-./scot_debug.sh replay p1r2-P4s1011-20261125     # 当前主线, 第 2 轮
-./scot_debug.sh replay p1r2-P1s1012-20261125     # 当前主线第 2 轮覆盖率掉到 0.40 的那次
-./scot_debug.sh replay sfa-P3s1013-20261125      # 分割在前在 P3 s1013 输的那次
+./scot_debug.sh bag-replay sfar2-P4s1011-20261125    # 分割在前, 第 2 轮
+./scot_debug.sh bag-replay p1r2-P4s1011-20261125     # 当前主线, 第 2 轮
+./scot_debug.sh bag-replay p1r2-P1s1012-20261125     # 当前主线第 2 轮覆盖率掉到 0.40 的那次
+./scot_debug.sh bag-replay sfa-P3s1013-20261125      # 分割在前在 P3 s1013 输的那次
 ```
 
 run id 规则: `sfa-` / `sfb-` = 分割在前第 1 轮 (1-of-1 / 3-of-5), `sfar2-` = 分割在前第 2 轮, `p1-` / `p1r2-` = 当前主线第 1 / 2 轮, 后面跟 `<变体>s<seed>-20261125`, 例如 `p1-P4s1011-20261125`。
@@ -87,7 +87,7 @@ run 在哪里结束: 和实验 harness 一样, 机器人到达目标并停留 1 
 # 时长, 多轮, 视频, 只开一个窗口
 ./scot_debug.sh --duration 90                      # 仿真时长 90 s (auto = 场景自带 29.95 s)
 ./scot_debug.sh --repeats 3 --seed 1011            # 连续跑 seed 1011, 1012, 1013 (pilot 模式要求这些 seed 存在)
-./scot_debug.sh --videos true                      # 同时录 overview / robot mp4, 在 /data/scot_debug/videos/<run-id>/
+./scot_debug.sh --videos false                     # 默认录 overview / robot mp4 (VIDEOS=true), 在 /data/scot_debug/videos/<run-id>/; 不想录就关
 ./scot_debug.sh --gz-gui false                     # 只开 RViz
 ./scot_debug.sh --rviz false                       # 只开 Gazebo 窗口
 ```
@@ -102,12 +102,12 @@ run 在哪里结束: 和实验 harness 一样, 机器人到达目标并停留 1 
 
 列出 pilot 场景(变体, seed, 人数, 地图, 皮肤模式, 是否有效)和最近 8 个 debug run 的 headline 指标。
 
-## 4. 回放一个已经跑完的 run (RViz + rosbag)
+## 4. 回放一个已经跑完的 run 的 bag (RViz + rosbag, 命令 `bag-replay`)
 
 ```bash
-./scot_debug.sh replay cal-P1s1011-v11velgeo-20261124            # 校准 run (在 /data/scot_pilot/runs, 只读)
-./scot_debug.sh replay dbg-P1s1011-v11vel-20261124-232435        # 自己的 debug run
-./scot_debug.sh replay cal-P1s1011-v11velgeo-20261124 --rate 0.5 --start 10   # 半速, 从第 10 s 开始 (bag 内时间)
+./scot_debug.sh bag-replay cal-P1s1011-v11velgeo-20261124            # 校准 run (在 /data/scot_pilot/runs, 只读)
+./scot_debug.sh bag-replay dbg-P1s1011-v11vel-20261124-232435        # 自己的 debug run
+./scot_debug.sh bag-replay cal-P1s1011-v11velgeo-20261124 --rate 0.5 --start 10   # 半速, 从第 10 s 开始 (bag 内时间)
 ```
 
 回放跑在 tmux 窗口 `replay-...` 里, 前台是 `rosbag play`: 在那个窗口里按 `space` 暂停/继续, 暂停时按 `s` 单步。进窗口: 在计算机上运行 `tmux attach -t scot`, 然后 `Ctrl-b w` 选窗口。
@@ -128,14 +128,28 @@ run 在哪里结束: 和实验 harness 一样, 机器人到达目标并停留 1 
 | `cal-P5s1012-v11velgeo-20261124` | 1 |
 
 ```bash
-./scot_debug.sh replay cal-P1s1011-v11velgeo-20261124
-./scot_debug.sh replay cal-P4s1012-v11velgeo-20261124
+./scot_debug.sh bag-replay cal-P1s1011-v11velgeo-20261124
+./scot_debug.sh bag-replay cal-P4s1012-v11velgeo-20261124
+```
+
+## 复现批量跑里的某一次
+
+`replay <批量 run>` 把批量跑(pilot / 闭环轮次, `/data/scot_pilot/runs/<run id>`)里的某一次原样再跑一遍, 带 Gazebo 窗口、RViz 和视频。输入只来自那个 run 目录自己记下的东西: 用它自己的 `scene.yaml`(行人、皮肤、seed、机器人起点都不变), 从它的 `cmd.sh` 里解析出完整的 `arena_scot_run.sh` 参数(世界和光照、start mode、vref、参考路径、前端和管线、全部 `--v11-arg`), 并用它记录的树和 overlay 路径。和原命令相比只多一个 `--videos`(批量跑默认不录, debug 默认录, `--videos false` 关掉), 加上 `--scene` 指向这次 run 的暂存副本; `--dry-run` 会把参数 diff 打出来。
+
+启动前核对代码: run 目录记录的 SF、DOA、v1.1 DOA 的 git 版本和两个 overlay 的 BUILT_FROM 戳, 和现在要挂载的树逐项比较。有差别就打印两边并拒绝; 加 `--checkout` 则在 `~/SCOT/replay_trees/` 下为记录的版本建 detached `git worktree`(已有就复用)并挂载它(宿主路径换成 worktree, 容器里的路径不变)。overlay 的 C++ 二进制如果和记录的构建不一致, 会警告需要重新编译, 不会自动编。批量跑当时没提交的改动(untracked 文件, 例如 `v2_doa/`)不在任何 git 版本里, worktree 里没有, 也会警告。replay 起跑前先拿 GPU 锁 `~/SCOT/runs/.gazebo_1up.lock`(别人的批量跑占着就等, 不会去打断; `--gpu-lock ""` 不加锁)。结果在新 run 目录 `/data/scot_debug/runs/dbg-replay-<原 run id>-<时间>/`, 里面有自己的 `cmd.txt`、`run.log` 和 `replay_of.txt`(指向原 run 目录), tmux 窗口同名。批量跑多半用了 `--no-process`, 所以这里没有 `planning_metrics.json`, 数字看原 run。
+
+```bash
+cd ~/SCOT/debug
+./scot_debug.sh list-runs sfspeed                        # 列出批量 run: 场景、seed、前端, 复现输入是否齐全
+./scot_debug.sh replay sfspeed3b-P1s1011-20261125 --dry-run   # 先看参数 diff 和树核对结果, 什么都不启动
+./scot_debug.sh replay sfspeed3b-P1s1011-20261125        # 原样复现 (窗口 + RViz + 视频)
+./scot_debug.sh replay sfdiag-M1_I6_high_S1s5-20261125b --checkout   # 当时的 v1.1 树已经变了: 用 worktree 复现记录的版本
 ```
 
 ## 5. 停止
 
 ```bash
-./scot_debug.sh stop                       # 停最新的 dbg-* / replay-* 容器并关它的 tmux 窗口
+./scot_debug.sh stop                       # 停最新的 dbg-* / replay-* 容器 (dbg-replay-* 也算 dbg-*)并关它的 tmux 窗口
 ./scot_debug.sh stop dbg-P1s1011-v11vel-20261124-232435
 ```
 
