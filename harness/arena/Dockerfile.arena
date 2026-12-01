@@ -1,5 +1,6 @@
 # Arena-Rosnav (master, Arena 3.0) on top of the SCOT image. Dependencies only; the workspace is bind-mounted at /ws.
 # Build context = ~/SCOT/arena/docker (needs pyproject.toml + poetry.lock copied from the pinned arena-rosnav commit).
+# Pinned 2026-12-01 to the running image scot-arena:noetic (ID 428c8a7b87a0, built 2026-11-07); see harness/docker/IMAGES.md and lock/.
 FROM scot:noetic
 USER root
 ENV DEBIAN_FRONTEND=noninteractive
@@ -16,8 +17,9 @@ ENV POETRY_HOME=/opt/poetry PYTHON_KEYRING_BACKEND=keyring.backends.fail.Keyring
 RUN python3 -m venv $POETRY_HOME && $POETRY_HOME/bin/pip install --no-cache-dir poetry==1.8.5 \
     && python3 -m venv /opt/arena_venv && chown -R user:user /opt/arena_venv
 COPY pyproject.arena.toml /tmp/arena_py/pyproject.toml
-COPY poetry.lock /tmp/arena_py/
-# Upstream poetry.lock is stale (install2.sh falls back to `poetry lock --no-update` too); re-lock against the trimmed pyproject.
+# poetry.arena.lock = the lock as re-locked inside the 2026-11-07 build (read back from the image 2026-12-01). With it the re-lock below
+# keeps every version; with upstream's stale poetry.lock it would re-resolve (install2.sh falls back to `poetry lock --no-update` too).
+COPY poetry.arena.lock /tmp/arena_py/poetry.lock
 RUN cd /tmp/arena_py && export VIRTUAL_ENV=/opt/arena_venv && $POETRY_HOME/bin/poetry lock --no-update \
     && $POETRY_HOME/bin/poetry install --no-root --no-interaction --only main
 RUN chown -R user:user /opt/arena_venv
@@ -37,7 +39,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN sed -i 's/include-system-site-packages = false/include-system-site-packages = true/' /opt/arena_venv/pyvenv.cfg \
     && echo "import sys,types; m=types.ModuleType('rosnav_rl'); m.__path__=['/ws/src/planners/rosnav/rosnav_rl']; sys.modules['rosnav_rl']=m" \
         > /opt/arena_venv/lib/python3.8/site-packages/rosnav_rl.pth
-RUN /opt/arena_venv/bin/pip install --no-cache-dir --retries 10 --timeout 120 matplotlib pillow sismic ruamel.yaml pyinstrument \
+# matplotlib / pillow resolve to the Ubuntu system packages (system site-packages are visible, see above): 3.1.2 / 7.0.0 in the image.
+RUN /opt/arena_venv/bin/pip install --no-cache-dir --retries 10 --timeout 120 matplotlib==3.1.2 pillow==7.0.0 sismic==1.6.6 ruamel.yaml==0.18.16 pyinstrument==5.1.3 \
     && chown -R user:user /opt/arena_venv
 
 USER user

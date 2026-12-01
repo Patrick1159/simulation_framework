@@ -1,0 +1,5 @@
+# conda / git revisions in the image (2026-12-01)
+conda 26.9.4
+Python 3.14.10
+/home/user/FastSAM b4ed20c2fed75eadc5aa7d8b09fedd137b873b52 2024-06-25T21:43:58+08:00
+/opt/acados c48cf1135b779fb4582358da89c119f7c481dcea 2024-11-22T09:21:40+01:00

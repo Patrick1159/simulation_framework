@@ -1,0 +1,23 @@
+# pointcloud_generator params for FAPP's cloud front end on the REAL-ROBOT test bags (2026-11-29). Same values as pcgen_arena.yaml
+# (v1 values, intended v1 private-namespace setting: full cloud, ground removed) except the sensor fields below. The processor reads
+# the mocap pose /camera/current_pose directly (as in v1: DOA test_clean_ptcloud.launch remaps camera_pose to it) and applies its
+# built-in rotx correction, so the cloud is in the mocap world frame, floor z = 0 -> static_ground_z_max 0.05 (the v1 value).
+camera:
+  view_field: 4.0        # v1 value (pass-through on camera z, m)
+  self_filter: 0.0025    # v1
+  grid_size: 0.05        # v1 voxel leaf (m)
+  eud_range: 0.01        # v1
+  eud_min_points_num: 1  # v1
+  fx: 605.3289184570312    # REALBAG colour K (aligned depth)
+  fy: 603.8843994140625
+  cx: 325.57720947265625
+  cy: 242.66864013671875
+  camera_factor: 1000      # depth is 16UC1 in mm
+  pointcloud_frame_id: world
+
+pointcloud_generate:
+  dynamic_only: false
+  static_only: false
+  filter_ground: true
+  static_ground_z_max: 0.05   # v1 value; mocap world floor z = 0
+  segmentation_mode: 0

@@ -1,0 +1,34 @@
+<launch>
+  <!-- NATIVE DODT on the REAL-ROBOT test bags (2026-11-29). Same graph as dodt.launch; config/detector_param_realbag.yaml
+       (pose mode on the mocap /camera/current_pose, aligned depth, colour K). Loaded by path ($(dirname)) so it can run against the
+       binaries of an existing overlay without rebuilding. out_prefix: <out_dir>/dodt -->
+  <arg name="out_prefix" default="/tmp/bf_dodt"/>
+  <!-- 2026-11-30: pose_topic = /bf_realbag/pose (floor-plane corrected mocap pose, scripts/pose_fix.py, started by the replay script);
+       dodt_extra = override yaml loaded after the base (dev-bag tuning; default no change) -->
+  <arg name="dodt_extra" default="$(dirname)/../config/bf_extra_none.yaml"/>
+  <arg name="pose_topic" default="/bf_realbag/pose"/>
+  <rosparam file="$(dirname)/../config/detector_param_realbag.yaml" ns="/onboard_detector" />
+  <rosparam file="$(arg dodt_extra)" ns="/onboard_detector" />
+  <param name="/onboard_detector/pose_topic" value="$(arg pose_topic)"/>
+  <node pkg="bf_baselines" type="dodt_logger" name="detector_node" output="screen">
+    <param name="out_prefix" value="$(arg out_prefix)"/>
+    <param name="log_period" value="0.005"/>
+  </node>
+  <!-- 2026-11-30 DODT-L: yolo:=true adds onboard_detector's OWN learning module (scripts/yolo_detector/yolo_detector_node.py,
+       unmodified: COCO person, threshold 0.65, cpu) on the bag colour stream, as upstream detector_with_learning_module.launch.
+       The YOLO branch reads aligned_depth_image_topic (the bag's aligned depth) and color_intrinsics (the bag colour K) of
+       detector_param_realbag.yaml. cwd="node": the script loads ./module/shufflenetv2.pth; $SCOT_PY: the image env with torch. -->
+  <arg name="yolo" default="false"/>
+  <arg name="rgb_topic" default="/d400/color/image_raw"/>
+  <!-- yolo_conf: ~conf_thresh of the YOLO node (needs onboard_detector_params.patch; 0.65 = the hard-coded value) -->
+  <arg name="yolo_conf" default="0.65"/>
+  <!-- yolo_device: ~device of the YOLO node (2026-12-01, same patch; upstream hard-codes "cpu"; "cuda" = same weights on the GPU,
+       needs the container started with GPU access) -->
+  <arg name="yolo_device" default="cpu"/>
+  <node if="$(arg yolo)" pkg="onboard_detector" type="yolo_detector_node.py" name="yolo_detector_node" output="screen" cwd="node"
+        launch-prefix="$(env SCOT_PY)">
+    <param name="conf_thresh" value="$(arg yolo_conf)"/>
+    <param name="device" value="$(arg yolo_device)"/>
+    <remap from="/camera/color/image_raw" to="$(arg rgb_topic)"/>
+  </node>
+</launch>

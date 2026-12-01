@@ -1,0 +1,12 @@
+# Frozen DODT params (2026-12-01, user: "DODT的也调参好了，换成新的"), loaded by launch/dodt_live.launch on top of detector_param_arena.yaml.
+# Chosen on the real dev bag multi_3_occlusion only (max world-frame IDF1, rounds d*/t*/u*/g*/o*/r*/c*), frozen config c1 = d8 + r1 + g2.
+# Only DODT's own tracking / clustering / depth-to-cloud values; camera intrinsics etc. stay the Arena ones. ground_height is set in the
+# launch file as floor_z + ground_offset (frozen 0.30 m above the floor; upstream 0.2).
+constrain_size: false              # arena/upstream true
+dynamic_velocity_threshold: 0.10   # 0.15
+dynamic_voting_threshold: 0.5      # 0.8
+voxel_occupied_thresh: 5           # 15
+dbscan_min_points_cluster: 5       # 10
+dbscan_search_range_epsilon: 0.25  # 0.1
+depth_max_value: 4.0               # 5.0
+raycast_max_length: 4.0            # 5.0

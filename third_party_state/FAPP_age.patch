@@ -1,0 +1,43 @@
+# [bf age patch] 2026-11-30 (user decision: fix the FAPP implementation bug). Applied by bf_baselines/CMakeLists.txt on top of FAPP_rate.patch + FAPP_extent.patch into the build-dir copy used by fapp_live; param ~age_fix (default false = native).
+--- a/src/mot_mapping/include/mapping_manager.h	2026-11-30 00:15:27.184164235 +0100
++++ b/src/mot_mapping/include/mapping_manager.h	2026-11-30 00:15:27.185466671 +0100
+@@ -108,6 +108,12 @@
+   // the hard-coded 0.02 s of the velocity measurement and of the EKF predict is replaced by the actual time between consecutive
+   // processed sensor frames (cloud stamps); the 0.02 s predict timer is then a no-op and every frame does ONE predict with that dt.
+   bool rate_correct_ = false;
++  // [bf age patch] see third_party_state/FAPP_age.patch.  age_fix_ (param ~age_fix, default false = native FAPP): native FAPP
++  // increments every tracker's age once per DETECTION inside the association loop (and not at all in a frame without
++  // detections), while update_num grows once per matched frame; with k detections per frame a tracker matched every frame is
++  // erased after ~20/(k-1) frames.  age_fix_ increments every tracker's age exactly once per sensor frame instead, so the native
++  // deletion rule (age - update_num > 20) means "20 frames without a match".  Nothing else changes.
++  bool age_fix_ = false;
+   bool have_last_frame_stamp_ = false;
+   double last_frame_stamp_ = 0.0;
+   double frame_dt_ = 0.02;   // dt used for the velocity measurement of the current frame
+--- a/src/mot_mapping/src/mapping_manger.cpp	2026-11-30 00:15:27.184119531 +0100
++++ b/src/mot_mapping/src/mapping_manger.cpp	2026-11-30 00:15:27.185427464 +0100
+@@ -11,6 +11,8 @@
+   frame_num = 1;
+   id = 0;
+   nh.param("rate_correct", rate_correct_, false);   // [bf rate patch]
++  nh.param("age_fix", age_fix_, false);   // [bf age patch]
++  ROS_INFO("[bf age patch] age_fix = %d", (int)age_fix_);
+   ROS_INFO("[bf rate patch] rate_correct = %d", (int)rate_correct_);
+ 
+   Remaining_Points.reset(new Points);
+@@ -381,12 +383,14 @@
+   obj_state_msgs::ObjectsStates states;
+   std::vector<std::pair<int, int>> matchedPairs;
+ 
++  if (age_fix_)   // [bf age patch] one age step per sensor frame for every existing tracker
++    for (int j = 0; j < trackers.size(); ++j) trackers[j]->age = trackers[j]->age + 1;
+   for (int i = 0; i < detections.size(); ++i) {
+     double min_dist = 1000000;
+     int min_index = -1;
+     Eigen::Vector3d det_pos = detections[i].position;
+     for (int j = 0; j < trackers.size(); ++j) {
+-      trackers[j]->age = trackers[j]->age + 1;
++      if (!age_fix_) trackers[j]->age = trackers[j]->age + 1;   // [bf age patch] native: once per detection
+       Eigen::Vector3d track_pos = trackers[j]->pos();
+       double dist = (det_pos - track_pos).norm();
+       if (dist < min_dist) {

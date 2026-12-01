@@ -1,5 +1,8 @@
 # SCOT Docker environment (patrick-omen)
 
+**Images in use and their pins (2026-12-01): see `harness/docker/IMAGES.md`** (which image, Dockerfile, lock files, and which overlay/scripts each experiment arm mounts). Do not rebuild or re-tag `scot:noetic` / `scot-arena:noetic` while an experiment series runs.
+
+
 Image `scot:noetic` holds dependencies only. Source, FastSAM weights and the CLIP cache are mounted at run time. Master copies of these files are here (laptop, `SCOT_re/docker/`); they are copied to omen `~/SCOT/docker/` with scp. Background and the full operation log: `SCOT_re/.planning/2026-11-06-scot-repro-env/`.
 
 ## Files

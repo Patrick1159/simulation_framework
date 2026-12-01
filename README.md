@@ -3,6 +3,12 @@
 ROS Noetic / Gazebo 11 移动机器人动态障碍物避障系统。
 Dynamic obstacle avoidance with DOA perception + dual-MPC planning (CasADi + T-MPC).
 
+## Reproducing the experiments (Docker)
+
+Step-by-step guide: [`harness/REPRODUCE.md`](harness/REPRODUCE.md): quick start, images, Arena workspace, the two overlays, model
+weights, and a mini batch (`harness/arena/batch/mini_batch.sh`) that reruns episodes of the paper's batch with all five perception front
+ends in about ten minutes and prints them next to the paper's values. Host paths: `harness/scot.env.example`. Images and their pins: [`harness/docker/IMAGES.md`](harness/docker/IMAGES.md).
+
 ## Overview
 
 This framework provides:

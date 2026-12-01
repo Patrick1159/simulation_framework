@@ -20,3 +20,7 @@ src/mpc_planner/acados/
 /figures/*.pdf
 /figures/*.png
 /.planner_config
+
+# local path config (copy of harness/scot.env.example) and the SCOT front-end checkout (harness/fetch_trees.sh)
+/harness/scot.env
+/scot_frontend/

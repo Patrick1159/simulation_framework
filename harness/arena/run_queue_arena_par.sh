@@ -46,7 +46,9 @@ STAGGER=${STAGGER:-20}   # [s] between launches (Gazebo + model loading peaks)
 IFS=';' read -r -a CPUSETS <<< "${SLOT_CPUSETS:-}"
 [ -n "${SLOT_CPUSETS:-}" ] && [ "${#CPUSETS[@]}" -lt "$SLOTS" ] && { echo "SLOT_CPUSETS has ${#CPUSETS[@]} sets < SLOTS=$SLOTS" >&2; exit 2; }
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
-RUNS=${RUNS_DIR:-$HOME/SCOT/runs}; SF=${SF:-$HOME/SCOT/simulation_framework}
+# host paths: harness/scot.env or SCOT_ENV (as arena_launch.sh); without it the lab layout under ~/SCOT
+CFG=${SCOT_ENV:-$(dirname "$HERE")/scot.env}; if [ -f "$CFG" ]; then . "$CFG"; fi
+RUNS=${RUNS_DIR:-$HOME/SCOT/runs}; SF=${SF:-$HOME/SCOT/simulation_framework}; TS=${TMUX_SESSION:-scot}
 LAUNCH=${LAUNCH:-$HERE/arena_launch.sh}; CHECK=${CHECK:-$SF/harness/docker/check_runs.py}
 MODE=$([ "$SLOTS" = 1 ] && echo formal-eligible || echo preliminary)
 P=$RUNS/queue-$TAG.progress
@@ -64,10 +66,10 @@ log "start tag=$TAG slots=$SLOTS post=$POST slot_cpusets=${SLOT_CPUSETS:-none} m
 
 if [ "$POST" = queue ]; then   # the metrics follower in its own tmux window
   : > "$POSTLIST"; rm -f "$POSTLOG"
-  tmux has-session -t scot 2>/dev/null || tmux new-session -d -s scot -n idle
-  PW=$(tmux new-window -d -P -F '#{window_id}' -t scot: -n "post-$TAG"); tmux set-option -t "$PW" remain-on-exit on
+  tmux has-session -t "$TS" 2>/dev/null || tmux new-session -d -s "$TS" -n idle
+  PW=$(tmux new-window -d -P -F '#{window_id}' -t "$TS:" -n "post-$TAG"); tmux set-option -t "$PW" remain-on-exit on
   # the new tmux window does not inherit this shell's env: pass the tree/overlay/scripts overrides explicitly (else post_queue.sh uses the main tree)
-  PENV=""; for v in SF OVERLAY SCRIPTS POST_CPUSET POST_NICE; do [ -n "${!v:-}" ] && PENV="$PENV $v=$(printf '%q' "${!v}")"; done
+  PENV=""; for v in SCOT_ENV SF OVERLAY SCRIPTS POST_CPUSET POST_NICE TMUX_SESSION; do [ -n "${!v:-}" ] && PENV="$PENV $v=$(printf '%q' "${!v}")"; done
   tmux send-keys -t "$PW" "$PENV bash $HERE/post_queue.sh $TAG --follow $POSTLIST" C-m
   log "metrics follower started (window $PW, list $POSTLIST)"
 fi

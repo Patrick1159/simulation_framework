@@ -20,6 +20,12 @@ declare -A MAP=( [asr_rapidxml]=src/asr_rapidxml [catkin_simple]=src/catkin_simp
   [guidance_planner]=src/guidance_planner [mpc_nav]=src/mpc_nav [mpc_planner]=src/mpc_planner [roadmap]=src/roadmap
   [ros_tools]=src/ros_tools [scot_bench]=src/scot_bench [umap]=src/DOA/src/umap )
 [[ -d $SF/src/scot_global_planner ]] && MAP[scot_global_planner]=src/scot_global_planner
+# baselines (2026-12-01, one overlay for every front end): the live DODT / DODT-L / FAPP front ends (src/bf_baselines) and what they need. Linked when the
+# third-party repos were fetched (harness/docker/fetch_third_party.sh); BASELINES=0 leaves them out. The paper's batch had them in copies of this overlay.
+if [[ ${BASELINES:-1} == 1 && -d $SF/src/onboard_detector && -d $SF/src/FAPP/src/obj_state_msgs ]]; then
+  MAP[bf_baselines]=src/bf_baselines; MAP[onboard_detector]=src/onboard_detector; MAP[obj_state_msgs]=src/FAPP/src/obj_state_msgs
+  MAP[pointcloud_generator]=src/DOA/src/pointcloud_generator
+fi
 for k in "${!MAP[@]}"; do [[ -d $SF/${MAP[$k]} ]] || { echo "missing in tree: ${MAP[$k]}" >&2; exit 1; }; done
 [[ "${1:-}" == --dry ]] && { for k in "${!MAP[@]}"; do echo "$OV/src/$k -> $SF/${MAP[$k]}"; done; exit 0; }
 mkdir -p "$KEEP" "$OV/src"

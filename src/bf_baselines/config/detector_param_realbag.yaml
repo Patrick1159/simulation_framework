@@ -1,0 +1,84 @@
+# DODT parameters for the REAL-ROBOT test bags (D435 on a static mount, mocap camera pose), 2026-11-29.
+# = upstream cfg/detector_param.yaml of 4b4be99 with ONLY these fields changed (same rule as detector_param_arena.yaml):
+#   localization_mode 0 (pose, upstream default) on the bag's mocap pose /camera/current_pose (PoseStamped, frame 'world');
+#   depth topics: the bags carry only /d400/aligned_depth_to_color/image_raw (16UC1 mm, aligned to colour), used for both;
+#   depth_intrinsics = color_intrinsics = the bag colour K (same values as SCOT's real-bag config rosbag_v11_*.yaml);
+#   body_to_camera(_color) = mocap rigid body -> optical rotation 'rotx' that DOA's pointcloud_generator applies to the same
+#     pose topic (pointcloud_process.cpp pose_callback: cam_to_world = R(q) * rotx, zero translation) -- the v1 FAPP front end;
+#   time_difference stays the upstream 0.033 (the D435 runs at 30 Hz); ground_height stays upstream 0.2 (mocap world floor z = 0,
+#     camera ~0.70 m above it).
+localization_mode: 0 # 0: pose (default) 1: odom   # REALBAG: mocap pose
+
+depth_image_topic: /d400/aligned_depth_to_color/image_raw   # REALBAG (only aligned depth recorded)
+aligned_depth_image_topic: /d400/aligned_depth_to_color/image_raw   # REALBAG (read only by the YOLO branch = DODT-L)
+pose_topic: /camera/current_pose   # REALBAG mocap
+odom_topic: /mavros/local_position/odom   # unused (pose mode)
+
+
+# Camera Parameters
+# REALBAG: D435 colour K (aligned depth is in the colour frame)
+depth_intrinsics: [605.3289184570312, 603.8843994140625, 325.57720947265625, 242.66864013671875] # fx, fy, cx, cy
+color_intrinsics: [605.3289184570312, 603.8843994140625, 325.57720947265625, 242.66864013671875]
+depth_scale_factor: 1000 # 1000 for Intel Realsense Camera
+depth_min_value: 0.5
+depth_max_value: 5.0
+depth_filter_margin: 10 # filter
+depth_skip_pixel: 2  # filter
+image_cols: 640
+image_rows: 480
+# REALBAG: p_body = rotx * p_optical, rotx = [[1,0,0],[0,0,1],[0,-1,0]] (pointcloud_generator), body = mocap rigid body
+body_to_camera: [1.0,  0.0,  0.0,  0.0,
+                 0.0,  0.0,  1.0,  0.0,
+                 0.0, -1.0,  0.0,  0.0,
+                 0.0,  0.0,  0.0,  1.0]
+body_to_camera_color: [1.0,  0.0,  0.0,  0.0,
+                       0.0,  0.0,  1.0,  0.0,
+                       0.0, -1.0,  0.0,  0.0,
+                       0.0,  0.0,  0.0,  1.0]
+
+# Raycasting (max depth)
+raycast_max_length: 5.0
+
+# time difference
+time_difference: 0.033   # upstream (30 Hz D435)
+
+# sensor data processing
+voxel_occupied_thresh: 15 # min num of points for a voxel to be occupied in voxel filter
+
+# dbscan
+ground_height: 0.2  # upstream (mocap world floor z = 0)
+dbscan_min_points_cluster: 10 # 20: 4.0m range; 30: 3.5m range 40: 3.0m range
+dbscan_search_range_epsilon: 0.1 # searching range radius
+
+# bounding box filtering
+filtering_BBox_IOU_threshold: 0.05
+yolo_overwrite_distance: 3
+
+# tracking and data association
+history_size: 100 # size of tracking history. history[0] is current detection
+similarity_threshold: 0.02 # similiary threshold for data association matching comparison
+fix_size_history_threshold: 10 # History threshold (num of frames) to fix box size
+fix_size_dimension_threshold: 0.4 # dimension threshold (size of proportional) to fix box size
+
+e_p: 0.25
+e_q_pos: 0.01
+e_q_vel: 0.05
+e_q_acc: 0.05
+e_r_pos: 0.04
+e_r_vel: 0.3
+e_r_acc: 0.6
+
+kalman_filter_averaging_frames: 10
+
+# classification
+frame_skip: 5 # num of frames skiped when comparing 2 point clouds
+dynamic_velocity_threshold: 0.15
+dynamic_voting_threshold: 0.8
+maximum_skip_ratio: 0.5 # the upper limit of points that are skipped(out of previous FOV) to be classfified as dynamic
+frames_force_dynamic: 10 # Range of searching dynamic obstacles in box history
+frames_force_dynamic_check_range: 30 # threshold for forcing dynamic obstacles
+dynamic_consistency_threshold: 1 # obstacles being voted as dynamic for continuous k frames are eligible to be classified as dynamic
+
+# constrain size
+constrain_size: true
+target_object_size: [0.5, 0.5, 1.7]

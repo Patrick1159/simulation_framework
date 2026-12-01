@@ -1,0 +1,53 @@
+repositories:
+  arena/arena-rosnav:
+    type: git
+    url: https://github.com/Arena-Rosnav/arena-rosnav.git
+    version: 5de9d380d94e01963dc48f7a3f62c1b99c9c9556
+  arena/evaluation:
+    type: git
+    url: https://github.com/voshch/arena-evaluation.git
+    version: 51b5efb7fdd7972c9444ba0116db305658a85cc7
+  arena/simulation-setup:
+    type: git
+    url: https://github.com/Arena-Rosnav/arena-simulation-setup.git
+    version: 55fb30840f2ba69c5d31fbb3a2f13bc1c6474adc
+  arena/utils/3rd-party-robot-packages:
+    type: git
+    url: https://github.com/Arena-Rosnav/3rd-party-robot-packages
+    version: 8b60c1169626568bf734a07c3b0f13b06d3e2871
+  arena/utils/crowdsim:
+    type: git
+    url: https://github.com/Arena-Rosnav/crowdsim.git
+    version: deb6dfbd698e2da2ff80553cb42d2dea0d7324e2
+  arena/utils/flatland:
+    type: git
+    url: https://github.com/Arena-Rosnav/flatland.git
+    version: 862fb2d5c29627526415358c3e233a6777f67d83
+  arena/utils/move_base_flex:
+    type: git
+    url: https://github.com/Arena-Rosnav/move_base_flex.git
+    version: 7bd115282b9e476c66b8bcaf205dc0a1f0cea4a3
+  arena/utils/navigation:
+    type: git
+    url: https://github.com/arena-rosnav/navigation.git
+    version: 6172aaf0aa67a617127cc5406675c143e1a9c8e5
+  arena/utils/pedsim_ros:
+    type: git
+    url: https://github.com/arena-rosnav/pedsim_ros.git
+    version: f3bbae97593e38d959f65649e641113b1425cd5d
+  extern/ford_msgs:
+    type: git
+    url: https://bitbucket.org/acl-swarm/ford_msgs/master/
+    version: b01f3ff4a704d4630824a1cdff2ffaa236464be8
+  extern/gazebo_ros_2Dmap_plugin:
+    type: git
+    url: https://github.com/marinaKollmitz/gazebo_ros_2Dmap_plugin.git
+    version: 0820610f46235cd7ce1458ea030ef83b1616da37
+  extern/jackal:
+    type: git
+    url: https://github.com/jackal/jackal.git
+    version: 85e16bd7b3ea72a4b5a2d3ca8224e056d7ab1c70
+  planners/mpc:
+    type: git
+    url: https://github.com/rst-tu-dortmund/mpc_local_planner
+    version: 5b4e465fec718245484e8668e6dd45539ca37983

@@ -1,0 +1,6 @@
+# Mini batch: three scenes of the paper's batch, chosen by rule (not by result): base scene family, lowest test seed (3), scenes the
+# ground-truth front end solved in the batch, one per tertile of the planning-difficulty score S (low S = hard). The first line is the
+# default (--scenes 1). Columns: tag, then the arena_scot_run.sh arguments shared by all front ends (exactly those of the batch).
+mid   --scene /scripts/scenes/study_v1/M2_I10box_low_S1/study1_M2_I10box_low_S1_s3.yaml --map scot_m2_rackhall --floor-z 0.0 --duration 29.95 --seed 3 --start-mode progress --export-level det --ref-path astar --vref 1.2 --lighting lit
+hard  --scene /scripts/scenes/study_v1/M1_I6_mid_S1/study1_M1_I6_mid_S1_s3.yaml --map scot_m1_corridor --floor-z 0.0 --duration 30.75 --seed 3 --start-mode progress --export-level det --ref-path astar --vref 1.2 --lighting lit
+easy  --scene /scripts/scenes/study_v1/M1_I2_low_S1/study1_M1_I2_low_S1_s3.yaml --map scot_m1_corridor --floor-z 0.0 --duration 30.75 --seed 3 --start-mode progress --export-level det --ref-path astar --vref 1.2 --lighting lit

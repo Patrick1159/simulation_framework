@@ -11,6 +11,7 @@
 # (cmd.txt and run.log in the run dir are the permanent record), a failed one keeps its window.
 set -uo pipefail
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+CFG=${SCOT_ENV:-$(dirname "$HERE")/scot.env}; if [ -f "$CFG" ]; then . "$CFG"; fi   # host paths (as arena_launch.sh)
 RUNS=${RUNS_DIR:-$HOME/SCOT/runs}; SF=${SF:-$HOME/SCOT/simulation_framework}
 LAUNCH=${LAUNCH:-$HERE/arena_launch.sh}; CHECK=${CHECK:-$SF/harness/docker/check_runs.py}
 NICE=${POST_NICE:-10}
@@ -32,7 +33,7 @@ process() {
   CPUSET=$CS SF_MODE=ro FG=1 FORCE=${FORCE:-0} "$LAUNCH" job "post-$id" nice -n "$NICE" bash /scripts/process_run.sh "/runs/$id" > /dev/null 2>&1
   v=$(python3 "$CHECK" "$RUNS/$id/data" 2>/dev/null | grep -a "VALID\|[a-z]" | tail -1 | awk '{print $NF}')
   log "metrics $id ${v:-no-metrics} (post-$id)"
-  if [ "${v:-}" = VALID ]; then tmux kill-window -t "scot:$id" 2>/dev/null; else FAILS=$((FAILS + 1)); fi
+  if [ "${v:-}" = VALID ]; then tmux kill-window -t "${TMUX_SESSION:-scot}:$id" 2>/dev/null; else FAILS=$((FAILS + 1)); fi
 }
 if [ "$MODE" = once ]; then
   for id in "${IDS[@]}"; do process "$id"; done

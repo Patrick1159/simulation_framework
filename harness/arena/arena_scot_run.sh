@@ -4,7 +4,7 @@
 # xvfb (see arena_launch.sh `scot` mode). Analogue of run_avoidance_exp.sh.
 #
 #   arena_scot_run.sh --scene /scripts/scenes/arena_cross_off0.6_A.yaml --method scot_v2 --export-level 0a \
-#       --duration 40 --seed 1 [--record-debug] [--rec-depth] [--rec-points] [--export-variant existence|confirmed] [--sigma-a 0.15] [--vref 1.2] [--no-appearance] [--no-process] --out-root /runs/<id>/data
+#       --duration 40 --seed 1 [--record-debug] [--rec-depth] [--rec-rgb] [--rec-points] [--export-variant existence|confirmed] [--sigma-a 0.15] [--vref 1.2] [--no-appearance] [--no-process] --out-root /runs/<id>/data
 # --vref V: per-run planner reference velocity (private ROS param ~reference_velocity of the planner node, no yaml edit);
 #   default: none = weights.reference_velocity of the checked-out settings.yaml. Written to vref.txt and planning_metrics.json.
 # --selection topk_nearest|risk: adapter rule when the tracks need more than max_obstacles planner slots (default topk_nearest);
@@ -32,7 +32,7 @@
 #   Default: the static channel (perception-only costmap -> DecompUtil half-spaces, see scot_arena.launch) runs.
 # --no-appearance: do not start the CLIP appearance worker (default: started, and GO waits for /scot/appearance_ready).
 # The run ends (sim time, arena_wait.py) SETTLE s after the robot first came within GOAL_TOL of the goal, or after --duration.
-# --frontend scot|gt|dodt|fapp|v11vel|v11velgeo (default scot): perception front end (scot_arena.launch frontend:=, frontends/frontend_<name>.launch). Non-SCOT front
+# --frontend scot|gt|dodt|dodtl|fapp|v11vel|v11velgeo (default scot; dodtl = DODT with its official YOLO learning module, 2026-11-30): perception front end (scot_arena.launch frontend:=, frontends/frontend_<name>.launch). Non-SCOT front
 #   ends publish umap/ScotTrackArray on /frontend/tracks (recorded), the adapter runs with export_level det (forced; --export-level must be det or
 #   absent), no appearance worker, and GO waits for /scot/perception_ok only. Written to frontend.txt and planning_metrics.json (`frontend`).
 # --frontend v11vel | v11velgeo (2026-11-24; replace the old v11 / v11geo, which were the v1.1 KF + LLR association): SCOT base + switch 1 = v1 detector + coarse + CLIP worker + masktrack_node
@@ -109,12 +109,12 @@
 set -uo pipefail
 SD=/scripts
 LAUNCH_ID=$(basename "${RUN_DIR:-}")   # arena_launch.sh sets RUN_DIR=/runs/<launch id> in the container env (before the script's own RUN_DIR below)
-SCENE=""; METHOD=scot_v2; EXPORT=0a; DURATION=40; SEED=1; DEBUG=0; SIGMA_A=0.15; OUT_ROOT=""; PROCESS=1; CPU_PIN=0; CPU_SETS=""; OMP_THREADS=4; MAP=; WORLD=; LIGHTING=arena_default; SCEN_JSON_IN=; MAP_CHECK=1; VREF=""; APPEARANCE=1; SELECTION=topk_nearest; STATIC_CHANNEL=1; REC_DEPTH=0; EXPORT_VARIANT=existence; FRONTEND=scot; VIDEOS=0; TG_EVENT=1; V11_DUMP=0; V11_LARGS=""; REF_PATH=astar; FLOOR_Z=""; EXPORT_SET=0; EARLY=1; FAST_TEARDOWN=1; START_MODE=""; START_MODE_SRC=default; DRY_RUN=0; FS_MODE=off; VARIANT=none; DEBUG_TRACKS=0; DIAG_GTFILTER=0; GT_MAX_DEPTH=
+SCENE=""; METHOD=scot_v2; EXPORT=0a; DURATION=40; SEED=1; DEBUG=0; SIGMA_A=0.15; OUT_ROOT=""; PROCESS=1; CPU_PIN=0; CPU_SETS=""; OMP_THREADS=4; MAP=; WORLD=; LIGHTING=arena_default; SCEN_JSON_IN=; MAP_CHECK=1; VREF=""; APPEARANCE=1; SELECTION=topk_nearest; STATIC_CHANNEL=1; REC_DEPTH=0; REC_RGB=0; EXPORT_VARIANT=existence; FRONTEND=scot; VIDEOS=0; TG_EVENT=1; V11_DUMP=0; V11_LARGS=""; REF_PATH=astar; FLOOR_Z=""; EXPORT_SET=0; EARLY=1; FAST_TEARDOWN=1; START_MODE=""; START_MODE_SRC=default; DRY_RUN=0; FS_MODE=off; VARIANT=none; DEBUG_TRACKS=0; DIAG_GTFILTER=0; GT_MAX_DEPTH=
 GOAL_TOL=0.6; GOAL_SETTLE=1   # success = min distance to goal <= GOAL_TOL at any time; run ends GOAL_SETTLE s (sim) after the first entry
 READY_TIMEOUT=180             # [s wall] /scot/perception_ok + /scot/appearance_ready (CLIP load + warm-up ~10-30 s)
 while [[ $# -gt 0 ]]; do case "$1" in
   --scene) SCENE="$2"; shift 2;; --method) METHOD="$2"; shift 2;; --export-level) EXPORT="$2"; EXPORT_SET=1; shift 2;; --frontend) FRONTEND="$2"; shift 2;; --ref-path) REF_PATH="$2"; shift 2;; --floor-z) FLOOR_Z="$2"; shift 2;; --no-early-stack) EARLY=0; shift;; --videos) VIDEOS=1; shift;; --tg-fixed-sleep) TG_EVENT=0; shift;; --v11-dump) V11_DUMP=1; shift;; --v11-arg) V11_LARGS="$V11_LARGS $2"; shift 2;; --graceful-teardown) FAST_TEARDOWN=0; shift;;
-  --export-variant) EXPORT_VARIANT="$2"; shift 2;; --rec-depth) REC_DEPTH=1; shift;; --rec-points) REC_POINTS=1; shift;; --duration) DURATION="$2"; shift 2;; --seed) SEED="$2"; shift 2;; --record-debug) DEBUG=1; shift;;
+  --export-variant) EXPORT_VARIANT="$2"; shift 2;; --rec-depth) REC_DEPTH=1; shift;; --rec-rgb) REC_RGB=1; shift;; --rec-points) REC_POINTS=1; shift;; --duration) DURATION="$2"; shift 2;; --seed) SEED="$2"; shift 2;; --record-debug) DEBUG=1; shift;;
   --sigma-a) SIGMA_A="$2"; shift 2;; --out-root) OUT_ROOT="$2"; shift 2;; --no-process) PROCESS=0; shift;; --cpu-pin) CPU_PIN=1; shift;; --cpu-sets) CPU_PIN=1; CPU_SETS="$2"; shift 2;; --omp-threads) OMP_THREADS="$2"; shift 2;;
   --vref) VREF="$2"; shift 2;; --selection) SELECTION="$2"; shift 2;; --no-appearance) APPEARANCE=0; shift;; --no-static-channel) STATIC_CHANNEL=0; shift;; --world) WORLD="$2"; shift 2;; --map) MAP="$2"; shift 2;; --lighting) LIGHTING="$2"; shift 2;;
   --scenario-json) SCEN_JSON_IN="$2"; shift 2;; --no-map-check) MAP_CHECK=0; shift;;
@@ -122,15 +122,15 @@ while [[ $# -gt 0 ]]; do case "$1" in
   --gui|--use-rviz) shift 2;;   # accepted for run_queue_par.sh compatibility
   *) echo "unknown arg $1" >&2; exit 2;; esac; done
 [[ "$EXPORT_VARIANT" == existence || "$EXPORT_VARIANT" == confirmed ]] || { echo "--export-variant must be existence|confirmed" >&2; exit 2; }
-[[ "$FRONTEND" == scot || "$FRONTEND" == gt || "$FRONTEND" == dodt || "$FRONTEND" == fapp || "$FRONTEND" == v11vel || "$FRONTEND" == v11velgeo ]] || { echo "--frontend must be scot|gt|dodt|fapp|v11vel|v11velgeo (the old v11 / v11geo are gone)" >&2; exit 2; }
+[[ "$FRONTEND" == scot || "$FRONTEND" == gt || "$FRONTEND" == dodt || "$FRONTEND" == dodtl || "$FRONTEND" == fapp || "$FRONTEND" == v11vel || "$FRONTEND" == v11velgeo || "$FRONTEND" == v11velrm ]] || { echo "--frontend must be scot|gt|dodt|dodtl|fapp|v11vel|v11velgeo|v11velrm (the old v11 / v11geo are gone)" >&2; exit 2; }
 FRONTEND_NAME=$FRONTEND; V11_CONFIG=arena_v11.yaml
-case "$FRONTEND" in v11vel) FRONTEND=v11;; v11velgeo) FRONTEND=v11; V11_CONFIG=arena_v11_geo.yaml;; esac   # FRONTEND = the launch front end (frontends/frontend_<name>.launch); FRONTEND_NAME = what the user asked for
+case "$FRONTEND" in v11vel) FRONTEND=v11;; v11velgeo) FRONTEND=v11; V11_CONFIG=arena_v11_geo.yaml;; v11velrm) FRONTEND=v11; V11_CONFIG=arena_v11_rematch.yaml; V11_LARGS="$V11_LARGS crop_mode:=maskfill_letterbox";; esac   # FRONTEND = the launch front end (frontends/frontend_<name>.launch); FRONTEND_NAME = what the user asked for
 if [[ "$FRONTEND" != scot ]]; then   # the adapter exports the front end's own state without uncertainty; there is no appearance worker
   [[ $EXPORT_SET == 0 || "$EXPORT" == det ]] || { echo "--frontend $FRONTEND needs --export-level det (got $EXPORT)" >&2; exit 2; }
   EXPORT=det; APPEARANCE=0
 fi
-[[ $V11_DUMP == 0 || "$FRONTEND" == v11 ]] || { echo "--v11-dump needs --frontend v11vel|v11velgeo (got $FRONTEND_NAME)" >&2; exit 2; }
-case "$FRONTEND" in gt) FE_VARIANT=gt;; dodt) FE_VARIANT=dodt;; fapp) FE_VARIANT=fapp;; scot) FE_VARIANT=scot_v2;; v11) FE_VARIANT=scot_$FRONTEND_NAME;; esac   # scot_v11vel | scot_v11velgeo
+[[ $V11_DUMP == 0 || "$FRONTEND" == v11 ]] || { echo "--v11-dump needs --frontend v11vel|v11velgeo|v11velrm (got $FRONTEND_NAME)" >&2; exit 2; }
+case "$FRONTEND" in gt) FE_VARIANT=gt;; dodt) FE_VARIANT=dodt;; dodtl) FE_VARIANT=dodt_l;; fapp) FE_VARIANT=fapp;; scot) FE_VARIANT=scot_v2;; v11) FE_VARIANT=scot_$FRONTEND_NAME;; esac   # scot_v11vel | scot_v11velgeo
 # --diag-gtfilter: the label of the run in frontend.txt / frontend_variant.txt / planning_metrics.json (FRONTEND_NAME and FE_VARIANT stay the plain names for the logic below)
 FE_LABEL=$FRONTEND_NAME; FE_VARIANT_LABEL=$FE_VARIANT; DIAG_GTFILTER_BOOL=false
 [[ $DIAG_GTFILTER == 1 ]] && { FE_LABEL="$FRONTEND_NAME+diag_gtfilter"; FE_VARIANT_LABEL="$FE_VARIANT+diag_gtfilter"; DIAG_GTFILTER_BOOL=true; }
@@ -178,7 +178,7 @@ RUN_DIR="$OUT_ROOT/$SCEN_TAG/$METHOD/run_$SEED"
 [[ -e "$RUN_DIR" ]] && { echo "run dir exists: $RUN_DIR" >&2; exit 2; }
 mkdir -p "$RUN_DIR"; export ROS_LOG_DIR="$RUN_DIR/roslog"; mkdir -p "$ROS_LOG_DIR"
 # ---- CPU pinning (--cpu-pin): everything started from here on inherits the E-core affinity; the v1.1 roslaunch is started with taskset on the P-cores (maybe_start_v11)
-P_CPUS=""; E_CPUS=""; FE_PIN_RE='scot_tracker|appearance_worker|gt_frontend\.py|bf_baselines|dodt|fapp'
+P_CPUS=""; E_CPUS=""; FE_PIN_RE='scot_tracker|appearance_worker|gt_frontend\.py|bf_baselines|dodt|fapp|yolo_detector_node'
 if [[ $CPU_PIN == 1 ]]; then
   if [[ -n "$CPU_SETS" ]]; then P_CPUS=${CPU_SETS%%:*}; E_CPUS=${CPU_SETS##*:}
   else   # P-cores: cores with >1 logical CPU; E-cores: cores with exactly one
@@ -654,6 +654,10 @@ if [[ $REC_DEPTH == 1 ]]; then   # --rec-depth: raw depth (32FC1, every frame, ~
   # topic_tools throttle 15 -> /scot_arena/depth_15hz, which dropped ~30 % of the frames (370 of ~530 in q-imm-20261107-corridor-A).
   TOPICS="$TOPICS /scot_disc/rgbd/depth/image_raw"
   echo "rec_depth=/scot_disc/rgbd/depth/image_raw (raw, unthrottled)" > "$RUN_DIR/rec_depth.txt"
+fi
+if [[ $REC_RGB == 1 ]]; then   # --rec-rgb (2026-11-26, open-loop replay of the v1.1 tracker): raw RGB (rgb8, every frame), the exact image the v1.1 nodes receive; use with --rec-depth
+  TOPICS="$TOPICS /scot_disc/rgbd/rgb/image_raw"
+  echo "rec_rgb=/scot_disc/rgbd/rgb/image_raw (raw, unthrottled)" > "$RUN_DIR/rec_rgb.txt"
 fi
 # (was: sleep 2) wait until the throttled topics are advertised so that the recorder subscribes to them from the start; at most 3 s
 for w in $(seq 1 15); do T=$(rostopic list 2>/dev/null); grep -q '^/scot_arena/model_states_20hz$' <<< "$T" && { [[ $STATIC_CHANNEL == 0 ]] || grep -q '^/scot_arena/static_costmap_3hz$' <<< "$T"; } && break; sleep 0.2; done

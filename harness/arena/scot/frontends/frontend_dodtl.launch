@@ -1,0 +1,41 @@
+<?xml version="1.0"?>
+<!-- Front end DODT-L (2026-11-30, user decision: the learning-based baseline is DODT with its OFFICIAL learning module).
+     = frontend_dodt.launch (native DODT: bf_baselines/launch/dodt_live.launch, same config/detector_param_arena.yaml, same node,
+     same /frontend/tracks output) + onboard_detector's own scripts/yolo_detector/yolo_detector_node.py, i.e. the graph of upstream
+     launch/detector_with_learning_module.launch (run_detector.launch + yolo_detector_node.py; the paper's "YOLO-MAD" ensemble).
+     The YOLO node runs UNMODIFIED from the onboard_detector tree (4b4be99): its weights, COCO "person" only, threshold 0.65,
+     device cpu (upstream default; we pass ~device, see yolo_device below), 0.033 s (ROS time) timers. Only the wiring is ours:
+       * its hard-coded colour topic /camera/color/image_raw is remapped to the Arena RGB stream (rgb_topic, rgb8);
+       * cwd="node": the script loads ./module/shufflenetv2.pth relative to the working directory;
+       * launch-prefix $SCOT_PY: the image's Python 3.9 env (torch 2.7.1, cv2, rospy, cv_bridge, vision_msgs; checked 2026-11-30);
+         the system python3.8 has no torch.
+     The detector's YOLO branch reads aligned_depth_image_topic (Arena: the depth stream itself; same openni_kinect sensor, RGB and
+     depth camera_info identical, K fx=fy=337.22 cx=320.5 cy=240.5, 640x480, checked on a recorded bag 2026-11-30) with
+     color_intrinsics / body_to_camera_color (= the depth values in detector_param_arena.yaml). It subscribes to
+     yolo_detector/detected_bounding_boxes through the global NodeHandle; both nodes are in the root namespace.
+     Self-contained in the scripts dir (no new launch file in bf_baselines) so it runs against the existing DODT overlay binaries.
+     floor_z is REQUIRED (same meaning as frontend_dodt.launch). -->
+<launch>
+  <arg name="floor_z"/>
+  <arg name="csv_prefix" default=""/>
+  <arg name="rgb_topic" default="/scot_disc/rgbd/rgb/image_raw"/>
+  <!-- Frozen DODT-L params (2026-12-01): bf_baselines/config/dodtl_frozen.yaml + ground cut 0.30 m above the floor (dev-bag config m4) -->
+  <arg name="dodt_overrides" default="$(find bf_baselines)/config/dodtl_frozen.yaml"/>
+  <arg name="ground_offset" default="0.30"/>
+  <include file="$(find bf_baselines)/launch/dodt_live.launch">
+    <arg name="floor_z" value="$(arg floor_z)"/>
+    <arg name="csv_prefix" value="$(arg csv_prefix)"/>
+    <arg name="dodt_overrides" value="$(arg dodt_overrides)"/>
+    <arg name="ground_offset" value="$(arg ground_offset)"/>
+  </include>
+  <arg name="yolo_conf" default="0.65"/>   <!-- ~conf_thresh (onboard_detector_params.patch; 0.65 = hard-coded value; ignored without the patch) -->
+  <!-- ~device (same patch, 2026-12-01): upstream hard-codes "cpu"; default here "cuda" (same weights on the GPU; the Arena container
+       is started with GPU access). Ignored without the patch (then cpu). -->
+  <arg name="yolo_device" default="cuda"/>
+  <node pkg="onboard_detector" type="yolo_detector_node.py" name="yolo_detector_node" output="screen" cwd="node"
+        launch-prefix="$(env SCOT_PY)">
+    <param name="conf_thresh" value="$(arg yolo_conf)"/>
+    <param name="device" value="$(arg yolo_device)"/>
+    <remap from="/camera/color/image_raw" to="$(arg rgb_topic)"/>
+  </node>
+</launch>

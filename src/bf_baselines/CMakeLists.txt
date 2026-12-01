@@ -6,7 +6,7 @@ project(bf_baselines)
 #  * fapp_logger compiles FAPP's own mot_mapping sources (mapping_manger.cpp, Hungarian.cpp) into one executable
 #    with the build flags of mot_mapping/CMakeLists.txt, plus our hook TU (compiled with -fno-access-control to read
 #    the private tracker state; the class layout is unchanged).
-#  * fapp_live is the same hook TU linked against a PATCHED COPY of those FAPP sources (third_party_state/FAPP_rate.patch + FAPP_extent.patch, applied at
+#  * fapp_live is the same hook TU linked against a PATCHED COPY of those FAPP sources (third_party_state/FAPP_rate.patch + FAPP_extent.patch + FAPP_age.patch, applied at
 #    configure time into the build dir; the vendored tree is never edited).  The patch adds the ~rate_correct param and is a no-op
 #    with rate_correct:=false.
 if(NOT CMAKE_BUILD_TYPE)
@@ -98,13 +98,24 @@ execute_process(COMMAND ${PATCH_EXE} -d ${FAPP_RATE_SRC} -p3 -i ${FAPP_EXTENT_PA
 if(NOT PATCH2_RC EQUAL 0)
   message(FATAL_ERROR "applying ${FAPP_EXTENT_PATCH} failed (rc ${PATCH2_RC}): ${PATCH2_OUT} ${PATCH2_ERR}")
 endif()
+# third patch (2026-11-30, user decision: fix FAPP's per-detection tracker ageing; param ~age_fix, default false = native)
+set(FAPP_AGE_PATCH ${TPS_DIR}/FAPP_age.patch)
+if(NOT EXISTS ${FAPP_AGE_PATCH})
+  message(FATAL_ERROR "FAPP age patch not found at ${FAPP_AGE_PATCH}")
+endif()
+execute_process(COMMAND ${PATCH_EXE} -d ${FAPP_RATE_SRC} -p3 -i ${FAPP_AGE_PATCH}
+  RESULT_VARIABLE PATCH3_RC OUTPUT_VARIABLE PATCH3_OUT ERROR_VARIABLE PATCH3_ERR)
+if(NOT PATCH3_RC EQUAL 0)
+  message(FATAL_ERROR "applying ${FAPP_AGE_PATCH} failed (rc ${PATCH3_RC}): ${PATCH3_OUT} ${PATCH3_ERR}")
+endif()
+file(MD5 ${FAPP_AGE_PATCH} FAPP_AGE_PATCH_MD5)
 file(MD5 ${FAPP_EXTENT_PATCH} FAPP_EXTENT_PATCH_MD5)
 file(MD5 ${FAPP_RATE_PATCH} FAPP_RATE_PATCH_MD5)
 file(MD5 ${FAPP_DIR}/src/mapping_manger.cpp FAPP_SRC_MD5)
 file(MD5 ${FAPP_RATE_SRC}/src/mapping_manger.cpp FAPP_PATCHED_MD5)
 file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/fapp_rate_applied.txt
-  "FAPP_rate.patch md5 ${FAPP_RATE_PATCH_MD5}\nFAPP_extent.patch md5 ${FAPP_EXTENT_PATCH_MD5}\nvendored mapping_manger.cpp md5 ${FAPP_SRC_MD5}\npatched copy md5 ${FAPP_PATCHED_MD5}\n${PATCH_OUT}${PATCH2_OUT}")
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${FAPP_RATE_PATCH} ${FAPP_EXTENT_PATCH} ${FAPP_DIR}/src/mapping_manger.cpp
+  "FAPP_rate.patch md5 ${FAPP_RATE_PATCH_MD5}\nFAPP_extent.patch md5 ${FAPP_EXTENT_PATCH_MD5}\nFAPP_age.patch md5 ${FAPP_AGE_PATCH_MD5}\nvendored mapping_manger.cpp md5 ${FAPP_SRC_MD5}\npatched copy md5 ${FAPP_PATCHED_MD5}\n${PATCH_OUT}${PATCH2_OUT}${PATCH3_OUT}")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${FAPP_RATE_PATCH} ${FAPP_EXTENT_PATCH} ${FAPP_AGE_PATCH} ${FAPP_DIR}/src/mapping_manger.cpp
   ${FAPP_DIR}/include/mapping_manager.h)
 add_executable(fapp_live
   src/fapp_logger.cpp

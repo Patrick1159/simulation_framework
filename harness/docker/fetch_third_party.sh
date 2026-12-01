@@ -11,5 +11,9 @@ grep '^| src/' "$WS/third_party_state/README.md" | while IFS='|' read -r _ path 
   (cd "$dst" && $G fetch -q origin "$commit" 2>/dev/null || true; git checkout -q "$commit")
   p="$WS/third_party_state/$name.patch"
   if [ -s "$p" ]; then (cd "$dst" && git apply --whitespace=nowarn "$p"); fi
-  echo "$path @ ${commit:0:9} $( [ -s "$p" ] && echo '+patch' )"
+  # second patch on top (2026-12-01): onboard_detector_params.patch exposes DODT's hard-coded numbers and the YOLO device as parameters
+  # (defaults = the hard-coded values); the paper's DODT / DODT-L runs used it. The FAPP_*.patch files are applied by src/bf_baselines at configure time.
+  p2="$WS/third_party_state/${name}_params.patch"
+  if [ -s "$p2" ]; then (cd "$dst" && git apply --whitespace=nowarn "$p2"); fi
+  echo "$path @ ${commit:0:9} $( [ -s "$p" ] && echo '+patch' ) $( [ -s "$p2" ] && echo '+params patch' )"
 done

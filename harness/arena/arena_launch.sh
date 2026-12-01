@@ -27,7 +27,10 @@
 # Every run dir gets t_launch.txt (epoch seconds when cmd.sh started; phase_times.json key docker_launch) and cpuset.txt.
 set -euo pipefail
 MODE=$1; R=$2; shift 2
-RUNS_DIR=${RUNS_DIR:-$HOME/SCOT/runs}; A=$HOME/SCOT/arena; L=$RUNS_DIR/$R; IMG=${IMG:-scot-arena:noetic}; RENDER=${RENDER:-cpu}
+# Host paths (2026-12-01): harness/scot.env (copy of harness/scot.env.example) or the file named by SCOT_ENV; variables already in the environment win.
+# Without the file every default below is the lab layout (~/SCOT/...) that the paper's batch used.
+CFG=${SCOT_ENV:-$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)/scot.env}; if [ -f "$CFG" ]; then . "$CFG"; fi
+RUNS_DIR=${RUNS_DIR:-$HOME/SCOT/runs}; A=${ARENA_ROOT:-$HOME/SCOT/arena}; ARENA_WS=${ARENA_WS:-$A/ws}; L=$RUNS_DIR/$R; IMG=${IMG:-scot-arena:noetic}; RENDER=${RENDER:-cpu}
 GD=${GPU_DISPLAY:-:1}; GX=${GPU_XAUTH:-/run/user/$(id -u)/gdm/Xauthority}
 SF=${SF:-$HOME/SCOT/simulation_framework}; OVERLAY=${OVERLAY:-$A/scot_overlay_ws}; SCRIPTS=${SCRIPTS:-$A/docker}; [ "$MODE" = scot ] && SFM=${SF_MODE:-ro} || SFM=${SF_MODE:-rw}
 [ -e "$L" ] && { echo "run dir exists: $L" >&2; exit 1; }
@@ -51,19 +54,19 @@ echo "cpuset=${CPUSET:-all}" > "$L/cpuset.txt"
 GITOPTS=""; for g in $SF $SF/src/DOA; do if [ -f "$g/.git" ]; then c=$(git -C $g rev-parse --git-common-dir 2>/dev/null || true); [ -n "$c" ] && [ -d "$c" ] && GITOPTS="$GITOPTS -v $c:$c:ro"; fi; done
 # SCOT v1.1 overlay (OVERLAY_V11): overlay at /v11_ws, the v1.1 DOA tree (target of its src/umap symlink) read-only at its host path, its git dir too when the tree is a worktree
 V11OPT=""; V11T=""
-if [ -n "${OVERLAY_V11:-}" ]; then
+if [ -n "${OVERLAY_V11:-}" ] && [ -e "$OVERLAY_V11/src/umap" ]; then   # (not yet linked = not mounted: lets `job` build the main overlay first)
   V11T=$(git -C "$(readlink -f $OVERLAY_V11/src/umap)" rev-parse --show-toplevel)
   V11OPT="-v $OVERLAY_V11:/v11_ws -v $V11T:$V11T:ro -e V11_TREE=$V11T"
   if [ -f "$V11T/.git" ]; then c=$(git -C $V11T rev-parse --git-common-dir 2>/dev/null || true); [ -n "$c" ] && [ -d "$c" ] && V11OPT="$V11OPT -v $c:$c:ro"; fi
   # masktrack_node (switch 1) and the backbone dump (--v11-dump): FastSAM-s weights (the image's /home/patrick/FastSAM -> /home/user/FastSAM has no weights), transformers 4.56 (PYTHONPATH is set
   # only inside the v1.1 roslaunch, arena_scot_run.sh), DINOv3 weights, the appearance venv (dinov2 repo / weights, resnet50). Mounted only when the host dir exists (docker -v would create it as root).
-  [ -d "$HOME/FastSAM/weights" ] && V11OPT="$V11OPT -v $HOME/FastSAM/weights:/home/user/FastSAM/weights:ro"
-  [ -d /data/scot_pilot/pylib_tf456 ] && V11OPT="$V11OPT -v /data/scot_pilot/pylib_tf456:/pylib:ro"
-  [ -d /data/dinov3_vits16 ] && V11OPT="$V11OPT -v /data/dinov3_vits16:/models/dinov3_vits16:ro"
-  [ -d "$HOME/SCOT/venvs/appfeat" ] && V11OPT="$V11OPT -v $HOME/SCOT/venvs/appfeat:/venvs:ro"
+  FW=${FASTSAM_WEIGHTS:-$HOME/FastSAM/weights}; [ -d "$FW" ] && V11OPT="$V11OPT -v $FW:/home/user/FastSAM/weights:ro"
+  PL=${PYLIB_TF-/data/scot_pilot/pylib_tf456}; [ -n "$PL" ] && [ -d "$PL" ] && V11OPT="$V11OPT -v $PL:/pylib:ro"
+  D3=${DINOV3_DIR-/data/dinov3_vits16}; [ -n "$D3" ] && [ -d "$D3" ] && V11OPT="$V11OPT -v $D3:/models/dinov3_vits16:ro"
+  AV=${APPFEAT_VENV:-$HOME/SCOT/venvs/appfeat}; [ -d "$AV" ] && V11OPT="$V11OPT -v $AV:/venvs:ro"
 fi
 # skin meshes (not in git): host ~/SCOT/assets/skins -> /assets/skins read-only (skins/install_skins.sh); only when the dir exists (docker -v would create it as root)
-ASSETOPT=""; [ -d "$HOME/SCOT/assets/skins" ] && ASSETOPT="-v $HOME/SCOT/assets/skins:/assets/skins:ro"
+SK=${SKINS_DIR:-$HOME/SCOT/assets/skins}; ASSETOPT=""; [ -d "$SK" ] && ASSETOPT="-v $SK:/assets/skins:ro"
 # container scratch on the data disk when the runs are there (see the header)
 TMPOPT=""; TMPD=""
 if [ "$RUNS_DIR" != "$HOME/SCOT/runs" ] && [ "$MODE" != host ]; then
@@ -74,9 +77,9 @@ fi
 VIDOPT=""; VIDEOS_ROOT=${VIDEOS_ROOT:-/data/scot_pilot/videos}
 if [ "$MODE" = scot ] && [[ " $* " == *" --videos "* ]]; then mkdir -p "$VIDEOS_ROOT" && VIDOPT="-v $VIDEOS_ROOT:/videos" || { echo "cannot create $VIDEOS_ROOT" >&2; exit 1; }; fi
 DOCKER="docker run --rm --init --name $R $CPUOPT $GITOPTS --gpus all --ipc=host -e NVIDIA_DRIVER_CAPABILITIES=all -e RUN_DIR=/runs/$R \
- -v $A/ws:/ws -v $OVERLAY:/scot_ws -v $SF:$SF:$SFM -e SF=$SF -e PYTHONDONTWRITEBYTECODE=1 -e VIDEOS_HOST_ROOT=$VIDEOS_ROOT -v $RUNS_DIR:/runs -v $SCRIPTS:/scripts:ro -v $SF/harness/docker:/docker:ro -v $HOME/.cache/clip:/home/user/.cache/clip:ro $ASSETOPT $V11OPT $VIDOPT $TMPOPT -w /ws $XOPTS $IMG"
+ -v $ARENA_WS:/ws -v $OVERLAY:/scot_ws -v $SF:$SF:$SFM -e SF=$SF -e PYTHONDONTWRITEBYTECODE=1 -e VIDEOS_HOST_ROOT=$VIDEOS_ROOT -v $RUNS_DIR:/runs -v $SCRIPTS:/scripts:ro -v $SF/harness/docker:/docker:ro -v ${CLIP_CACHE:-$HOME/.cache/clip}:/home/user/.cache/clip:ro $ASSETOPT $V11OPT $VIDOPT $TMPOPT -w /ws $XOPTS $IMG"
 case $MODE in
-  host) printf '#!/usr/bin/env bash\ncd %s/docker\nbash -c %q\n' "$A" "$*" > "$L/cmd.sh" ;;
+  host) printf '#!/usr/bin/env bash\ncd %s\nbash -c %q\n' "$SCRIPTS" "$*" > "$L/cmd.sh" ;;
   job)  printf '#!/usr/bin/env bash\n%s bash -c %q\n' "$DOCKER" "$*" > "$L/cmd.sh" ;;
   xjob) printf '#!/usr/bin/env bash\n%s xvfb-run -a -s "-screen 0 1280x1024x24" bash -c %q\n' "$DOCKER" "$*" > "$L/cmd.sh" ;;
   scot) if [ "$RENDER" = gpu ]; then
@@ -86,7 +89,7 @@ case $MODE in
         fi ;;
   *) echo "mode must be host|job|xjob|scot" >&2; exit 2 ;;
 esac
-AR=$A/ws/src/arena/arena-rosnav
+AR=$ARENA_WS/src/arena/arena-rosnav
 DOA=$SF/src/DOA
 { cat "$L/cmd.sh"; echo "arena-rosnav $(git -C $AR rev-parse HEAD 2>/dev/null)";
   echo "image $(docker images -q $IMG 2>/dev/null)";
@@ -112,7 +115,7 @@ sed -i "1a date +%s.%N > $L/t_launch.txt" "$L/cmd.sh"
 if [ "${FG:-0}" = 1 ]; then   # foreground: no tmux window, same cmd.txt + run.log
   set +e; bash -o pipefail -c "bash $L/cmd.sh 2>&1 | tee $L/run.log"; RC=$?; echo EXIT=$RC | tee -a "$L/run.log"; exit $RC
 fi
-tmux has-session -t scot 2>/dev/null || tmux new-session -d -s scot -n idle
-W=$(tmux new-window -d -P -F '#{window_id}' -t scot: -n "$R"); tmux set-option -t "$W" remain-on-exit on
+TS=${TMUX_SESSION:-scot}; tmux has-session -t "$TS" 2>/dev/null || tmux new-session -d -s "$TS" -n idle
+W=$(tmux new-window -d -P -F '#{window_id}' -t "$TS:" -n "$R"); tmux set-option -t "$W" remain-on-exit on
 tmux send-keys -t "$W" "cd $L; bash -o pipefail -c 'bash $L/cmd.sh 2>&1 | tee $L/run.log'; echo EXIT=\$? | tee -a $L/run.log" C-m
 echo "launched $R (window $W)"

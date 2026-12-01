@@ -1,0 +1,7 @@
+# Source trees of the paper's experiments (2026-12-01). harness/fetch_trees.sh reads the lines that do not start with '#'.
+# columns: name  url  commit  path (relative to $SF; scot_fe also accepts $SCOT_FE)  role
+# The DOA repository holds both `umap` packages: the v2 package (static obstacle channel and the ScotTrack messages every front end
+# uses) and the SCOT front end of the paper (segmentation-first tracker with re-match). They share the package name, so they are two
+# checkouts and two overlays. Public branches: paper/v2-umap = f75c233e; paper/scot-frontend = 16e1fbe1 (2026-12-02: ec537db4 + segfirst tuning launch args, defaults unchanged).
+doa_v2   https://github.com/Patrick1159/DOA.git  f75c233e4848339f9648c6858c2fbdf0a2a7ef98  src/DOA        v2 umap (static channel, messages) + pointcloud_generator
+scot_fe  https://github.com/Patrick1159/DOA.git  16e1fbe1dff7e6cd7cf224cbec3516cfaae5053f  scot_frontend  SCOT front end of the paper

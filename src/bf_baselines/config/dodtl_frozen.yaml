@@ -1,0 +1,12 @@
+# Frozen DODT-L params (2026-12-01, user: "DODT和DODT-L都调好了，更新参数吧"; user decision 1b: DODT-L has its own base), loaded by
+# harness frontends/frontend_dodtl.launch -> dodt_live.launch on top of detector_param_arena.yaml. Chosen on the real dev bag multi_3_occlusion
+# only (world-frame IDF1; dodt-tune report_round3, config m4 = d8 + ground cut 0.30 + learning module, yolo_overwrite_distance 5).
+# No 4 m depth cut here (it is also the YOLO branch's distance cut and cost DODT-L 0.033 IDF1): depth_max_value / raycast_max_length stay 5.0.
+# ground_height = floor_z + 0.30 (ground_offset in the launch). YOLO conf 0.65 (= the node's published value).
+constrain_size: false              # arena/upstream true
+dynamic_velocity_threshold: 0.10   # 0.15
+dynamic_voting_threshold: 0.5      # 0.8
+voxel_occupied_thresh: 5           # 15
+dbscan_min_points_cluster: 5       # 10
+dbscan_search_range_epsilon: 0.25  # 0.1
+yolo_overwrite_distance: 5.0       # published 3

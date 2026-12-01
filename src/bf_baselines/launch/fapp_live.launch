@@ -4,10 +4,21 @@
        umap/ScotTrackArray on /frontend/tracks (the trackers matched in each callback = /states, per sensor frame, cloud stamp).
        rate_correct:=true (default): the hard-coded 0.02 s of FAPP's velocity measurement / EKF predict is the actual frame interval
        (variant "fapp_rate" of baseline_failrate/ports/port_fapp.py); false = native FAPP timing.
-       floor_z (REQUIRED): z of the floor in the map frame (see dodt_live.launch); static_ground_z_max = floor_z + 0.05 (v1 value).
+       floor_z (REQUIRED): z of the floor in the map frame (see dodt_live.launch); static_ground_z_max = floor_z + ground_offset.
        csv_prefix: if non-empty also write the logger CSVs (<prefix>_native.csv, _frames.csv, _states.csv, _diag.txt). -->
   <arg name="floor_z"/>
   <arg name="rate_correct" default="true"/>
+  <!-- age_fix:=true (default since 2026-11-30, user decision): one tracker age step per frame instead of FAPP's per-detection
+       ageing (third_party_state/FAPP_age.patch); false = native FAPP ageing -->
+  <arg name="age_fix" default="true"/>
+  <!-- Frozen FAPP params (default since 2026-12-01, user: "FAPP的新参数已经确定好"): chosen on the real dev bag multi_3_occlusion only
+       (max world-frame IDF1; sweeps f* = mot_mapping, p* = RGB-D front end), then frozen: f2 thresh_dist 0.04 (v1 0.005), p11 Euclidean
+       denoise 0.10 m / min 60 points (v1 0.01 / 1, a no-op under the 0.05 m voxel) and ground cut 0.10 m above the floor (v1 0.05).
+       Old (v1) behaviour: thresh_dist:=0.005 eud_range:=0.01 eud_min_points:=1 ground_offset:=0.05. -->
+  <arg name="thresh_dist" default="0.04"/>
+  <arg name="eud_range" default="0.10"/>
+  <arg name="eud_min_points" default="60"/>
+  <arg name="ground_offset" default="0.10"/>
   <arg name="frame_id" default="odom"/>
   <arg name="tracks_topic" default="/frontend/tracks"/>
   <arg name="csv_prefix" default=""/>
@@ -20,7 +31,9 @@
 
   <node pkg="pointcloud_generator" type="processor" name="camera_node" output="screen">
     <rosparam file="$(find bf_baselines)/config/pcgen_arena.yaml" command="load"/>
-    <param name="pointcloud_generate/static_ground_z_max" value="$(eval round(float(arg('floor_z')) + 0.05, 3))"/>
+    <param name="pointcloud_generate/static_ground_z_max" value="$(eval round(float(arg('floor_z')) + float(arg('ground_offset')), 3))"/>
+    <param name="camera/eud_range" value="$(arg eud_range)"/>
+    <param name="camera/eud_min_points_num" value="$(arg eud_min_points)"/>
     <remap from="/RED/pointcloud_process/camera_pose" to="/camera/current_pose"/>
     <remap from="/RED/pointcloud_process/odom" to="/scot_disc/odom"/>
     <remap from="/RED/pointcloud_process/depth_image" to="/scot_disc/rgbd/depth/image_raw"/>
@@ -29,6 +42,8 @@
   <node pkg="bf_baselines" type="fapp_live" name="mapping_node" output="screen">
     <rosparam file="$(find bf_baselines)/config/fapp_mapping_arena.yaml" command="load"/>
     <param name="rate_correct" value="$(arg rate_correct)"/>
+    <param name="age_fix" value="$(arg age_fix)"/>
+    <param name="detection/thresh_dist" value="$(arg thresh_dist)"/>
     <param name="publish_tracks" value="true"/>
     <param name="tracks_topic" value="$(arg tracks_topic)"/>
     <param name="frame_id" value="$(arg frame_id)"/>

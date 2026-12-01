@@ -1,0 +1,53 @@
+# [bf params patch] 2026-11-30 (user decision: tune DODT's hard-coded NUMBERS, never its structure). Applied on top of onboard_detector.patch
+# (4b4be99). Exposes as parameters, defaults = the hard-coded values: U-depth uv_row_downsample/uv_col_scale/uv_min_dist/uv_threshold_point/
+# uv_threshold_line/uv_min_length_line (UVdetector ctor), match_iou_threshold (findBestMatch 'iou' gate = iou > 0), and the YOLO node's ~conf_thresh.
+--- a/include/onboard_detector/dynamicDetector.cpp
++++ b/include/onboard_detector/dynamicDetector.cpp
+@@ -814,6 +814,18 @@
+             this->uvDetector_->py = this->cy_;
+             this->uvDetector_->depthScale_ = this->depthScale_; 
+             this->uvDetector_->max_dist = this->raycastMaxLength_ * 1000;
++            // [bf params patch] (2026-11-30, third_party_state/onboard_detector_params.patch): the U-depth constants hard-coded in
++            // UVdetector::UVdetector() exposed as parameters for dev-bag tuning; defaults = the hard-coded values (no behaviour change).
++            int bfI; double bfD;
++            this->nh_.param(this->ns_ + "/uv_row_downsample", bfI, 4);     this->uvDetector_->row_downsample = bfI;
++            this->nh_.param(this->ns_ + "/uv_col_scale", bfD, 0.5);        this->uvDetector_->col_scale = bfD;
++            this->nh_.param(this->ns_ + "/uv_min_dist", bfI, 10);          this->uvDetector_->min_dist = bfI;
++            this->nh_.param(this->ns_ + "/uv_threshold_point", bfD, 3.0);  this->uvDetector_->threshold_point = bfD;
++            this->nh_.param(this->ns_ + "/uv_threshold_line", bfD, 2.0);   this->uvDetector_->threshold_line = bfD;
++            this->nh_.param(this->ns_ + "/uv_min_length_line", bfI, 6);    this->uvDetector_->min_length_line = bfI;
++            std::cout << this->hint_ << ": [bf params] uv row_downsample " << this->uvDetector_->row_downsample << " col_scale " << this->uvDetector_->col_scale
++                      << " min_dist " << this->uvDetector_->min_dist << " threshold_point " << this->uvDetector_->threshold_point << " threshold_line "
++                      << this->uvDetector_->threshold_line << " min_length_line " << this->uvDetector_->min_length_line << std::endl;
+         }
+ 
+         // detect from depth mapcalBox
+@@ -1442,7 +1454,10 @@
+             }
+ 
+             double iou = this->calBoxIOU(this->filteredBBoxes_[i], propedBoxes[bestMatchInd]);
+-            if(!(bestSims[i]>this->simThresh_ && iou)){
++            // [bf params patch] the hard-coded "any overlap" gate (iou != 0, i.e. iou > 0) as parameter match_iou_threshold (default 0.0)
++            static const double bfIouThr = [this]{ double v; this->nh_.param(this->ns_ + "/match_iou_threshold", v, 0.0);
++                std::cout << this->hint_ << ": [bf params] match_iou_threshold " << v << std::endl; return v; }();
++            if(!(bestSims[i]>this->simThresh_ && iou > bfIouThr)){
+                 bestSims[i] = 0;
+                 bestMatch[i] = -1;
+             }
+--- a/scripts/yolo_detector/yolo_detector.py
++++ b/scripts/yolo_detector/yolo_detector.py
+@@ -26,6 +26,14 @@
+ class yolo_detector:
+     def __init__(self):
+         print("[onboardDetector]: yolo detector init...")
++        # [bf params patch] (2026-11-30): the hard-coded confidence threshold as private parameter ~conf_thresh (default 0.65 = hard-coded)
++        global thresh
++        thresh = rospy.get_param("~conf_thresh", thresh)
++        print("[onboardDetector]: [bf params] conf_thresh %.3f" % thresh)
++        # [bf params patch] (2026-12-01): the hard-coded torch device as private parameter ~device (default "cpu" = hard-coded; "cuda" runs the same weights on the GPU)
++        global device
++        device = rospy.get_param("~device", device)
++        print("[onboardDetector]: [bf params] device %s" % device)
+
+         self.img_received = False
+         self.img_detected = False

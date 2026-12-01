@@ -1,0 +1,36 @@
+<launch>
+  <!-- NATIVE FAPP mot_mapping on the REAL-ROBOT test bags (2026-11-29). Chain as fapp.launch, but the processor reads the bag's mocap
+       pose and real colour image directly (v1 real-bag front end, DOA test_clean_ptcloud.launch), so neither camera_pose.py nor
+       dummy_color.py runs. FAPP's odom = the same mocap pose as nav_msgs/Odometry (scripts/pose_to_odom.py, started by the replay
+       script on /bf_realbag/odom). Config files by path ($(dirname)). out_prefix: <out_dir>/fapp -->
+  <arg name="out_prefix" default="/tmp/bf_fapp"/>
+  <!-- 2026-11-30: camera pose and odom = floor-plane corrected mocap pose (scripts/pose_fix.py: /bf_realbag/pose, /bf_realbag/odom);
+       pcgen_extra / map_extra = override yamls loaded after the base (dev-bag tuning; default no change) -->
+  <arg name="pose_topic" default="/bf_realbag/pose"/>
+  <arg name="pcgen_extra" default="$(dirname)/../config/bf_extra_none.yaml"/>
+  <arg name="map_extra" default="$(dirname)/../config/bf_extra_none.yaml"/>
+  <node pkg="pointcloud_generator" type="processor" name="camera_node" output="screen">
+    <rosparam file="$(dirname)/../config/pcgen_realbag.yaml" command="load"/>
+    <rosparam file="$(arg pcgen_extra)" command="load"/>
+    <remap from="/RED/pointcloud_process/camera_pose" to="$(arg pose_topic)"/>
+    <remap from="/RED/pointcloud_process/odom" to="/bf_realbag/odom"/>
+    <remap from="/RED/pointcloud_process/color_image" to="/d400/color/image_raw"/>
+    <remap from="/RED/pointcloud_process/depth_image" to="/d400/aligned_depth_to_color/image_raw"/>
+  </node>
+  <!-- 2026-11-30: same FAPP binary and settings as the closed-loop arm (fapp_live: rate_correct, age_fix; CSV logging on);
+       fapp_bin:=fapp_logger gives the unpatched native FAPP (runs before 2026-11-30) -->
+  <arg name="fapp_bin" default="fapp_live"/>
+  <arg name="rate_correct" default="true"/>
+  <arg name="age_fix" default="true"/>
+  <node pkg="bf_baselines" type="$(arg fapp_bin)" name="mapping_node" output="screen">
+    <param name="rate_correct" value="$(arg rate_correct)"/>
+    <param name="age_fix" value="$(arg age_fix)"/>
+    <param name="csv_log" value="true"/>
+    <param name="publish_tracks" value="false"/>
+    <rosparam file="$(dirname)/../config/fapp_mapping_arena.yaml" command="load"/>
+    <rosparam file="$(arg map_extra)" command="load"/>
+    <param name="out_prefix" value="$(arg out_prefix)"/>
+    <remap from="/map_generator/obj_cloud" to="/RED/pointcloud_process/pointcloud"/>
+    <remap from="/drone_0_visual_slam/odom" to="/bf_realbag/odom"/>
+  </node>
+</launch>
