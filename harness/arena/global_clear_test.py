@@ -1,1 +1,0 @@
-scot/global_clear_test.py

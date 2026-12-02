@@ -1,1 +1,0 @@
-scot/taskA/run_queue_taskA.sh
