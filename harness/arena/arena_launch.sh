@@ -13,7 +13,7 @@
 # SYSTEM_CONFIG_PATH(__FILE__) resolves there): read-only for `scot` runs, read-write for job/xjob/host (solver generation, overlay build) unless SF_MODE=ro|rw.
 # Env overrides (defaults = the main tree, unchanged; all recorded in cmd.txt): SF=<simulation_framework tree> (default ~/SCOT/simulation_framework),
 #   OVERLAY=<overlay workspace> (default ~/SCOT/arena/scot_overlay_ws; must have been built from SF), SCRIPTS=<harness/arena dir mounted at /scripts>
-#   (default ~/SCOT/arena/docker). Used to test a code snapshot in a separate worktree + overlay (e.g. SF=~/SCOT/hs_ws OVERLAY=~/SCOT/arena/scot_overlay_ws_hs
+#   (default ~/SCOT/arena/docker; modes scot/job/xjob refuse to start unless it is $SF/harness/arena, exit 2). Used to test a code snapshot in a separate worktree + overlay (e.g. SF=~/SCOT/hs_ws OVERLAY=~/SCOT/arena/scot_overlay_ws_hs
 #   SCRIPTS=~/SCOT/hs_ws/harness/arena) without touching the main tree. CPUSET=<cpu list>: docker --cpuset-cpus. FG=1: run in the foreground
 #   (no tmux window; the caller owns the window, e.g. post_queue.sh): blocks until the container ends, exit status = the job's.
 #   OVERLAY_V11=<overlay workspace of SCOT v1.1> (only for `arena_scot_run.sh --frontend v11`; also for `job` containers that build it): mounted at /v11_ws; its src/umap is a symlink
@@ -33,6 +33,10 @@ CFG=${SCOT_ENV:-$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)/scot.env}; if
 RUNS_DIR=${RUNS_DIR:-$HOME/SCOT/runs}; A=${ARENA_ROOT:-$HOME/SCOT/arena}; ARENA_WS=${ARENA_WS:-$A/ws}; L=$RUNS_DIR/$R; IMG=${IMG:-scot-arena:noetic}; RENDER=${RENDER:-cpu}
 GD=${GPU_DISPLAY:-:1}; GX=${GPU_XAUTH:-/run/user/$(id -u)/gdm/Xauthority}
 SF=${SF:-$HOME/SCOT/simulation_framework}; OVERLAY=${OVERLAY:-$A/scot_overlay_ws}; SCRIPTS=${SCRIPTS:-$A/docker}; [ "$MODE" = scot ] && SFM=${SF_MODE:-ro} || SFM=${SF_MODE:-rw}
+# Provenance (A2): scot/job/xjob run only the scripts of the git tree that is mounted as SF. A copied scripts dir cannot be traced to a commit.
+if [ "$MODE" != host ] && [ "$(readlink -f "$SCRIPTS")" != "$(readlink -f "$SF/harness/arena")" ]; then
+  echo "REFUSED: SCRIPTS=$SCRIPTS ($(readlink -f "$SCRIPTS")) is not the harness/arena of SF=$SF ($(readlink -f "$SF/harness/arena")); runs start only from the git tree (unset SCRIPTS, or set it to \$SF/harness/arena)" >&2; exit 2
+fi
 [ -e "$L" ] && { echo "run dir exists: $L" >&2; exit 1; }
 mkdir -p "$L"
 # RENDER=gpu needs the host X server: if it (socket, cookie, connection) is unavailable fall back to cpu and say so (render.txt in the run dir)
@@ -101,13 +105,24 @@ DOA=$SF/src/DOA
   if [ -n "$V11T" ]; then echo "--- SCOT v1.1 tree $V11T: $(git -C $V11T rev-parse HEAD) status:"; git -C $V11T status --porcelain; echo "--- v1.1 overlay BUILT_FROM.txt"; cat $OVERLAY_V11/BUILT_FROM.txt 2>/dev/null || echo "MISSING"; fi;
   echo "--- overlay BUILT_FROM.txt (what the overlay binaries were built from)"; cat $OVERLAY/BUILT_FROM.txt 2>/dev/null || echo "MISSING";
   echo "--- harness = $SF/harness at the sf sha above (/scripts = $SCRIPTS -> $(readlink -f $SCRIPTS))"; echo "--- git status --porcelain (arena-rosnav)"; git -C $AR status --porcelain 2>/dev/null; } > "$L/cmd.txt"
-# the overlay must have been built from exactly the tree that is mounted now
-CUR="$(git -C $SF rev-parse HEAD) $(git -C $DOA rev-parse HEAD) $( (git -C $SF status --porcelain; git -C $DOA status --porcelain) | md5sum | cut -c1-12)"
-BUILT="$(sed -n 's/^stamp: //p' $OVERLAY/BUILT_FROM.txt 2>/dev/null || true)"
-if [ "$MODE" = scot ] && [ "$CUR" != "$BUILT" ]; then echo "STALE_OVERLAY: tree is [$CUR], overlay built from [$BUILT]" | tee "$L/STALE_OVERLAY" >&2; echo "(rebuild: arena_launch.sh job <id> 'bash /scripts/build_overlay.sh'; run continues)" >&2; fi
-if [ "$MODE" = scot ] && [ -n "$V11T" ]; then   # the v1.1 overlay must have been built from the v1.1 tree as it is now
-  CUR11="$(git -C $V11T rev-parse HEAD) $(git -C $V11T status --porcelain | md5sum | cut -c1-12)"; BUILT11="$(sed -n 's/^stamp: //p' $OVERLAY_V11/BUILT_FROM.txt 2>/dev/null || true)"
-  [ "$CUR11" != "$BUILT11" ] && { echo "STALE_OVERLAY_V11: v1.1 tree is [$CUR11], overlay built from [$BUILT11]" | tee "$L/STALE_OVERLAY_V11" >&2; echo "(rebuild: OVERLAY_V11=$OVERLAY_V11 arena_launch.sh job <id> 'OV=/v11_ws bash /scripts/build_overlay.sh')" >&2; }
+# scot mode: the overlay binaries must have been built from the build inputs (C/C++ sources, CMake, msgs, generated solver, planner config) as they are now.
+# Python nodes and the harness scripts run live from the tree and are not part of the stamp. Mismatch: exit 2 before docker starts.
+if [ "$MODE" = scot ]; then
+  STAMP_SH=$SCRIPTS/overlay_stamp.sh
+  CUR=$(SF=$SF bash "$STAMP_SH" "$OVERLAY") || { echo "overlay_stamp.sh failed for $OVERLAY" >&2; exit 2; }
+  BUILT="$(sed -n 's/^stamp: //p' $OVERLAY/BUILT_FROM.txt 2>/dev/null || true)"
+  if [ "$CUR" != "$BUILT" ]; then
+    echo "STALE_OVERLAY: build inputs of $OVERLAY are [$CUR], overlay was built from [$BUILT]" | tee "$L/STALE_OVERLAY" >&2
+    echo "rebuild: bash $SF/harness/build_overlays.sh   (or: arena_launch.sh job <id> 'cd /scot_ws && bash /scripts/build_overlay.sh')" >&2; { cat "$L/STALE_OVERLAY"; echo "EXIT=2"; } > "$L/run.log"; exit 2
+  fi
+  if [ -n "$V11T" ]; then
+    CUR11=$(env -u SF bash "$STAMP_SH" "$OVERLAY_V11") || { echo "overlay_stamp.sh failed for $OVERLAY_V11" >&2; exit 2; }
+    BUILT11="$(sed -n 's/^stamp: //p' $OVERLAY_V11/BUILT_FROM.txt 2>/dev/null || true)"
+    if [ "$CUR11" != "$BUILT11" ]; then
+      echo "STALE_OVERLAY_V11: build inputs of $OVERLAY_V11 are [$CUR11], overlay was built from [$BUILT11]" | tee "$L/STALE_OVERLAY_V11" >&2
+      echo "rebuild: bash $SF/harness/build_overlays.sh   (or: OVERLAY_V11=$OVERLAY_V11 arena_launch.sh job <id> 'OV=/v11_ws bash /scripts/build_overlay.sh')" >&2; { cat "$L/STALE_OVERLAY_V11"; echo "EXIT=2"; } > "$L/run.log"; exit 2
+    fi
+  fi
 fi
 [ -n "$(git -C $SF status --porcelain; git -C $DOA status --porcelain)" ] && echo "WORKTREE_DIRTY" > "$L/WORKTREE_DIRTY"
 sed -i "1a date +%s.%N > $L/t_launch.txt" "$L/cmd.sh"

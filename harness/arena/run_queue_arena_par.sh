@@ -32,8 +32,8 @@
 #   N-up is NOT equivalent to 1-up by default (omen 3-up: MPC solve 45 -> 56-86 ms); numbers from different SLOTS / RENDER are never mixed.
 #   Every run dir gets slots.txt (SLOTS, render, concurrent count at start / end / mean, host load); a run that overlapped fewer jobs than SLOTS
 #   (queue tail) says so there (conc_mean < slots).
-# Start-up retry: a run that ended with EXIT!=0 BEFORE GO and either EXIT=3 or a service transport error in run.log is repeated ONCE under the
-#   run id <id>-retry1 (new run dir; the old one stays as the record, `retried_as` / `retry_of` files + queue log). Never after GO.
+# Start-up retry (retry_rule.sh): a run that ended with EXIT!=0 BEFORE GO and whose run.log has `FATAL: scene spawn failed` or a ROS service transport
+#   error is repeated ONCE under the run id <id>-retry1 (new run dir; the old one stays as the record, `retried_as` / `retry_of` files + queue log). Never after GO.
 # Windows: a finished VALID run's window is killed; a retried run's window too (reason in the queue log); other failures keep their window until
 #   somebody has diagnosed them.
 # Outputs: ~/SCOT/runs/queue-<tag>.{progress,queue,summary}   (never reused)
@@ -46,6 +46,7 @@ STAGGER=${STAGGER:-20}   # [s] between launches (Gazebo + model loading peaks)
 IFS=';' read -r -a CPUSETS <<< "${SLOT_CPUSETS:-}"
 [ -n "${SLOT_CPUSETS:-}" ] && [ "${#CPUSETS[@]}" -lt "$SLOTS" ] && { echo "SLOT_CPUSETS has ${#CPUSETS[@]} sets < SLOTS=$SLOTS" >&2; exit 2; }
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+. "$HERE/retry_rule.sh"; SPAWN_FAIL=0; RETRIES=0
 # host paths: harness/scot.env or SCOT_ENV (as arena_launch.sh); without it the lab layout under ~/SCOT
 CFG=${SCOT_ENV:-$(dirname "$HERE")/scot.env}; if [ -f "$CFG" ]; then . "$CFG"; fi
 RUNS=${RUNS_DIR:-$HOME/SCOT/runs}; SF=${SF:-$HOME/SCOT/simulation_framework}; TS=${TMUX_SESSION:-scot}
@@ -110,15 +111,7 @@ tick() {   # sample concurrency + host load for every running job (called every 
     SUM_LOAD[$r]=$(awk -v a="${SUM_LOAD[$r]}" -v b="$l" 'BEGIN{print a+b}')
   done
 }
-retryable() {   # run id -> 0 when the failure is a start-up one (before GO) worth one repeat
-  local R=$1 ec=$2 rl=$RUNS/$1/run.log
-  [ "$ec" = 0 ] && return 1
-  grep -aq "GO (goal + scripted crossers started)" "$rl" && return 1                 # never after GO
-  grep -aqE "map_check failed|unknown (arg|map)|need --scene|run dir exists|only --method|must be topk" "$rl" && return 1   # deterministic setup errors
-  [ "$ec" = 3 ] && return 0
-  grep -aqiE "transport error|ServiceException|service call failed|unable to communicate with master" "$rl" && return 0
-  return 1
-}
+retryable() { retry_rule "$RUNS/$1/run.log" "$2"; }   # the rule itself: retry_rule.sh (shared with batch/mini_batch.sh)
 reap() {
   local keep=() r ec v c l n retry=()
   for r in "${running[@]}"; do
@@ -129,7 +122,9 @@ reap() {
         echo "host_load1_end=$(load1)"; echo "host_load1_mean=$(awk -v s="${SUM_LOAD[$r]}" -v n="$n" 'BEGIN{printf "%.2f", s/n}')"
         echo "gpu_util_mem_end=$(gpu)"; echo "ticks=${N_TICK[$r]}"; } >> "$RUNS/$r/slots.txt"
       ec=$(grep -a "^EXIT=" "$RUNS/$r/run.log" | tail -1 | cut -d= -f2)
+      [ "$ec" != 0 ] && spawn_failed "$RUNS/$r/run.log" && SPAWN_FAIL=$((SPAWN_FAIL + 1))
       if [ "${ATT[$r]}" = 1 ] && retryable "$r" "$ec"; then
+        RETRIES=$((RETRIES + 1))
         log "STARTUP_FAIL $r EXIT=$ec (before GO): $(grep -a 'FATAL\|EXIT_REASON' "$RUNS/$r/run.log" | tail -1 | cut -c1-120); retrying once as ${r}-retry1"
         echo "${r}-retry1" > "$RUNS/$r/retried_as"; retry+=("$r")
         tmux kill-window -t "${WIN[$r]}" 2>/dev/null
@@ -169,7 +164,8 @@ fi
   for f in "$RUNS"/q-$TAG-*/slots.txt; do d=$(dirname "$f"); r=$(basename "$d")
     echo "$r $(python3 "$CHECK" "$d/data" 2>/dev/null | tail -1 | awk '{print $NF}') $(grep -a '^EXIT=' "$d/run.log" | tail -1) $(sed -n 's/^conc_mean=//p' "$f") $SLOTS $(sed -n 's/^render=//p' "$d/render.txt" 2>/dev/null || echo $RENDER)"
   done; } > "$RUNS/queue-$TAG.summary"
-log "QUEUE_DONE (summary $RUNS/queue-$TAG.summary)"
+echo "# spawn_failures=$SPAWN_FAIL retries=$RETRIES" >> "$RUNS/queue-$TAG.summary"
+log "QUEUE_DONE spawn_failures=$SPAWN_FAIL retries=$RETRIES (summary $RUNS/queue-$TAG.summary)"
 table() { for f in "$RUNS"/q-$TAG-*/slots.txt; do d=$(dirname "$f"); python3 "$CHECK" "$d/data" 2>/dev/null | tail -n +2 | sed "s#^#$(basename "$d") #"; done; }
 if [ "$CLEAN" = batch ]; then   # opt-in post-batch cleanup (see header): statistics stay, bags/logs go; the table must be identical afterwards
   table > "$RUNS/queue-$TAG.table.before"

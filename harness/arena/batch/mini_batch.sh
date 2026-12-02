@@ -10,7 +10,7 @@
 # so the default (1 scene x 5 front ends) takes about 10 minutes and `--fe gt,scot` about 4.
 # Needs harness/scot.env, the built Arena workspace and both overlays (harness/build_overlays.sh), the assets (harness/fetch_assets.sh).
 # Per episode: $RUNS_DIR/mini-<tag>-<scene>-<fe>/ with cmd.txt, run.log, data/... (bag + metrics) and episode/ (planning_metrics.json,
-# tracking_metrics.json, coverage.json). Like the batch: exit code 3 (Gazebo failed while spawning) is retried once; one simulation at
+# tracking_metrics.json, coverage.json). Like the batch (retry_rule.sh): a failure before GO with `FATAL: scene spawn failed` or a ROS transport error is retried once, nothing else; one simulation at
 # a time (flock on $RUNS_DIR/.gazebo_1up.lock), because parallel runs change the planner's solve time.
 set -uo pipefail
 B=$(cd "$(dirname "$(readlink -f "$0")")" && pwd); H=$(cd "$B/../.." && pwd)
@@ -19,6 +19,7 @@ CFG=${SCOT_ENV:-$H/scot.env}; [ -f "$CFG" ] || { echo "missing $CFG (cp $H/scot.
 NS=1; FES=gt,scot,dodt,dodtl,fapp; TAG=$(date +%Y%m%d%H%M); DRY=0
 while [ $# -gt 0 ]; do case "$1" in --scenes) NS=$2; shift 2;; --fe) FES=$2; shift 2;; --tag) TAG=$2; shift 2;; --dry) DRY=1; shift;;
   *) sed -n '2,9p' "$0"; exit 2;; esac; done
+. "$H/arena/retry_rule.sh"; SPAWN_FAIL=0; RETRIES=0
 L=$H/arena/arena_launch.sh; P=$H/arena/post_queue.sh
 V11="--v11-arg frontend:=segfirst --v11-arg dyntest_confirm_m:=1 --v11-arg dyntest_confirm_n:=1 --v11-arg legacy_dyntest:=true \
 --v11-arg appearance_backbone:=dinov2_vits14 --v11-arg legacy_udepth_thresh:=false --v11-arg umap_visualize:=false --v11-arg masktrack_diag_dump:=false"
@@ -37,7 +38,9 @@ for ((i = 0; i < NS; i++)); do
     if [ $DRY = 1 ]; then echo "$L scot $id $args $fa --no-process"; continue; fi
     echo "[$(date +%T)] $id"
     ec=$(run1 $id $args $fa --no-process)
-    if [ "$ec" = 3 ]; then echo "  exit 3 (spawn failure), retry as ${id}r"; id=${id}r; ec=$(run1 $id $args $fa --no-process); fi
+    [ "$ec" != 0 ] && spawn_failed "$RUNS_DIR/$id/run.log" && SPAWN_FAIL=$((SPAWN_FAIL + 1))
+    if retry_rule "$RUNS_DIR/$id/run.log" "$ec"; then echo "  exit $ec (transient start-up failure), retry as ${id}r"; RETRIES=$((RETRIES + 1)); id=${id}r; ec=$(run1 $id $args $fa --no-process)
+      [ "$ec" != 0 ] && spawn_failed "$RUNS_DIR/$id/run.log" && SPAWN_FAIL=$((SPAWN_FAIL + 1)); fi
     [ "$ec" = 0 ] || { echo "  FAILED: exit $ec, see $RUNS_DIR/$id/run.log"; IDS+=("$id"); continue; }
     POST_CPUSET=none bash "$P" --once "$id" >/dev/null 2>&1
     d=$(ls -d "$RUNS_DIR/$id"/data/*/*/run_* 2>/dev/null | head -1); E=$RUNS_DIR/$id/episode; mkdir -p "$E"
@@ -48,4 +51,5 @@ for ((i = 0; i < NS; i++)); do
   done
 done
 [ $DRY = 1 ] && exit 0
+trap 'echo "spawn_failures=$SPAWN_FAIL retries=$RETRIES" | tee -a "$RUNS_DIR/mini-$TAG-summary.txt"' EXIT
 python3 "$B/mini_summary.py" "$RUNS_DIR" "$B/expected_mini.csv" "${IDS[@]}" | tee "$RUNS_DIR/mini-$TAG-summary.txt"
