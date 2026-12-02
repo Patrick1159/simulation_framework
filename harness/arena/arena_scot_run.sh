@@ -68,6 +68,10 @@
 #   `<variant>+diag_gtfilter` in frontend_variant.txt, planning_metrics.json (`frontend`, `frontend_variant`, `diag_gtfilter: true`), and diag_gtfilter.txt; adapter_settings.txt carries diag_gtfilter=true;
 #   /scot/diag_gtfilter is recorded. The flag is part of the docker command in cmd.txt.
 # --gt-max-depth M (2026-11-24): only with --frontend gt (the oracle): max axial depth in m of its visibility test (default 7.0, unchanged when absent); recorded in oracle_params.json (max_depth_m) and in cmd.txt.
+# --inject SPEC (2026-12-02, error-injection study): only with --frontend gt. "passthrough" | "p=SIGMA_P,v=SIGMA_V,c=VISIBLE_FRACTION" (missing keys 0 / 0 / 1):
+#   scot/perturb_tracks.py sits between the oracle (remapped to /frontend/tracks_raw, env GT_OUTPUT_TOPIC) and /frontend/tracks: per-track OU position / velocity errors
+#   (tau 1 s) and Markov dropout (mean gap 0.5 s), common random numbers per (seed, scene, track, error type). Run dir: inject.json (levels, seeds), inject_stats.json
+#   (counts), roslaunch_perturb.log; the bag also gets /frontend/tracks_raw. Default: off (no node, the oracle publishes /frontend/tracks itself).
 # --v11-arg K:=V (repeatable): one extra roslaunch argument for arena_v11.launch (e.g. masktrack_diag_static:=true, masktrack_erode_it:=1, masktrack_seed_quality:=0.001); recorded in v11_config.txt.
 # --v11-dump: with --frontend v11vel|v11velgeo: the CLIP node also dumps the features of clip_vitb32, dinov2_vits14, dinov3_vits16, resnet50 on its own crops to <run dir>/dump (launch args
 #   dump_backbones / dump_dir; calibration runs). Needs the container mounts arena_launch.sh adds when OVERLAY_V11 is set (PYTHONPATH=/pylib, /models/dinov3_vits16, venv /venvs). Off by default.
@@ -109,7 +113,7 @@
 set -uo pipefail
 SD=/scripts
 LAUNCH_ID=$(basename "${RUN_DIR:-}")   # arena_launch.sh sets RUN_DIR=/runs/<launch id> in the container env (before the script's own RUN_DIR below)
-SCENE=""; METHOD=scot_v2; EXPORT=0a; DURATION=40; SEED=1; DEBUG=0; SIGMA_A=0.15; OUT_ROOT=""; PROCESS=1; CPU_PIN=0; CPU_SETS=""; OMP_THREADS=4; MAP=; WORLD=; LIGHTING=arena_default; SCEN_JSON_IN=; MAP_CHECK=1; VREF=""; APPEARANCE=1; SELECTION=topk_nearest; STATIC_CHANNEL=1; REC_DEPTH=0; REC_RGB=0; EXPORT_VARIANT=existence; FRONTEND=scot; VIDEOS=0; TG_EVENT=1; V11_DUMP=0; V11_LARGS=""; REF_PATH=astar; FLOOR_Z=""; EXPORT_SET=0; EARLY=1; FAST_TEARDOWN=1; START_MODE=""; START_MODE_SRC=default; DRY_RUN=0; FS_MODE=off; VARIANT=none; DEBUG_TRACKS=0; DIAG_GTFILTER=0; GT_MAX_DEPTH=
+SCENE=""; METHOD=scot_v2; EXPORT=0a; DURATION=40; SEED=1; DEBUG=0; SIGMA_A=0.15; OUT_ROOT=""; PROCESS=1; CPU_PIN=0; CPU_SETS=""; OMP_THREADS=4; MAP=; WORLD=; LIGHTING=arena_default; SCEN_JSON_IN=; MAP_CHECK=1; VREF=""; APPEARANCE=1; SELECTION=topk_nearest; STATIC_CHANNEL=1; REC_DEPTH=0; REC_RGB=0; EXPORT_VARIANT=existence; FRONTEND=scot; VIDEOS=0; TG_EVENT=1; V11_DUMP=0; V11_LARGS=""; REF_PATH=astar; FLOOR_Z=""; EXPORT_SET=0; EARLY=1; FAST_TEARDOWN=1; START_MODE=""; START_MODE_SRC=default; DRY_RUN=0; FS_MODE=off; VARIANT=none; DEBUG_TRACKS=0; DIAG_GTFILTER=0; GT_MAX_DEPTH=; INJECT=
 GOAL_TOL=0.6; GOAL_SETTLE=1   # success = min distance to goal <= GOAL_TOL at any time; run ends GOAL_SETTLE s (sim) after the first entry
 READY_TIMEOUT=180             # [s wall] /scot/perception_ok + /scot/appearance_ready (CLIP load + warm-up ~10-30 s)
 while [[ $# -gt 0 ]]; do case "$1" in
@@ -118,7 +122,7 @@ while [[ $# -gt 0 ]]; do case "$1" in
   --sigma-a) SIGMA_A="$2"; shift 2;; --out-root) OUT_ROOT="$2"; shift 2;; --no-process) PROCESS=0; shift;; --cpu-pin) CPU_PIN=1; shift;; --cpu-sets) CPU_PIN=1; CPU_SETS="$2"; shift 2;; --omp-threads) OMP_THREADS="$2"; shift 2;;
   --vref) VREF="$2"; shift 2;; --selection) SELECTION="$2"; shift 2;; --no-appearance) APPEARANCE=0; shift;; --no-static-channel) STATIC_CHANNEL=0; shift;; --world) WORLD="$2"; shift 2;; --map) MAP="$2"; shift 2;; --lighting) LIGHTING="$2"; shift 2;;
   --scenario-json) SCEN_JSON_IN="$2"; shift 2;; --no-map-check) MAP_CHECK=0; shift;;
-  --start-mode) START_MODE="$2"; START_MODE_SRC=flag; shift 2;; --dry-run) DRY_RUN=1; shift;; --fs-mode) FS_MODE="$2"; shift 2;; --variant) VARIANT="$2"; shift 2;; --debug-tracks) DEBUG_TRACKS=1; shift;; --diag-gtfilter) DIAG_GTFILTER=1; shift;; --gt-max-depth) GT_MAX_DEPTH="$2"; shift 2;;
+  --start-mode) START_MODE="$2"; START_MODE_SRC=flag; shift 2;; --dry-run) DRY_RUN=1; shift;; --fs-mode) FS_MODE="$2"; shift 2;; --variant) VARIANT="$2"; shift 2;; --debug-tracks) DEBUG_TRACKS=1; shift;; --diag-gtfilter) DIAG_GTFILTER=1; shift;; --gt-max-depth) GT_MAX_DEPTH="$2"; shift 2;; --inject) INJECT="$2"; shift 2;;
   --gui|--use-rviz) shift 2;;   # accepted for run_queue_par.sh compatibility
   *) echo "unknown arg $1" >&2; exit 2;; esac; done
 [[ "$EXPORT_VARIANT" == existence || "$EXPORT_VARIANT" == confirmed ]] || { echo "--export-variant must be existence|confirmed" >&2; exit 2; }
@@ -139,6 +143,8 @@ FE_LABEL=$FRONTEND_NAME; FE_VARIANT_LABEL=$FE_VARIANT; DIAG_GTFILTER_BOOL=false
 [[ "$VARIANT" == none || -f "$(dirname "${BASH_SOURCE[0]}")/scot/variants/$VARIANT.yaml" ]] || { echo "--variant $VARIANT: no scot/variants/$VARIANT.yaml" >&2; exit 2; }
 [[ "$VARIANT" == none || "$FRONTEND" == scot ]] || { echo "--variant $VARIANT needs --frontend scot (got $FRONTEND)" >&2; exit 2; }
 export SCOT_VARIANT="$VARIANT" SCOT_DEBUG_TRACKS=$([[ $DEBUG_TRACKS == 1 ]] && echo true || echo false)   # read by frontend_scot.launch
+[[ -z "$INJECT" || "$FRONTEND" == gt ]] || { echo "--inject needs --frontend gt (got $FRONTEND_NAME)" >&2; exit 2; }
+[[ -n "$INJECT" ]] && export GT_OUTPUT_TOPIC=/frontend/tracks_raw   # --inject: the oracle publishes on /frontend/tracks_raw, perturb_tracks.py on /frontend/tracks
 [[ -n "$GT_MAX_DEPTH" ]] && export GT_MAX_DEPTH   # --gt-max-depth M: oracle (--frontend gt) max depth in m, read by frontend_gt.launch ($(optenv GT_MAX_DEPTH 7.0)); unset = 7.0
 export SCOT_FS_MODE="$FS_MODE"   # read by frontend_scot.launch ($(optenv SCOT_FS_MODE off)); exported once, before the early and the main roslaunch
 [[ "$REF_PATH" == astar || "$REF_PATH" == global || "$REF_PATH" == straight ]] || { echo "--ref-path must be astar|global|straight" >&2; exit 2; }
@@ -202,6 +208,10 @@ pin_frontend_pids() {   # non-v11 front ends: pin the processes of FE_PIN_RE to 
 }
 { [[ -f "$(dirname "$OUT_ROOT")/t_launch.txt" ]] && echo "docker_launch $(cat "$(dirname "$OUT_ROOT")/t_launch.txt")"; echo "container_start $T_START"; } > "$RUN_DIR/phase_times.tsv"
 echo "$FS_MODE" > "$RUN_DIR/fs_mode.txt"; echo "$VARIANT" > "$RUN_DIR/variant.txt"; echo "$DEBUG_TRACKS" > "$RUN_DIR/debug_tracks.txt"; echo "$FE_LABEL" > "$RUN_DIR/frontend.txt"; echo "$FE_VARIANT_LABEL" > "$RUN_DIR/frontend_variant.txt"; echo "$DIAG_GTFILTER_BOOL" > "$RUN_DIR/diag_gtfilter.txt"; echo "$REF_PATH" > "$RUN_DIR/ref_path.txt"
+SCENE_KEY=$(basename "$SCENE" .yaml)
+if [[ -n "$INJECT" ]]; then   # --inject SPEC: levels + seeds of the error injection (perturb_tracks.py --describe validates SPEC)
+  $PY $SD/perturb_tracks.py --describe "$INJECT" "$SEED" "$SCENE_KEY" > "$RUN_DIR/inject.json" || { echo "bad --inject $INJECT" >&2; exit 2; }
+fi
 cp "$SCENE" "$RUN_DIR/scene.yaml"; echo "$EXPORT" > "$RUN_DIR/export_level.txt"
 # run -> pilot variant mapping (scene.yaml `pilot:` block, written by make_pilot_scenes.py; empty fields for non-pilot scenes)
 $PY - <<PYEOF
@@ -486,6 +496,10 @@ launch_stack() {
   [[ -n "$FLOOR_Z" ]] || FLOOR_Z=$(grep -A3 "position:" "$RUN_DIR/odom_at_ready.txt" | awk '/ z:/{z=$2} END{print (z==""?"0.0":z)}')
   echo "$FLOOR_Z" > "$RUN_DIR/floor_z.txt"
   STAGE=all; [[ -n "$EARLY_PID" ]] && STAGE=late   # the CLIP worker is already loading (early stage): start the rest only
+  if [[ -n "$INJECT" ]]; then   # error injection between the oracle and the bridge (before the front end, so no oracle message is missed)
+    $PY $SD/perturb_tracks.py _spec:="$INJECT" _seed:=$SEED _scene_key:="$SCENE_KEY" _stats_file:=$RUN_DIR/inject_stats.json > "$RUN_DIR/roslaunch_perturb.log" 2>&1 &
+    PIDS+=($!)
+  fi
   roslaunch $SD/scot_arena.launch frontend:=$FRONTEND floor_z:=$FLOOR_Z stage:=$STAGE static_channel:=$STATIC_BOOL appearance:=$APP_BOOL "${STACK_COMMON[@]}" > "$RUN_DIR/roslaunch_scot.log" 2>&1 &
   SCOT_PID=$!; PIDS+=($SCOT_PID); mark stack_launched
   if [[ $REF_PATH == global ]]; then   # off-the-shelf global planner + its costmap, in parallel with the perception warm-up
@@ -634,7 +648,8 @@ TOPICS="/tf /tf_static /clock /scot_disc/odom /scot_disc/cmd_vel /mpc/cmd_vel_ra
  /appearance_worker/stats /umap/3D_bounding_boxes /umap/2D_bounding_boxes /scot_disc/rgbd/depth/camera_info /scot_disc/rgbd/rgb/camera_info \
  /scot/static_filter_stats /mpc/decomp_stats /mpc/costmap_stats /scot_arena/static_costmap_3hz /scot_arena/triggers$TRACKS_EXTRA"  # 2D boxes: image-border truncation (bag_to_csv box columns)
 [[ $STATIC_CHANNEL == 1 ]] && TOPICS="$TOPICS /scot_arena/static_costmap_planner_3hz /scot/static_decay_stats"   # the grid T-MPC reads (perceived + decay + known static map), the decay gate's counters
-[[ $DIAG_GTFILTER == 1 ]] && TOPICS="$TOPICS /scot/diag_gtfilter"   # diag_gtfilter counters of the adapter: [stamp, slots in, slots removed, GT count]
+[[ $DIAG_GTFILTER == 1 ]] && TOPICS="$TOPICS /scot/diag_gtfilter"
+[[ -n "$INJECT" ]] && TOPICS="$TOPICS /frontend/tracks_raw"   # --inject: the oracle's unperturbed output (the input of perturb_tracks.py)   # diag_gtfilter counters of the adapter: [stamp, slots in, slots removed, GT count]
 [[ $FRONTEND == v11 ]] && TOPICS="$TOPICS /v11/rematch/tracker_details /v11/umap/3D_bounding_boxes"   # v1.1 fine-tracker output (small), the input of the bridge; the detector's 3D boxes (small, debugging)
 [[ $FS_MODE != off ]] && TOPICS="$TOPICS /scot/tracks_debug /scot/freespace_stats"   # free-space evidence logs (SCOT tracker, plan 3.3)
 [[ $FS_MODE == off && $DEBUG_TRACKS == 1 ]] && TOPICS="$TOPICS /scot/tracks_debug"    # tracker debug table without the free-space module (variants)

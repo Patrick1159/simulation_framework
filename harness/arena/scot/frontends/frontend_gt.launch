@@ -6,7 +6,7 @@
   <node pkg="mpc_nav" type="gt_frontend.py" name="gt_frontend" output="screen">
     <param name="agents_topic" value="/pedsim_simulator/simulated_agents"/>
     <param name="camera_info_topic" value="/scot_disc/rgbd/depth/camera_info"/>
-    <param name="output_topic" value="/frontend/tracks"/>
+    <param name="output_topic" value="$(optenv GT_OUTPUT_TOPIC /frontend/tracks)"/>   <!-- error injection (arena_scot_run.sh inject option): /frontend/tracks_raw -->
     <param name="world_frame" value="odom"/>
     <param name="min_depth" value="0.3"/>
     <param name="max_depth" value="$(optenv GT_MAX_DEPTH 7.0)"/>   <!-- env GT_MAX_DEPTH set by arena_scot_run.sh gt-max-depth; default 7.0 -->
