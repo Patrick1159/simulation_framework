@@ -8,11 +8,9 @@
    Prints one line `reason=<duration|goal|odom_lost> sim_elapsed=<s> [t_goal_s=<s since start> settle_s=<SETTLE>]`.
 
 2. Readiness gate (wall time, before GO).
-       arena_wait.py --ready [--appearance] [--timeout S]
-   Waits until /scot/perception_ok has been seen True (tracker + adapter alive) and, with --appearance, until the latched
-   /scot/appearance_ready has been seen True (CLIP loaded and every batch size warmed up). Exit 0 and one line
-   `ready perception_ok=<wall s since start> appearance_ready=<wall s | disabled>`; on timeout exit 1 and a line
-   `NOT READY after <S> s: missing <names>` (a worker that never published at all is reported as "no message").
+       arena_wait.py --ready [--timeout S]
+   Waits until /scot/perception_ok has been seen True (front end + adapter alive). Exit 0 and one line
+   `ready perception_ok=<wall s since start>`; on timeout exit 1 and a line `NOT READY after <S> s: missing perception_ok (no message | False)`.
 """
 import math
 import sys
@@ -24,11 +22,10 @@ from std_msgs.msg import Bool
 
 
 def wait_ready(argv):
-    need_app = "--appearance" in argv
     timeout = float(argv[argv.index("--timeout") + 1]) if "--timeout" in argv else 180.0
     rospy.init_node("scot_arena_ready", anonymous=True)
-    seen = {"perception_ok": None, "appearance_ready": None}
-    last = {"perception_ok": None, "appearance_ready": None}
+    seen = {"perception_ok": None}
+    last = {"perception_ok": None}
     t0 = time.monotonic()
 
     def cb(name):
@@ -39,13 +36,10 @@ def wait_ready(argv):
         return f
 
     rospy.Subscriber("/scot/perception_ok", Bool, cb("perception_ok"))
-    if need_app:
-        rospy.Subscriber("/scot/appearance_ready", Bool, cb("appearance_ready"))
-    names = ["perception_ok"] + (["appearance_ready"] if need_app else [])
+    names = ["perception_ok"]
     while not rospy.is_shutdown() and time.monotonic() - t0 < timeout:
         if all(seen[n] is not None for n in names):
-            print("ready perception_ok=%.1f appearance_ready=%s" % (
-                seen["perception_ok"], "%.1f" % seen["appearance_ready"] if need_app else "disabled"))
+            print("ready perception_ok=%.1f" % seen["perception_ok"])
             sys.stdout.flush()
             return 0
         time.sleep(0.1)

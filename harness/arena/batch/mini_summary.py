@@ -2,7 +2,7 @@
 """mini_summary.py <runs_dir> <expected.csv> <run-id>...: table of the mini batch, one row per episode, next to the value of the same
 scene and front end in the paper's batch (expected.csv). Standard library only.
 
-success = goal reached with zero pedestrian collisions (the batch's definition); coverage = share of the frames in which a moving
+success = planning_metrics.json `success` (goal reached with zero pedestrian collisions, the batch's definition, written by arena_metrics.py); coverage = share of the frames in which a moving
 pedestrian is in the camera's view (87 deg, <= 7 m) and a planner obstacle lies within 1 m of it (coverage.py); IDF1 over all published
 tracks against the scripted ground truth. One episode per scene and front end is a single sample: a re-run of the same scene can
 flip success when the robot passes a pedestrian at a small margin, so a single differing row is not a failed reproduction."""
@@ -33,7 +33,7 @@ for rid in ids:
     p, t, c = load(E + "/planning_metrics.json"), load(E + "/tracking_metrics.json"), load(E + "/coverage.json")
     reached = int(bool(p.get("goal_success"))); coll = int(p.get("collision_events_ped") or 0)
     cov = c["cov_n"] / c["mov_n"] if c.get("mov_n") else None
-    r = dict(scene=scene, fe=fe, valid=p.get("valid"), success=int(reached and coll == 0) if p else None, coll_ped=coll if p else None,
+    r = dict(scene=scene, fe=fe, valid=p.get("valid"), success=int(p["success"]) if p else None, coll_ped=coll if p else None,
              min_clear_m=p.get("min_clearance_ped_m"), ttg_s=p.get("time_to_goal_s") if reached else None,
              idf1=(t.get("mot_all_published") or {}).get("idf1"), coverage=cov, run=rid)
     rows.append(r)

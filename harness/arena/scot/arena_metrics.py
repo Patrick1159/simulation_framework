@@ -5,7 +5,7 @@
 
 Reads RUN/raw.bag and writes
   planning_metrics.json  path length, goal, clearance/collisions vs GT pedestrians and static boxes, perception and
-                         planner message counts, MPC solve time, appearance worker counts/latency, `valid` + `invalid_reasons`
+                         planner message counts, MPC solve time, `valid` + `invalid_reasons`, `success` (goal reached and no pedestrian collision)
                          Goal rule (2026-11-07): success = min distance to the goal <= goal_tol at ANY time
                          (`min_goal_distance_m`, `t_goal_reached_s` after go); the run ends goal_settle s after the first
                          entry (arena_wait.py), `t_after_goal_s` records what was actually left. `final_goal_distance_m` is kept.
@@ -91,8 +91,8 @@ def episodes_below(t, v, thr):
 def read_bag(bag_path, tracks_topic="/scot/tracks"):
     import rosbag      # lazy: the pure functions of this module are importable (and unit-tested) without ROS
     d = {k: [] for k in ("odom", "goal", "tracks", "track_rows", "boxes", "obs", "obs_rows", "obs_rad", "status", "ok", "stop", "cmd_raw",
-                         "cmd", "ms", "ms_model", "dropped", "app_req", "app_res", "app_ready", "app_stats",
-                         "filt", "decomp", "costmap", "triggers", "costgrid", "gpath")}
+                         "cmd", "ms", "ms_model", "dropped",
+                         "filt", "decomp", "costmap", "triggers", "costgrid")}
     models = {}
     with rosbag.Bag(bag_path) as bag:
         t_first = bag.get_start_time()
@@ -100,9 +100,8 @@ def read_bag(bag_path, tracks_topic="/scot/tracks"):
         for topic, m, t in bag.read_messages(topics=[
                 "/scot_disc/odom", "/scot_arena/goal", tracks_topic, "/umap/3D_bounding_boxes", "/doa_obstacles_tmpc",
                 "/mpc/status", "/scot/perception_ok", "/scot/safety_stop", "/mpc/cmd_vel_raw", "/scot_disc/cmd_vel",
-                "/scot/tracker_ms", "/scot_arena/model_states_20hz", "/scot/export_dropped", "/scot/appearance_request",
-                "/scot/appearance_result", "/scot/appearance_ready", "/appearance_worker/stats",
-                "/scot/static_filter_stats", "/mpc/decomp_stats", "/mpc/costmap_stats", "/scot_arena/triggers", "/scot_arena/static_costmap_3hz", "/scot_arena/global_path_stats"]):
+                "/scot/tracker_ms", "/scot_arena/model_states_20hz", "/scot/export_dropped",
+                "/scot/static_filter_stats", "/mpc/decomp_stats", "/mpc/costmap_stats", "/scot_arena/triggers", "/scot_arena/static_costmap_3hz"]):
             ts = t.to_sec()
             if topic == "/scot_disc/odom":
                 p, q = m.pose.pose.position, m.pose.pose.orientation
@@ -141,21 +140,10 @@ def read_bag(bag_path, tracks_topic="/scot/tracks"):
                 d["cmd"].append((ts, m.linear.x, m.angular.z))
             elif topic == "/scot/export_dropped":
                 d["dropped"].append((ts, int(m.data)))
-            elif topic == "/scot/appearance_request":
-                d["app_req"].append((ts, len(m.det_ids)))
-            elif topic == "/scot/appearance_result":
-                d["app_res"].append((ts, len(m.det_ids), int(sum(1 for v in m.valid if v)),
-                                     ts - m.header.stamp.to_sec()))   # bag time - image stamp (sim s)
-            elif topic == "/scot/appearance_ready":
-                d["app_ready"].append((ts, bool(m.data)))
-            elif topic == "/appearance_worker/stats":
-                d["app_stats"].append((ts,) + tuple(float(v) for v in m.data))
             elif topic == "/scot/static_filter_stats":      # [cloud_stamp, publish_time, n_in, n_removed, n_centres, proc_ms]
                 d["filt"].append(tuple(float(v) for v in m.data))
             elif topic == "/mpc/decomp_stats":              # [stamp, n_occupied_cells, rows_used, rows_available, update_ms, n_truncated]
                 d["decomp"].append(tuple(float(v) for v in m.data))
-            elif topic == "/scot_arena/global_path_stats":  # [stamp, calls, ok, failures, published, replans, held_len_m, last_plan_ms, held_is_straight, max_plan_ms, (extended, 22 values) clears, clear_failures, clear_timeouts, side_flips, side_flips_raw, max_lat_dev, n_bent, bent_static, bent_ped, bent_other, bent_none, max_lat_dev_raw] (arena_global_path.py)
-                d["gpath"].append(tuple(float(v) for v in m.data))
             elif topic == "/mpc/costmap_stats":             # [now, age_at_solve_s, receive_delay_s, n_lethal_cells]
                 d["costmap"].append(tuple(float(v) for v in m.data))
             elif topic == "/scot_arena/triggers":          # std_msgs/String JSON, latched, republished at every fire (arena_scene_node.py)
@@ -852,56 +840,22 @@ def main():
         "decomp_update_ms_max": float(dc[:, 4].max()) if len(dc) else None,
         "costmap_lethal_cells_max": float(cm[:, 3].max()) if len(cm) else None,
     }
-    # reference path: straight line or the global planner's path (arena_scot_run.sh --ref-path); counters = last /scot_arena/global_path_stats message
+    # reference path (ref_path.txt: astar; older runs: straight | global)
     try:
         pm["ref_path"] = open(os.path.join(a.run_dir, "ref_path.txt")).read().strip()
     except OSError:
         pm["ref_path"] = "straight"     # runs before 2026-11-21 had only the straight line
-    gp = d["gpath"][-1] if d["gpath"] else None
-    pm["global_path_calls"] = int(gp[1]) if gp else None
-    pm["global_path_failures"] = int(gp[3]) if gp else None
-    pm["global_path_replans"] = int(gp[5]) if gp else None           # new valid plans published after the first valid one
-    pm["global_path_length_m"] = float(gp[6]) if gp else None        # held path up to the goal (extension excluded) at the end of the run
-    pm["global_path_straight_fallback"] = bool(gp[8]) if gp else None  # still the straight fallback at the end (no valid plan ever)
-    pm["global_path_plan_ms_max"] = float(gp[9]) if gp else None
-    gx = gp if gp and len(gp) >= 22 else None      # extended stats (2026-11-22): obstacle-layer clears, side flips, bend and its cause (arena_global_path.py docstring)
-    pm["global_path_clears"] = int(gx[10]) if gx else None
-    pm["global_path_clear_failures"] = int(gx[11]) if gx else None
-    pm["global_path_clear_timeouts"] = int(gx[12]) if gx else None
-    pm["global_path_side_flips"] = int(gx[13]) if gx else None       # published plans: new side of the straight start-goal line (|lateral extreme| >= 0.3 m), opposite to the last side
-    pm["global_path_side_flips_raw"] = int(gx[14]) if gx else None   # same over every valid plan, published or held back
-    pm["global_path_max_lat_dev_m"] = float(gx[15]) if gx else None  # max |lateral offset| from the straight start-goal line over the published plans
-    pm["global_path_bent_plans"] = int(gx[16]) if gx else None       # published plans with |lateral extreme| >= 0.3 m
-    pm["global_path_bent_cause"] = {"static": int(gx[17]), "ped": int(gx[18]), "other": int(gx[19]), "none": int(gx[20])} if gx else None
-    pm["global_path_max_lat_dev_raw_m"] = float(gx[21]) if gx else None   # same over every valid plan
     # tracks exported / dropped by the slot budget, tentatives among the exported rows
     trr = [r for r in d["track_rows"] if r[0] >= t_go - 1e-6]
     pm["scot_track_rows"] = len(trr); pm["scot_track_rows_tentative"] = int(sum(1 for r in trr if r[2] == STATUS_TENTATIVE))
     dr = after(d["dropped"])
     pm["export_dropped_msgs"] = int(sum(1 for r in dr if r[1] > 0)); pm["export_dropped_max"] = int(max([r[1] for r in dr], default=0))
     pm["export_dropped_total_msgs"] = len(dr)    # messages observed after GO: export_dropped_msgs / this = how often the slot rule acted
-    try:
-        pm["selection"] = open(os.path.join(a.run_dir, "selection.txt")).read().strip()
-    except OSError:
-        pm["selection"] = None
-    # appearance worker: requests / results / validity / latency; readiness times from the harness gate (perception_ready.txt)
-    rq, rs = after(d["app_req"]), after(d["app_res"])
-    pm["appearance_request_msgs"] = len(rq); pm["appearance_request_crops"] = int(sum(r[1] for r in rq))
-    pm["appearance_result_msgs"] = len(rs); pm["appearance_result_crops"] = int(sum(r[1] for r in rs))
-    pm["appearance_result_valid_frac"] = float(sum(r[2] for r in rs) / max(sum(r[1] for r in rs), 1)) if rs else None
-    pm["appearance_result_latency_sim_s_mean"] = float(np.mean([r[3] for r in rs])) if rs else None
-    pm["appearance_result_latency_sim_s_max"] = float(np.max([r[3] for r in rs])) if rs else None
-    st_ = after(d["app_stats"])
-    if st_:   # fields: STATS_FIELDS of appearance_worker.py (index 0 = bag time): clip_ms [3], dropped_total [7], no_rgb [8], no_depth [9]
-        pm["appearance_clip_ms_mean"] = float(np.mean([r[3] for r in st_])); pm["appearance_dropped_requests"] = int(st_[-1][7])
-        pm["appearance_no_rgb"] = int(st_[-1][8]); pm["appearance_no_depth"] = int(st_[-1][9])
-    pm["appearance_ready_in_bag"] = bool(d["app_ready"] and d["app_ready"][-1][1])
-    try:
+    try:   # harness readiness gate (perception_ready.txt)
         for line in open(os.path.join(R, "perception_ready.txt")):
             if line.startswith("ready "):
                 kv = dict(x.split("=") for x in line.split()[1:])
                 pm["perception_ok_wall_s"] = float(kv["perception_ok"])
-                pm["appearance_ready_wall_s"] = None if kv["appearance_ready"] == "disabled" else float(kv["appearance_ready"])
     except OSError:
         pass
     raw_cmd = np.array(after(d["cmd_raw"])).reshape(-1, 3); cmd = np.array(after(d["cmd"])).reshape(-1, 3)
@@ -914,6 +868,7 @@ def main():
     if pm["planner_obstacle_nonempty_msgs"] == 0: reasons.append("no-planner-obs")
     pm["valid"] = not reasons
     pm["invalid_reasons"] = reasons
+    pm["success"] = bool(pm["goal_success"] == 1 and pm["collision_events_ped"] == 0)   # THE success definition of the paper (next to `valid`)
 
     # ---- tracking evaluation on the visible GT
     tm = {}

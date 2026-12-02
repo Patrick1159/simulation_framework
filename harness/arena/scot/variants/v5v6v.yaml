@@ -1,4 +1,0 @@
-# V5 + V6 (voting): as v5v (DODT voting + coast_mover: drop) plus U-map continuation censoring (no vote on such a frame, R inflated along the surface).
-mover_test: dodt_vote
-coast_mover: drop
-umap_continuation_censor: true

@@ -1,1 +1,0 @@
-scot/test_global_path.py

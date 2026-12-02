@@ -8,9 +8,8 @@
 Pre-roll (2026-11-08): the scene node latches /scot_arena/preroll (Float32, s). If > 0 the trigger first publishes the latched
 /scot_arena/pre_go (Empty): pedestrians whose designed pose at go would be visible start walking from an invisible point NOW, and the
 goal / reference path / go follow after `preroll` sim seconds, when they are at their designed poses. Preroll 0: no pre_go, as before.
-Args: gx gy sx sy [spacing=0.5 extension=1.0]; params ~frame_id (odom), ~publish_path (true; `_publish_path:=false` = goal and go only: the path then
-comes from arena_global_path.py, `arena_scot_run.sh --ref-path global`), ~path_file (csv x,y,yaw: publish exactly these poses as the reference path instead of the straight line; written by
-arena_astar_path.py before the run, `--ref-path astar`; the path is NOT recomputed, every republication is the same message). The node then keeps the latched publishers alive and
+Args: gx gy sx sy [spacing=0.5 extension=1.0]; params ~frame_id (odom), ~path_file (csv x,y,yaw: publish exactly these poses as the reference path instead of the straight line; written by
+arena_astar_path.py before the run; arena_scot_run.sh always passes it; the path is NOT recomputed, every republication is the same message). The node then keeps the latched publishers alive and
 republishes the path at 1 Hz (same points: the planner ignores a repeated identical path).
 ~fire_file (default none = start at once, as before): armed start, the node initialises, then waits until this file exists before the preroll / pre_go / goal / path / go sequence (arena_scot_run.sh creates it at GO)."""
 import math
@@ -28,8 +27,7 @@ spacing = float(args[4]) if len(args) > 4 else 0.5
 ext = float(args[5]) if len(args) > 5 else 1.0
 frame = rospy.get_param("~frame_id", "odom")
 pg = rospy.Publisher("/scot_arena/goal", PoseStamped, queue_size=1, latch=True)
-publish_path = bool(rospy.get_param("~publish_path", True))
-pp = rospy.Publisher("/input/reference_path", Path, queue_size=1, latch=True) if publish_path else None
+pp = rospy.Publisher("/input/reference_path", Path, queue_size=1, latch=True)
 pgo = rospy.Publisher("/scot_arena/go", Empty, queue_size=1, latch=True)
 while not rospy.is_shutdown() and rospy.Time.now().to_sec() == 0.0:
     rospy.sleep(0.05)
@@ -84,14 +82,12 @@ g.pose.position.x, g.pose.position.y = gx, gy
 g.pose.orientation.z, g.pose.orientation.w = math.sin(yaw / 2), math.cos(yaw / 2)
 path.header.stamp = now
 pg.publish(g)
-if publish_path:
-    pp.publish(path)
+pp.publish(path)
 pgo.publish(Empty())
 rospy.loginfo("trigger: goal (%.2f, %.2f), reference path (%.2f,%.2f)->(%.2f,%.2f) %d pts, go at sim t=%.3f",
               gx, gy, sx, sy, gx, gy, len(path.poses), now.to_sec())
 r = rospy.Rate(1.0)
 while not rospy.is_shutdown():
     path.header.stamp = rospy.Time.now()
-    if publish_path:
-        pp.publish(path)
+    pp.publish(path)
     r.sleep()
