@@ -4,19 +4,19 @@
 #   arena_launch.sh job  <run-id> <command...>   # command inside scot-arena:noetic (cwd /ws), no X
 #   arena_launch.sh xjob <run-id> <command...>   # same, wrapped in xvfb-run (Gazebo cameras need an X context)
 #   arena_launch.sh scot <run-id> <arena_scot_run.sh args...>   # SCOT closed loop in Arena (xvfb), --out-root /runs/<run-id>/data is appended
-#       world/map/lighting: ... --map arena_corridor [--world NAME|PATH] [--lighting arena_default|dark|lit|lit_shadows] [--scenario-json PATH]
+#       world/map/lighting: ... --map arena_corridor [--lighting arena_default|dark|lit|lit_shadows]
 #       RENDER=gpu (env, scot mode): Gazebo cameras render on the host GPU through the host X server (GPU_DISPLAY=:1, GPU_XAUTH=cookie file;
 #       a wildcard-host COPY of the cookie is made in the run dir and removed afterwards; nothing on the host is reconfigured); default RENDER=cpu = xvfb/llvmpipe (the parallel driver defaults to gpu for non-formal queues). If the host display is unavailable RENDER=gpu falls back to cpu; the run dir's render.txt says which.
-#       (all recorded in cmd.sh/cmd.txt and in the run dir: world_info.json, map_check.json, planning_metrics.json)
+#       (recorded in cmd.sh/cmd.txt and in the run dir: world_info.json, map_check.json, planning_metrics.json)
 # Inside the container: workspace /ws (~/SCOT/arena/ws), SCOT overlay workspace /scot_ws (~/SCOT/arena/scot_overlay_ws, extends /ws/devel), runs /runs, these scripts /scripts (= ~/SCOT/arena/docker -> the tree's harness/arena, flat names are relative symlinks inside it; select_planner.sh -> ../docker/ = /docker, the tree's harness/docker mounted read-only), RUN_DIR=/runs/<run-id>.
 # The simulation_framework git tree is mounted at its HOST path ($SF = ~/SCOT/simulation_framework; the overlay's src/* are symlinks into it,
 # SYSTEM_CONFIG_PATH(__FILE__) resolves there): read-only for `scot` runs, read-write for job/xjob/host (solver generation, overlay build) unless SF_MODE=ro|rw.
 # Env overrides (defaults = the main tree, unchanged; all recorded in cmd.txt): SF=<simulation_framework tree> (default ~/SCOT/simulation_framework),
 #   OVERLAY=<overlay workspace> (default ~/SCOT/arena/scot_overlay_ws; must have been built from SF), SCRIPTS=<harness/arena dir mounted at /scripts>
-#   (default ~/SCOT/arena/docker; modes scot/job/xjob refuse to start unless it is $SF/harness/arena, exit 2). Used to test a code snapshot in a separate worktree + overlay (e.g. SF=~/SCOT/hs_ws OVERLAY=~/SCOT/arena/scot_overlay_ws_hs
-#   SCRIPTS=~/SCOT/hs_ws/harness/arena) without touching the main tree. CPUSET=<cpu list>: docker --cpuset-cpus. FG=1: run in the foreground
+#   (default ~/SCOT/arena/docker; modes scot/job/xjob refuse to start unless it is $SF/harness/arena, exit 2: runs start only from the git tree). Used to test a code snapshot in a separate worktree + overlay (e.g. SF=~/SCOT/hs_ws OVERLAY=~/SCOT/arena/scot_overlay_ws_hs)
+#   without touching the main tree. CPUSET=<cpu list>: docker --cpuset-cpus. FG=1: run in the foreground
 #   (no tmux window; the caller owns the window, e.g. post_queue.sh): blocks until the container ends, exit status = the job's.
-#   OVERLAY_V11=<overlay workspace of SCOT v1.1> (only for `arena_scot_run.sh --frontend v11`; also for `job` containers that build it): mounted at /v11_ws; its src/umap is a symlink
+#   OVERLAY_V11=<overlay workspace of SCOT v1.1> (only for `arena_scot_run.sh --frontend v11velrm|v11velgeo`; also for `job` containers that build it): mounted at /v11_ws; its src/umap is a symlink
 #   into the v1.1 DOA git tree (e.g. ~/SCOT/arena/scot_overlay_ws_v11/src/umap -> ~/SCOT/v11_ws/src/DOA/src/umap), which is mounted read-only at its host path (plus its git dir for the build
 #   stamp). /scot_ws (OVERLAY, v2 umap + mpc_nav with the bridge + planner) stays the base; /v11_ws is sourced on top only by the v1.1 roslaunch. Recorded in cmd.txt.
 #   Build: `OVERLAY_V11=... arena_launch.sh job <id> 'OV=/v11_ws bash /scripts/build_overlay.sh'`.

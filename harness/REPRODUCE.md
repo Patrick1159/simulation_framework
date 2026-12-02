@@ -104,8 +104,10 @@ This links and builds two catkin workspaces on top of the Arena workspace:
 - `$OVERLAY_V11` (mounted at `/v11_ws`): the SCOT front end of `$SCOT_FE`. `arena_scot_run.sh` starts its nodes in a separate roslaunch that
   sources this overlay on top.
 
-Each overlay records what it was built from in `BUILT_FROM.txt`, and `arena_launch.sh` compares that stamp with the trees before every
-episode (`STALE_OVERLAY` in the run dir if they differ). `src/bf_baselines` copies FAPP's `mot_mapping` sources at configure time and
+Each overlay records a stamp of its build inputs (C/C++ sources and headers, CMake and package files, message definitions, the generated
+solver sources, `.planner_config`; computed by `harness/arena/overlay_stamp.sh`) and what it was built from in `BUILT_FROM.txt`.
+`arena_launch.sh` compares the stamp with the trees before every episode and exits 2 without starting a container (`STALE_OVERLAY`) if
+they differ; Python and harness script edits do not change it. After a checkout that touches build inputs, rerun `build_overlays.sh`. `src/bf_baselines` copies FAPP's `mot_mapping` sources at configure time and
 applies `third_party_state/FAPP_rate.patch`, `FAPP_extent.patch` and `FAPP_age.patch` (switches `rate_correct` and `age_fix`, both on
 in the experiments); the patch checksums go to `build/bf_baselines/fapp_rate_applied.txt`.
 
@@ -151,14 +153,14 @@ One episode by hand (the same arguments; `--frontend gt|v11velrm|dodt|dodtl|fapp
 
 ```bash
 cd $SF/harness/arena
-FG=1 ./arena_launch.sh scot my-episode --scene /scripts/scenes/study_v1/M2_I10box_low_S1/study1_M2_I10box_low_S1_s3.yaml \
+FG=1 ./arena_launch.sh scot my-episode --scene /scripts/scenes/fb/base-M2I10boxlowS1/study1_M2_I10box_low_S1_s3.yaml \
   --map scot_m2_rackhall --floor-z 0.0 --duration 29.95 --seed 3 --start-mode progress --export-level det --ref-path astar \
   --vref 1.2 --lighting lit --frontend gt --no-process
 POST_CPUSET=none bash post_queue.sh --once my-episode       # metrics into $RUNS_DIR/my-episode/data/<scene>/<method>/run_3/
 ```
 
 A run is valid only if the robot moved, the front end published tracks and the planner received obstacles (`valid` in
-`planning_metrics.json`). A run that exits with code 3 (Gazebo failed while spawning) is retried once.
+`planning_metrics.json`). A run that fails before GO with `FATAL: scene spawn failed` or a ROS transport error is retried once (`harness/arena/retry_rule.sh`).
 
 ## 8. The paper's batch
 
@@ -167,7 +169,7 @@ scripts are not part of this repository; this section describes them so that the
 
 1. Scenes: the scene families of the study (base set, crowd density N = 4/8/12/16, long static occlusion, crowd copies), test seeds only
    (the two lowest seeds of every cell were used for development). Seeds are ordered round-robin over cells, so a partial batch stays balanced.
-2. Driver: as `mini_batch.sh`, one queue line per episode, exit code 3 retried once, metrics after every episode.
+2. Driver: as `mini_batch.sh`, one queue line per episode, a start-up failure before GO retried once, metrics after every episode.
 3. Episode record: after the metrics only `cmd.txt`, `run.log` and the episode JSONs (planning, tracking, difficulty, encounters, events,
    coverage) are kept and the bag is deleted. An episode is reproduced by re-running its `cmd.txt`.
 4. Analysis: the front ends are paired per scene, invalid runs dropped, and success, collisions, coverage and IDF1 reported. The main

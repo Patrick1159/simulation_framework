@@ -13,7 +13,7 @@
 #    submodule at its gitlink (remote helper ~/SCOT/docker/snap_checkout.sh).
 #    The host worktree must be clean; --adopt is the one-time switch from a tar-synced dirty tree
 #    (verifies that its content equals the snapshot, then only moves HEAD/index).
-# Prints:  SNAP <sf-sha> <doa-sha> <ref>   — the SF sha is what launch_run.sh records in cmd.txt.
+# Prints:  SNAP <sf-sha> <doa-sha> <ref>   — the SF sha is what arena_launch.sh records in cmd.txt.
 set -euo pipefail
 export GIT_AUTHOR_NAME="${GIT_AUTHOR_NAME:-scot-snap}" GIT_AUTHOR_EMAIL="${GIT_AUTHOR_EMAIL:-scot-snap@localhost}" GIT_COMMITTER_NAME="${GIT_COMMITTER_NAME:-scot-snap}" GIT_COMMITTER_EMAIL="${GIT_COMMITTER_EMAIL:-scot-snap@localhost}"  # no global git config needed
 ROOT=/home/tina-pat/SCOT_re/code; DOA=$ROOT/DOA; SF=$ROOT/simulation_framework

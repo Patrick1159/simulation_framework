@@ -24,3 +24,4 @@ src/mpc_planner/acados/
 # local path config (copy of harness/scot.env.example) and the SCOT front-end checkout (harness/fetch_trees.sh)
 /harness/scot.env
 /scot_frontend/
+/scot_frontend_row1/

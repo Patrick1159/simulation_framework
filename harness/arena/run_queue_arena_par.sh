@@ -17,7 +17,7 @@
 #                           table/summary step (reads planning_metrics.json) can. The validity table (check_runs.py) is computed before and after and the two are diffed
 #                           (queue-<tag>.table.before / .after; the verdict line is in the CLEANUP file). Do not use the run ids again.
 # Queue file: one run per line, `<run-suffix> <arena_scot_run.sh args...>` ('#' comments), e.g.
-#   s3A-r1  --scene /scripts/scenes/sampled/arena_map_empty_v1.2_s3_A.yaml --scenario-json /scripts/scenes/sampled/arena_map_empty_v1.2_s3_A.json --export-level 0a --duration 30 --seed 1 --vref 1.2 --lighting lit
+#   gt-s3  --frontend gt --scene /scripts/scenes/fb/base-M2I10boxlowS1/study1_M2_I10box_low_S1_s3.yaml --map scot_m2_rackhall --floor-z 0.0 --duration 29.95 --seed 3 --start-mode progress --vref 1.2 --lighting lit
 # Run id = q-<tag>-<suffix>; every run is launched by arena_launch.sh scot (one container, one tmux window, own run dir, cmd.txt + run.log).
 #
 # Isolation (checked 2026-11-07): each container has its own network namespace (own ROS master 11311, Gazebo master 11345, pedsim, tf), own /tmp

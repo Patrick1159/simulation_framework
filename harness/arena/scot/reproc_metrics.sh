@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # In container (arena_launch.sh job): recompute the metrics of OLD run dirs with the current arena_metrics.py, in a COPY
 # (the source run dirs are not touched). usage: reproc_metrics.sh <dest-run-id> <src-run-id>:<scene-yaml-basename>:<seed> ...
-# e.g. reproc_metrics.sh before-reproc-20261107 arena-scot-20261106-v1.2-A1:arena_cross_off0.6_v1.2_A:1
+# e.g. reproc_metrics.sh before-reproc-20261107 arena-scot-20261106-v1.2-A1:<scene-yaml-basename>:1
 set -uo pipefail
 source /opt/ros/noetic/setup.bash; source /scot_ws/devel/setup.bash
 export PYTHONUNBUFFERED=1 PY=/opt/arena_venv/bin/python3

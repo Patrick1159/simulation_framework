@@ -10,10 +10,8 @@ Image `scot:noetic` holds dependencies only. Source, FastSAM weights and the CLI
 |---|---|
 | `Dockerfile` | ROS Noetic desktop-full + Gazebo/TB3/jackal deps, acados c48cf1135 (`/opt/acados`), py3.9 env `scot` (`$SCOT_PY`: torch 2.7.1+cu118, CLIP, FastSAM deps), py3.8 env `mpc_planner` (`$MPC_PY`: casadi 3.5.5, acados_template), user `user` uid 1000 |
 | `wheels/` (omen only) | torch/torchvision wheels downloaded on the host; needed by `COPY wheels` |
-| `run.sh` | interactive container with GPU, X11, mounts |
 | `build_ws.sh` | in-container: switch T-MPC pkgs to ROS1, generate solver, `catkin build` |
 | `fetch_third_party.sh` | clone FAPP, jackal_simulator, pedsim, onboard_detector at the commits in `third_party_state/` and apply patches |
-| `diag_topics.sh`, `diag_topics2.sh` | launch the avoidance pipeline and report rates of key topics |
 
 ## Connect
 ```bash
@@ -47,7 +45,7 @@ bash ~/SCOT_re/docker/scot_snap.sh --no-checkout -m ...    # push only (e.g. whi
 ```
 - A snapshot is a commit of the whole working tree (tracked + untracked, .gitignore respected) made with a temporary index; branches, index and files on the laptop are untouched. SF's snapshot records the DOA snapshot as its `src/DOA` gitlink.
 - Refs `refs/snap/*` go to the compute machines only, never to GitHub.
-- On the host `snap_checkout.sh <sha>` refuses a dirty tree; after it the tree is clean and detached at the snapshot, so `cmd.txt` (`sf <sha>`, `doa <sha>`) reproduces the run exactly. `launch_run.sh` warns and writes `WORKTREE_DIRTY` into the run dir otherwise.
+- On the host `snap_checkout.sh <sha>` refuses a dirty tree; after it the tree is clean and detached at the snapshot, so `cmd.txt` (`sf <sha>`, `doa <sha>`) reproduces the run exactly. `arena_launch.sh` writes `WORKTREE_DIRTY` into the run dir otherwise.
 - First adoption on omen: `snap_checkout.sh --snap-here` → `refs/snap/host-20261106T213227Z` (sf 601edc9, doa 5f83f97), fetched back to the laptop.
 - Rebuild after a checkout as usual (incremental catkin build of the changed packages).
 
@@ -84,27 +82,19 @@ Then arm a poll timer (Monitor, ~30–60 s) that reports stage changes, GPU memo
 ## Helper scripts (bugfix round, 2026-11-06)
 | Script | Use |
 |---|---|
-| `sync_omen.sh` (laptop) | push `scot-v2` of simulation_framework + DOA to omen over ssh (omen has `receive.denyCurrentBranch updateInstead`), scp docker/ scripts and tests |
-| `launch_run.sh exp|job <run-id> ...` (omen) | one tmux window per run, `cmd.txt` (command, sf/doa commits, planner, image) + `run.log` ending in `EXIT=` |
-| `run_status.sh <run-id>` | one-line stage + GPU, for Monitor loops |
-| `check_runs.py <dir>` | validity table from planning_metrics.json |
+| `check_runs.py <dir>` | validity table from planning_metrics.json (reads only the `valid` field; a file without it prints `no-valid-field`) |
 | `select_planner.sh lmpcc_goal|lmpcc|tmpc` (in container) | regenerate solver + rebuild planner pkgs; writes `.planner_config`. `WS=<root> BUILD=0` = generate only (Arena overlay flow, tree mounted at its host path; see `arena/README.md`; the copy used there is `~/SCOT/arena/docker/select_planner.sh`) |
-| `run_matrix.sh` / `run_matrix_queue.sh` (omen, in tmux) | scenes × planners driver; queue variant waits for a previous matrix and fast-forwards to a staged branch first |
-| `diag_*.sh`, `tests/*.cpp` | diagnostics and C++ regression tests (box geometry, cost guard, Munkres NaN hazard) |
+| `tests/*.cpp` | C++ regression tests (box geometry, cost guard, Munkres NaN hazard) |
 
-Perception overrides: `--perception-overrides perception_lowgate.yaml` (harness) loads an extra rosparam file after DOA `simulation.yaml`; v1 config stays untouched.
 
 More pitfalls:
 | Symptom | Cause | Fix |
 |---|---|---|
 | A driver waits forever after its step finished | tmux panes never "die": send-keys runs inside a live shell | wait for `^EXIT=` in run.log, never `#{pane_dead}` |
-| `can't find window`, command never runs | two windows with the same name | `launch_run.sh` targets the window id |
-| Second scene of a diag job sees no ROS traffic | next roslaunch attached to the dying master of the previous one | one scene per container |
 | gdb cannot attach inside the container | no CAP_SYS_PTRACE | host `sudo gdb -p <host pid>` |
-| Changing files under a running matrix | sync updates the checked-out tree | stage on `scot-v2-next`; the queued driver fast-forwards between matrices |
 
-Kept outside the repo (removed from `scot-v2` in 0362e67 so the branch holds only core changes): `tests/test_planning_metrics.py` (run with the workspace's `src/exp/scripts/stats_viz` on PYTHONPATH) and `perception_lowgate.yaml` (use as `--perception-overrides /scripts/perception_lowgate.yaml` inside the container).
+Kept outside the repo (removed from `scot-v2` in 0362e67 so the branch holds only core changes): `tests/test_planning_metrics.py` (run with the workspace's `src/exp/scripts/stats_viz` on PYTHONPATH).
 
 
 ## Location (2026-11-07)
-These files are tracked in `simulation_framework/harness/docker/`; `SCOT_re/docker/*` are symlinks to them (so `bash ~/SCOT_re/docker/scot_snap.sh` and `sync_omen.sh` still work). The Arena harness is `harness/arena/`. On omen `~/SCOT/docker/` is still a copied directory (image build context with `wheels/`), refresh it with `sync_omen.sh`'s scp part when a script there changes.
+These files are tracked in `simulation_framework/harness/docker/`; `SCOT_re/docker/*` are symlinks to them (so `bash ~/SCOT_re/docker/scot_snap.sh` still works). The Arena harness is `harness/arena/`. On omen `~/SCOT/docker/` is still a copied directory (image build context with `wheels/`), refresh it by copy when a script there changes.

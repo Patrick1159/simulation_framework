@@ -8,7 +8,7 @@ image + Arena workspace + overlay workspace + harness scripts dir + SCOT source 
 | image | ID | built | from | Dockerfile | used by |
 |---|---|---|---|---|---|
 | `scot-arena:noetic` (= `scot-arena:noetic-20261107`) | `428c8a7b87a0` | 2026-11-07 | `scot:noetic` | `harness/arena/Dockerfile.arena` | every Arena run (arena_launch.sh default `IMG`), the real-bag replays, all current experiments |
-| `scot:noetic` (= `scot:noetic-20261106`) | `c7228957c001` | 2026-11-06 | `osrf/ros:noetic-desktop-full@sha256:7dbfb957...` | `harness/docker/Dockerfile` | base layer of `scot-arena`; on its own only the old v1 hand-crafted-scene runner (`docker/run.sh`) |
+| `scot:noetic` (= `scot:noetic-20261106`) | `c7228957c001` | 2026-11-06 | `osrf/ros:noetic-desktop-full@sha256:7dbfb957...` | `harness/docker/Dockerfile` | base layer of `scot-arena`; on its own only the old v1 hand-crafted-scene runs |
 
 `osrf/ros:noetic-desktop-full` and `nvidia/cuda:12.4.1-base-ubuntu22.04` are upstream images (the second is a GPU smoke test).
 There is no other image. Both own images have a clean `docker history` (every layer is a Dockerfile step, no `docker commit`), and

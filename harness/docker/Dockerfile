@@ -1,5 +1,5 @@
 # SCOT simulation image: ROS Noetic + Gazebo + TurtleBot3/D435 + FastSAM/CLIP (GPU).
-# Image holds dependencies only. Source (simulation_framework), FastSAM weights and the CLIP cache are mounted by run.sh.
+# Image holds dependencies only. Source (simulation_framework), FastSAM weights and the CLIP cache are mounted at run time.
 # Pinned 2026-12-01 to exactly what the running image scot:noetic (ID c7228957c001, built 2026-11-06) contains; installed versions
 # are recorded in harness/docker/lock/ (pip freeze per env, dpkg list). apt packages are not version-pinned (the ROS apt repo drops
 # old versions); compare a rebuild against lock/dpkg.txt. See harness/docker/IMAGES.md.

@@ -2,6 +2,10 @@
 # columns: name  url  commit  path (relative to $SF; scot_fe also accepts $SCOT_FE)  role
 # The DOA repository holds both `umap` packages: the v2 package (static obstacle channel and the ScotTrack messages every front end
 # uses) and the SCOT front end of the paper (segmentation-first tracker with re-match). They share the package name, so they are two
-# checkouts and two overlays. Public branches: paper/v2-umap = f75c233e; paper/scot-frontend = 16e1fbe1 (2026-12-02: ec537db4 + segfirst tuning launch args, defaults unchanged).
+# checkouts and two overlays. Public branches: paper/v2-umap = f75c233e; paper/scot-frontend = 16e1fbe1 (2026-12-02: ec537db4 + segfirst tuning launch args, defaults unchanged);
+# paper/ablation-row1-boxtrack = 2d743bba (= 16e1fbe1 + boxtrack.py and the launch args segfirst_tracker / segfirst_box_vel), the tree of
+# ablation row 1 (box tracker instead of point tracking) only: every other arm runs scot_fe. Row 1 needs its own v1.1 overlay built from it
+# (SCOT_FE=$SF/scot_frontend_row1, OVERLAY_V11=<own dir>, harness/build_overlays.sh) and --v11-arg segfirst_tracker:=box.
 doa_v2   https://github.com/Patrick1159/DOA.git  f75c233e4848339f9648c6858c2fbdf0a2a7ef98  src/DOA        v2 umap (static channel, messages) + pointcloud_generator
 scot_fe  https://github.com/Patrick1159/DOA.git  16e1fbe1dff7e6cd7cf224cbec3516cfaae5053f  scot_frontend  SCOT front end of the paper
+scot_fe_row1  https://github.com/Patrick1159/DOA.git  2d743bba5ca000436633507392030f1086f9ed4b  scot_frontend_row1  SCOT front end of ablation row 1 (box tracker)
