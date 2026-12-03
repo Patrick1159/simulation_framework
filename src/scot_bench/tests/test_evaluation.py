@@ -3,7 +3,8 @@ import pytest
 
 from scot_bench import mot as motmod
 from scot_bench.evaluation import EvalConfig, evaluate
-from scot_bench.io_csv import (TrackerFrames, load_gt_csv, load_tracker_csv, write_gt_csv, write_tracker_csv)
+from scot_bench.io_csv import (TrackerFrames, load_gt_csv, load_tracker_csv)
+from csv_writers import write_gt_csv, write_tracker_csv
 
 SIGMA_A = 0.3
 DT = 0.1
@@ -67,14 +68,14 @@ def _frames_one_ped(n=100, switch_at=None, drop=()):
 
 
 def test_mot_perfect_and_id_switch_hand_values():
-    r = motmod.compute_mot(_frames_one_ped(), 0.5, backend="own")
+    r = motmod.compute_mot(_frames_one_ped(), 0.5)
     assert r["mota"] == 1.0 and r["idf1"] == 1.0 and r["idsw"] == 0
     assert r["motp_m"] == pytest.approx(0.05)
-    r = motmod.compute_mot(_frames_one_ped(switch_at=50), 0.5, backend="own")
+    r = motmod.compute_mot(_frames_one_ped(switch_at=50), 0.5)
     assert r["idsw"] == 1
     assert r["mota"] == pytest.approx(0.99)      # 1 - 1/100
     assert r["idf1"] == pytest.approx(0.5)       # IDTP = 50: 2*50 / (2*50 + 50 + 50)
-    r = motmod.compute_mot(_frames_one_ped(drop=range(10)), 0.5, backend="own")
+    r = motmod.compute_mot(_frames_one_ped(drop=range(10)), 0.5)
     assert r["fn"] == 10 and r["mota"] == pytest.approx(0.9)
 
 
@@ -82,10 +83,14 @@ def test_mot_matches_motmetrics_when_available():
     mm = pytest.importorskip("motmetrics")
     fr = _frames_one_ped(switch_at=40, drop=range(10, 15))
     own = motmod.clear_mot(fr, 0.5)
-    other = motmod.motmetrics_summary(fr, 0.5)
-    assert own["idsw"] == other["idsw"]
-    assert own["mota"] == pytest.approx(other["mota"])
-    assert own["idf1"] == pytest.approx(other["idf1"], abs=1e-6)
+    acc = mm.MOTAccumulator(auto_id=True)        # cross-check of the one implementation against py-motmetrics (when installed)
+    for f in fr:
+        D = np.linalg.norm(np.asarray(f["gt_xy"], float).reshape(-1, 1, 2) - np.asarray(f["trk_xy"], float).reshape(1, -1, 2), axis=2)
+        acc.update(list(f["gt_ids"]), list(f["trk_ids"]), np.where(D < 0.5, D, np.nan))
+    other = mm.metrics.create().compute(acc, metrics=["mota", "idf1", "num_switches"], name="x").iloc[0]
+    assert own["idsw"] == int(other["num_switches"])
+    assert own["mota"] == pytest.approx(float(other["mota"]))
+    assert own["idf1"] == pytest.approx(float(other["idf1"]), abs=1e-6)
 
 
 def test_csv_roundtrip_with_empty_frame(tmp_path):

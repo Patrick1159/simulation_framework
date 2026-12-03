@@ -12,7 +12,7 @@
 #   gt = camera-limited ground truth (gt_frontend.py); dodt / dodtl (DODT with its official YOLO learning module) / fapp = live baselines (src/bf_baselines);
 #   v11velrm = SCOT (umap/config/arena_v11_rematch.yaml + crop_mode:=maskfill_letterbox), v11velgeo = SCOT without re-match (arena_v11_geo.yaml); both with the
 #   fixed SCOT arguments of V11_DEFAULT_ARGS below (the one place of the SCOT front-end configuration; a `--v11-arg K:=V` after them overrides one).
-#   Every front end publishes umap/ScotTrackArray on /frontend/tracks (recorded); the adapter exports with export_level det.
+#   Every front end publishes umap/ScotTrackArray on /frontend/tracks (recorded); the adapter exports each track deterministically.
 #   v11velrm / v11velgeo are the launch front end `v11`: frontend_v11.launch holds only the bridge v11_to_scotarray.py (/v11/rematch/tracker_details ->
 #   /frontend/tracks); the SCOT nodes (umap/launch/arena_v11.launch of the overlay /v11_ws, namespace /v11; its `umap` package has the same name as the
 #   v2 one of /scot_ws) run in a separate roslaunch in a subshell that sources /v11_ws on top, started as soon as /clock exists, stopped with SIGINT

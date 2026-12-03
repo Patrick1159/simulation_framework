@@ -6,7 +6,7 @@
        dodt, dodtl, fapp  live baselines (src/bf_baselines)
        v11   SCOT: only the bridge v11_to_scotarray.py is included here (/v11/rematch/tracker_details -> /frontend/tracks); the SCOT nodes
              (umap/arena_v11.launch of the overlay /v11_ws, namespace /v11) are started by arena_scot_run.sh in their own roslaunch.
-     Every front end publishes umap/ScotTrackArray on /frontend/tracks; the adapter exports them with export_level det. Contract of every
+     Every front end publishes umap/ScotTrackArray on /frontend/tracks; the adapter exports each track deterministically (constant velocity, no uncertainty). Contract of every
      frontend_<name>.launch: declares the arg floor_z (z of the floor in odom; arena_scot_run.sh takes it from the odom z at the start).
      Common part (all front ends): umap_extract (detector + static cloud), adapter, static channel, safety gate, planner.
      The planner settings the adapter mirrors (risk ... v_ped_max) have NO defaults: arena_scot_run.sh passes them from planner_params.py
@@ -53,9 +53,6 @@
     <param name="v_ped_max" value="$(arg v_ped_max)"/>
     <param name="rate" value="20.0"/>
     <param name="t_dead" value="0.5"/>
-    <param name="export_level" value="det"/>          <!-- every front end publishes its own state without uncertainty -->
-    <param name="export_variant" value="existence"/>  <!-- fixed: the value every run passed (former export-variant / sigma-a flags) -->
-    <param name="sigma_a" value="0.15"/>              <!-- fixed: the value every run passed (former export-variant / sigma-a flags) -->
     <param name="risk" value="$(arg risk)"/>
     <param name="max_obstacles" value="$(arg max_obstacles)"/>
     <param name="selection" value="topk_nearest"/>    <!-- slot rule when the tracks need more than max_obstacles slots -->

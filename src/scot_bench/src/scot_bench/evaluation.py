@@ -12,7 +12,6 @@ from .mot import compute_mot
 class EvalConfig:
     match_thr: float = 0.5                 # [m] gate for MOT matching
     min_existence: float = 0.5             # tracks below this are not evaluated
-    mot_backend: str = "auto"
     max_gt_gap: float = 1.0                # [s] GT sampling gaps larger than this count as absent
 
 
@@ -48,5 +47,5 @@ def build_frames(gt: GT, trk: TrackerFrames, cfg: EvalConfig) -> Tuple[List[dict
 def evaluate(gt: GT, trk: TrackerFrames, cfg: Optional[EvalConfig] = None) -> EvalResult:
     cfg = cfg or EvalConfig()
     frames, _ = build_frames(gt, trk, cfg)
-    mot = compute_mot(frames, cfg.match_thr, cfg.mot_backend)
+    mot = compute_mot(frames, cfg.match_thr)
     return EvalResult(mot=mot, config=cfg, n_frames=len(frames))

@@ -3,7 +3,7 @@
 
 SCOT v1.1 (DOA branch scot-v1.1, package `umap`, started in the namespace /v11 by arena_v11.launch from the separate v1.1 overlay)
 publishes umap/TrackerDetailArray on /v11/rematch/tracker_details. This node turns it into umap/ScotTrackArray on /frontend/tracks, the
-interface every non-SCOT front end has (see scot_arena.launch, gt_frontend.py), so that scot_to_tmpc.py (export_level det) feeds T-MPC.
+interface every non-SCOT front end has (see scot_arena.launch, gt_frontend.py), so that scot_to_tmpc.py (deterministic export) feeds T-MPC.
 It runs in the v2 environment (/scot_ws) and imports the v2 `umap` messages; TrackerDetail(Array) has the same definition (md5) in both.
 
 * One ScotTrack per TrackerDetail. id = tracker_id. status = CONFIRMED if confidence >= 1.0 (v1.1 `isDynamic` passed the hysteresis), else

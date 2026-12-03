@@ -3,7 +3,7 @@
 
 Name in logs and reports: "oracle (camera-limited)" (node param ~frontend_name). It publishes the simulator's pedestrian states as
 umap/ScotTrackArray on /frontend/tracks, with the SAME interface as the live DODT / FAPP front ends (see harness/arena/scot_arena.launch),
-so that scot_to_tmpc.py (export_level det) turns it into the planner's obstacle message exactly as for every other front end. Exact identity and
+so that scot_to_tmpc.py (deterministic export) turns it into the planner's obstacle message exactly as for every other front end. Exact identity and
 state where the camera can see the pedestrian; nothing the camera cannot see, except a short constant-velocity coast.
 
 * Input: /pedsim_simulator/simulated_agents (pedsim_msgs/AgentStates, published by arena_scene_node.py at 50 Hz of sim

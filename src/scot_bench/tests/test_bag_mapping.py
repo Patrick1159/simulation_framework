@@ -5,7 +5,8 @@ import numpy as np
 import pytest
 
 from scot_bench.io_csv import (CAMERA_OPTICAL_HEADER, DET_HEADER, CameraTrack, DetFrame, load_camera_optical_csv,
-                               load_detections_csv, write_camera_optical_csv, write_detections_csv)
+                               load_detections_csv)
+from csv_writers import write_camera_optical_csv, write_detections_csv
 from scot_bench.ros_mapping import (appearance_result_to_rows, boxes3d_to_det_rows, camera_optical_row,
                                     quat_to_matrix, transform_to_rt)
 

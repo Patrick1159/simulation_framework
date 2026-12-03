@@ -17,7 +17,7 @@
 ./scot_debug.sh --frontend v11velgeo         # SCOT 的纯几何变体
 ```
 
-其他固定值: `--export-level det`, `--start-mode progress`(`time` 模式已退役)。额外的 `arena_scot_run.sh` 参数用 `EXTRA_ARGS`。
+其他固定值: `--start-mode progress`(`time` 模式已退役)。额外的 `arena_scot_run.sh` 参数用 `EXTRA_ARGS`。
 
 ## 启动与查看
 

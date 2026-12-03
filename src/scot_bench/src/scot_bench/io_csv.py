@@ -49,18 +49,6 @@ def load_gt_csv(path: str) -> GT:
     return gt
 
 
-def write_gt_csv(path: str, gt: GT) -> None:
-    with open(path, "w", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(["t", "id", "x", "y"])
-        rows = []
-        for k, (t, xy) in gt.items():
-            for i in range(len(t)):
-                rows.append((float(t[i]), k, float(xy[i, 0]), float(xy[i, 1])))
-        for r in sorted(rows):
-            w.writerow(r)
-
-
 def gt_speed_from_positions(t, xy, half_window: float = 0.1):
     """Speed [m/s] and velocity (K,2) from positions only: central difference over +-half_window seconds (nearest samples)."""
     t = np.asarray(t, float)
@@ -115,14 +103,6 @@ def load_camera_csv(path: str):
     return a[:, 0], a[:, 1:3], a[:, 3]
 
 
-def write_camera_csv(path: str, t, xy, yaw) -> None:
-    with open(path, "w", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(["t", "x", "y", "yaw"])
-        for i in range(len(t)):
-            w.writerow([float(t[i]), float(xy[i][0]), float(xy[i][1]), float(yaw[i])])
-
-
 class TrackerFrames(object):
     """frames: sorted unique times; tracks[k]: list of dicts per track in frame k with keys
     track_id, existence, modes (list of dict(weight, x (4,), P (4,4)))."""
@@ -175,18 +155,6 @@ def tracker_row(t: float, track_id: int, mode_idx: int, weight: float, x: Sequen
 
 def empty_frame_row(t: float) -> list:
     return tracker_row(t, -1, -1, 0.0, [float("nan")] * 4, [float("nan")] * 16, 0.0)
-
-
-def write_tracker_csv(path: str, frames: TrackerFrames) -> None:
-    with open(path, "w", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(TRACKER_HEADER)
-        for t, tracks in zip(frames.times, frames.tracks):
-            if not tracks:
-                w.writerow(empty_frame_row(t))
-            for rec in tracks:
-                for m in rec["modes"]:
-                    w.writerow(tracker_row(t, rec["track_id"], m["mode_idx"], m["weight"], m["x"], m["P"], rec["existence"]))
 
 
 def gt_at(gt: GT, pid: int, t, max_gap: float = 1.0):
@@ -260,18 +228,6 @@ def load_detections_csv(path: str) -> List[DetFrame]:
     return out
 
 
-def write_detections_csv(path: str, frames: Sequence[DetFrame]) -> None:
-    with open(path, "w", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(DET_HEADER_BASE)
-        for fr in frames:
-            if len(fr) == 0:
-                w.writerow([fr.t, -1] + [float("nan")] * 9)
-            for i in range(len(fr)):
-                w.writerow([fr.t, int(fr.ids[i])] + [float(v) for v in fr.cam[i]]
-                           + [float(v) for v in fr.odom[i]] + [float(v) for v in fr.size[i]])
-
-
 class CameraTrack(object):
     """Camera pose samples: t (K,), xy (K,2), yaw (K,), z (K,), pitch (K,); lookup by nearest stamp."""
 
@@ -300,12 +256,3 @@ def load_camera_optical_csv(path: str) -> CameraTrack:
                       float(row.get("z", 0.0) or 0.0), float(row.get("pitch", 0.0) or 0.0)))
     a = np.array(sorted(a)).reshape(-1, 6)
     return CameraTrack(a[:, 0], a[:, 1:3], a[:, 3], a[:, 4], a[:, 5])
-
-
-def write_camera_optical_csv(path: str, cam: CameraTrack) -> None:
-    with open(path, "w", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(CAMERA_OPTICAL_HEADER)
-        for i in range(len(cam.t)):
-            w.writerow([float(cam.t[i]), float(cam.xy[i, 0]), float(cam.xy[i, 1]), float(cam.yaw[i]),
-                        float(cam.z[i]), float(cam.pitch[i])])

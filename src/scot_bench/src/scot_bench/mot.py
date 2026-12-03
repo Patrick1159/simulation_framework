@@ -2,24 +2,13 @@
 
 A frame is a dict(t, gt_ids, gt_xy (G,2), trk_ids, trk_xy (T,2)). Matching: Euclidean distance
 with a hard threshold; previous correspondences that still hold are kept first (CLEAR-MOT), the
-rest are matched by Hungarian. ``backend``: 'own', 'motmetrics' or 'auto' (motmetrics if
-importable, otherwise own). The per-frame correspondence used downstream always comes from the
-own implementation.
+rest are matched by Hungarian. One implementation (this module; every recorded run used it,
+`backend: own`, the image has no motmetrics); the per-frame correspondence is used downstream.
 """
-from typing import Dict, List, Optional
+from typing import List
 
 import numpy as np
 from scipy.optimize import linear_sum_assignment
-
-try:  # optional dependency
-    import motmetrics as _mm  # type: ignore
-except Exception:  # pragma: no cover - depends on environment
-    _mm = None
-
-
-def have_motmetrics() -> bool:
-    return _mm is not None
-
 
 def _dist(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     if len(a) == 0 or len(b) == 0:
@@ -99,25 +88,5 @@ def clear_mot(frames: List[dict], thr: float) -> dict:
             "matches": matches, "backend": "own"}
 
 
-def motmetrics_summary(frames: List[dict], thr: float) -> dict:
-    if _mm is None:
-        raise RuntimeError("motmetrics not installed")
-    acc = _mm.MOTAccumulator(auto_id=True)
-    for fr in frames:
-        D = _dist(np.asarray(fr["gt_xy"], float).reshape(-1, 2), np.asarray(fr["trk_xy"], float).reshape(-1, 2))
-        D = np.where(D < thr, D, np.nan)
-        acc.update(list(fr["gt_ids"]), list(fr["trk_ids"]), D)
-    mh = _mm.metrics.create()
-    s = mh.compute(acc, metrics=["mota", "motp", "idf1", "num_switches", "num_false_positives",
-                                 "num_misses"], name="x").iloc[0]
-    return {"mota": float(s["mota"]), "motp_m": float(s["motp"]), "idf1": float(s["idf1"]),
-            "idsw": int(s["num_switches"]), "fp": int(s["num_false_positives"]), "fn": int(s["num_misses"])}
-
-
-def compute_mot(frames: List[dict], thr: float = 0.5, backend: str = "auto") -> dict:
-    res = clear_mot(frames, thr)
-    use_mm = (backend == "motmetrics") or (backend == "auto" and _mm is not None)
-    if use_mm:
-        res.update(motmetrics_summary(frames, thr))
-        res["backend"] = "motmetrics"
-    return res
+def compute_mot(frames: List[dict], thr: float = 0.5) -> dict:
+    return clear_mot(frames, thr)

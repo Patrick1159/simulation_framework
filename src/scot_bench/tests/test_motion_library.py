@@ -1,5 +1,5 @@
 """Motion library: generators (geometry, speed limits, turn rate, dwell), composition (C1, bounded acceleration), interpenetration, pre-roll for
-every primitive, backward compatibility, collision attribution, episode sampler."""
+every primitive, backward compatibility, collision attribution."""
 import glob
 import math
 import os
@@ -11,12 +11,31 @@ import yaml
 from scot_bench import motion as mo
 from scot_bench import motion_library as ml
 from scot_bench.collision_attribution import V_REST, attribute_collisions
-from scot_bench.motion_episode import PROFILES, _ped_entry, _scene_dict, sample_episode
 from scot_bench.scenario import make_crossing_scenario, scenario_from_dict
 from scot_bench.survivability import static_clearance_fn
 from scot_bench.trajectory import build_trajectories
 from scot_bench.validator import pre_go_visibility, validate_scenario
 from scot_bench.waypoint_graph import CLEAR, WaypointGraph, segment_min_clearance
+
+ROBOT_R, PED_R = 0.25, 0.25
+
+
+def _ped_entry(pid, skin, rz: ml.Realized):
+    return {"id": pid, "skin": skin, "radius": PED_R,
+            "trajectory": {"type": "timed", "t0": round(rz.t0, 4), "dt": 0.05, "xy": np.round(rz.xy, 4).tolist(), "meta": rz.meta}}
+
+
+def _scene_dict(sid, map_name, seed, duration, start, goal, polys, peds, pairs, extra):
+    d = {"scenario_id": sid, "world": map_name, "seed": int(seed), "duration": float(duration), "dt": 0.05,
+         "robot": {"start": [float(v) for v in start], "goal": [float(v) for v in goal], "radius": ROBOT_R},
+         "camera": {"h_fov_deg": 87.0, "min_depth": 0.3, "max_depth": 7.0, "min_range": 0.3, "max_range": 7.0},
+         "limits": {"v_max": 2.0, "a_max": 2.0}, "map_bounds": None,
+         "occluders": [{"id": "occ%d" % (i + 1), "polygon": np.round(p, 4).tolist()} for i, p in enumerate(polys)],
+         "crossings": {}, "pedestrians": peds}
+    if pairs:
+        d["pairs"] = pairs
+    d.update(extra)
+    return d
 
 DT = 0.05
 A_MAX = 2.0
@@ -280,41 +299,3 @@ def test_collision_attribution_synthetic():
 
 
 # ------------------------------------------------------------------------------------------------ episode sampler
-def _write_room_map(root, name="test_room", w=24.0, h=16.0):
-    from PIL import Image
-    d = os.path.join(root, name, "map")
-    os.makedirs(d)
-    res = 0.1
-    img = np.zeros((int((h + 4) / res), int((w + 4) / res)), np.uint8)       # 0 = occupied
-    r0, r1 = int(2 / res), int((h + 2) / res)
-    c0, c1 = int(2 / res), int((w + 2) / res)
-    img[r0:r1, c0:c1] = 254
-    Image.fromarray(img).save(os.path.join(d, "map.pgm"))
-    yaml.safe_dump({"image": "map.pgm", "resolution": res, "origin": [-2.0, -2.0, 0.0], "negate": 0, "occupied_thresh": 0.65, "free_thresh": 0.196},
-                   open(os.path.join(d, "map.yaml"), "w"))
-    return root
-
-
-def test_episode_sampler(tmp_path):
-    root = _write_room_map(str(tmp_path))
-    PROFILES["test_room"] = dict(n=(4, 6), boxes=(1, 2), rr=("P6", "P7"))
-    ep = sample_episode("test_room", 5, root)
-    ep2 = sample_episode("test_room", 5, root)
-    assert ep.scene == ep2.scene                                            # deterministic from (map, seed)
-    scn = scenario_from_dict(yaml.safe_load(yaml.safe_dump(ep.scene)))      # the yaml replays
-    assert validate_scenario(scn).ok
-    lab = ep.labels
-    assert lab["encounters_robot"] >= 1                                     # a robot-relevant P6 / P7 on the nominal path
-    prims = [p.trajectory["meta"]["tags"][0].split("-")[0] for p in scn.pedestrians]
-    assert prims.count("P6") + prims.count("P7") >= 1
-    assert lab["tracker_loading_peds"] >= 1
-    for k in ("francis", "euro_ncap", "turns_ge45", "stops", "pairs", "occlusion_fraction"):
-        assert k in lab
-    sv = ep.survivability
-    assert 0.0 <= sv["difficulty_0_10"] <= 10.0 and sv["n_cells"] > 0
-    assert ep.scene["arena"]["map"] == "test_room" and ep.scene["arena"]["offset"] == [0.0, 0.0]
-    other = sample_episode("test_room", 6, root)
-    assert other.scene["pedestrians"] != ep.scene["pedestrians"]
-    # stratification hook: an impossible range is reported, not silently ignored
-    with pytest.raises(RuntimeError):
-        sample_episode("test_room", 5, root, max_attempts=2, s_range=(11.0, 12.0))

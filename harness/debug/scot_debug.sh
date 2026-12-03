@@ -330,7 +330,7 @@ fi
 
 # ---------------------------------------------------------------- run
 fe_args() {
-  FE=(--frontend "$FRONTEND" --export-level det)
+  FE=(--frontend "$FRONTEND")
 }
 print_block() {  # id seed scenesrc map dur
   cat <<EOF

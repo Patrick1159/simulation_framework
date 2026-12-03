@@ -5,7 +5,7 @@ without ROS (see test/test_scot_bridge.py).  The ROS wiring lives in
 scot_to_tmpc.py and safety_gate.py.
 
 Every front end publishes one state per track on /frontend/tracks (no uncertainty); the adapter exports it
-DETERMINISTICALLY (the only export the harness uses, launch value export_level det):
+DETERMINISTICALLY (the only export there is):
   * a track's state x = [px, py, vx, vy] (m, m/s) in odom refers to the sensor stamp t_state; the adapter moves it
     to "now" with constant velocity (latency compensation),
   * the planner receives N poses k = 0..N-1 at now + (k+1)*dt (the planner reads mode[k-1] at solver stage k, i.e.
