@@ -6,7 +6,7 @@
 
 ## 前端
 
-`--frontend` 取论文用的几个前端, 参数和批量跑一致(`harness/arena/batch/mini_batch.sh`):
+`--frontend` 取论文用的几个前端, 参数和批量跑一致(SCOT 的固定 V11 参数只在 `harness/arena/arena_scot_run.sh` 的 `V11_DEFAULT_ARGS` 一处):
 
 ```bash
 ./scot_debug.sh --frontend v11velrm          # SCOT (默认): 带批量跑的 V11 参数 (segfirst, confirm 1-of-1, dinov2_vits14 ...)

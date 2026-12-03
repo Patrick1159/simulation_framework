@@ -1,44 +1,29 @@
 #!/usr/bin/env python3
 """Post-run metrics of an Arena SCOT closed-loop run (runs in the scot-arena container, system python3).
 
-  arena_metrics.py --run-dir RUN --scene scene.yaml [--goal-tol 0.6] [--goal-settle 1.0] [--sigma-a 0.15] [--eps 0.05]
+  arena_metrics.py --run-dir RUN --scene scene.yaml --frontend FE [--map MAP] [--goal-tol 0.6] [--goal-settle 1.0] [--vref V] ...
 
-Reads RUN/raw.bag and writes
-  planning_metrics.json  path length, goal, clearance/collisions vs GT pedestrians and static boxes, perception and
-                         planner message counts, MPC solve time, `valid` + `invalid_reasons`, `success` (goal reached and no pedestrian collision)
-                         Goal rule (2026-11-07): success = min distance to the goal <= goal_tol at ANY time
-                         (`min_goal_distance_m`, `t_goal_reached_s` after go); the run ends goal_settle s after the first
-                         entry (arena_wait.py), `t_after_goal_s` records what was actually left. `final_goal_distance_m` is kept.
-  tracking_metrics.json  MOTA/IDF1/IDSW and predictive NEES/coverage (scot_bench) on the VISIBLE GT (FOV, axial depth,
-                         not occluded), reported TWICE: on all published tracks (planner-visible, incl. TENTATIVE:
-                         `mot_all_published`, `predictive_all_published`; legacy keys `mot_visible_gt` /
-                         `predictive_visible_gt` are the same) and on CONFIRMED+COASTING only (`mot_confirmed_only`,
-                         `predictive_confirmed_only`); `latency_chain` per GT pedestrian (scot_bench.latency): first visible
-                         frame -> detection -> published track -> confirmed track -> planner obstacle; crossing events from
-                         the labeler, predictive scores inside the ambiguity windows
-                         Scripted non-human agents (scene `pedestrians[].kind` != person, 2026-11-21): every scripted agent, whatever its kind, stays in
-                         the existing keys (`collision_events_ped`, `min_clearance_ped_m`, MOT/IDF1 on the visible GT, ...: "ped" = scripted agent, as
-                         before). Per-kind additions: `agent_kind` {id: kind}, `collision_events_by_kind`, `min_clearance_by_kind_m` (planning_metrics.json),
-                         `visible_gt_by_kind`, `detection_rate_by_kind` (tracking_metrics.json; rate = visible-GT frames with a track within the match
-                         gate / visible-GT frames, per kind, for all published and for confirmed-only tracks). Clearance and collision use each agent's
-                         own scene `radius`. A non-person agent lower than the camera (`PedSpec.occludes` False) is labelled itself but occludes nobody.
-  scene_check.json       validator report of the scenario + realised crossing (offset, time) from the recorded GT +
-                         Gazebo actor poses vs GT
-  csv/                   gt.csv tracker.csv camera.csv detections.csv ... (scot_bench bag_to_csv); mpc_status.csv (this script: one row per /mpc/status
-                         message: t_rel_go, success, solve_ms, exit_flag, exit_text; exit_flag / exit_text and the T-MPC columns n_guidance, best_solver, best_class, solver_exit, solver_class, solver_obj empty for a bag of an old planner binary)
-Scene matrix additions (2026-11-21, scene_build_plan.md 3.3 / 4.4 / 6; all additive):
-  planning_metrics.json  `min_clearance_static_by_class_m`, `collision_events_static_by_class`, `static_count_by_class` (clutter height classes
-                         low/mid/tall/pole), `view_count_peak1s_realised` / `view_count_max_realised` / `view_count_mean_realised` (persons in the view
-                         wedge 87 deg, 0.3-7 m, not behind a static polygon, 1-s sustained peak; series in csv/view_count.csv), `start_mode`,
-                         `trigger_lag_s` / `trigger_fired` per sync group (lag = T_f - t_go - tau*), `encounter_happened` + `encounter_detail`
-                         (2026-11-24: from the GT frames: some agent with min centre distance < 2.0 m and in
-                         the camera view >= 1.0 s of the 5.0 s before it; per agent min_dist_m, t_closest_*, in_view_s_pre, flags), `encounter_designed`
-                         (+ `encounter_designed_detail`) = the old result from the scene's `study.interactions`; `arena_metrics.py --encounter-only` recomputes
-                         the new flag from csv/ alone
-  encounter.json         the same flags: `detail` per agent, `designed_detail` per designed interaction (scene `study.interactions`)
-  events.json            t_go_sim, start mode, per-group clocks, designed events (`study.events`) with their realised sim time (time mode t_go + t;
-                         progress mode T_f(g) + t - tau*), realised occlusion intervals / crossings from the labeler, `occlusion_realised_s`
-  tracking_metrics.json  `static_detection_by_class` (fraction of 3 Hz costmap frames with the object in view in which a lethal cell lies in its footprint)
+Reads RUN/raw.bag (csv/ via scot_bench bag_to_csv) and writes
+  planning_metrics.json  path length, goal, clearance/collisions vs GT pedestrians, static boxes and the static map, perception and planner
+                         message counts, MPC solve time, `valid` + `invalid_reasons`, `success` (goal reached and no pedestrian collision).
+                         Goal rule (2026-11-07): success = min distance to the goal <= goal_tol at ANY time (`min_goal_distance_m`,
+                         `t_goal_reached_s` after go); the run ends goal_settle s after the first entry (arena_wait.py), `t_after_goal_s`
+                         records what was actually left. Per kind (scene `pedestrians[].kind`; "ped" = every scripted agent): `agent_kind`,
+                         `collision_events_by_kind`, `min_clearance_by_kind_m`. Also `encounter_happened` / `encounter_detail` (below) and
+                         `difficulty` (summary of difficulty.json).
+  tracking_metrics.json  on the VISIBLE GT (FOV, axial depth, not occluded): `mot_all_published` (MOTA/IDF1/IDSW over every published track,
+                         incl. TENTATIVE), `detection_rate_by_kind` {all_published, confirmed_only (CONFIRMED + COASTING)}, `visible_gt_by_kind`,
+                         `gt_to_track_frame_counts`, `n_visible_gt_samples`, labeller `labels` / `events`, and `latency_chain` per GT pedestrian
+                         (scot_bench.latency: first visible frame -> detection -> published track -> confirmed track -> planner obstacle).
+  encounter.json         `encounter_happened` + `detail` per agent (from the GT frames: some agent with min centre distance < 2.0 m and in the
+                         camera view >= 1.0 s of the 5.0 s before it; per agent min_dist_m, t_closest_*, in_view_s_pre, flags); csv/view_count.csv
+                         (persons in the view wedge per frame); events.json (`t_go_sim`).
+  difficulty.json        dynamic-scene difficulty (survivability + association measures) from the GT, with the pre-run script value.
+  scene_check.json       validator report of the scenario + realised crossings (offset, time) from the recorded GT + Gazebo actor poses vs GT.
+  csv/                   gt.csv tracker.csv camera.csv detections.csv ... (bag_to_csv); mpc_status.csv (this script: one row per /mpc/status
+                         message: t_rel_go, success, solve_ms, exit_flag, exit_text and the T-MPC columns).
+Errors (policy (a), SCOT-exp 2026-12-02): the tracking, latency, encounter and difficulty blocks are all-or-nothing. A block that raises writes none
+of its keys, appends `metrics_error:<block>: <exception>` to `invalid_reasons` (so `valid` is false), and the other blocks are still written.
 All times are sim times. t_go = stamp of /scot_arena/goal (start of robot goal AND pedestrian script).
 """
 import argparse
@@ -53,7 +38,7 @@ import yaml
 
 from scot_bench import geometry as geo
 from scot_bench.evaluation import EvalConfig, build_frames, evaluate
-from scot_bench.io_csv import load_camera_csv, load_detections_csv, load_gt_csv, load_tracker_csv
+from scot_bench.io_csv import filter_tracker_frames, load_camera_csv, load_detections_csv, load_gt_csv, load_tracker_csv
 from scot_bench.latency import STATUS_TENTATIVE, latency_chain, motion_onsets
 from scot_bench.labeler import FovParams, label_run, labels_to_dict
 from scot_bench.scenario import load_scenario
@@ -421,7 +406,7 @@ def main():
     if a.map:
         try:
             import map_check
-            omap = map_check.load(a.map, a.maps_root)
+            omap = map_check.load(a.map)                  # Arena layout, map_check.DEFAULT_ROOT
         except Exception as e:                                    # fail loudly in the output, do not silently fall back
             pm["static_clearance_map_error"] = repr(e); reasons.append("static-map-unavailable")
     if omap is not None or polys:
@@ -581,7 +566,13 @@ def main():
         t_new["visible_gt_by_kind"] = {k: {"n_agents": int(sum(1 for i in vis if kind_of.get(i) == k)),
                                            "n_visible_gt_samples": int(sum(len(v[0]) for i, v in vis.items() if kind_of.get(i) == k))}
                                        for k in sorted(set(kind_of.values()))}
-        t_new["detection_rate_by_kind"] = {"all_published": detection_rate_by_kind(build_frames(vis, trk, cfg)[0], res.mot["matches"], kind_of)}
+        # "confirmed" = CONFIRMED + COASTING only; status per (stamp, track) comes from the bag (tracker.csv has none); a row with no bag message counts as confirmed
+        status = {(round(r[0], 6), r[1]): r[2] for r in d["track_rows"]}
+        trk_conf = filter_tracker_frames(trk, lambda t, i: status.get((round(t, 6), i)) != STATUS_TENTATIVE)
+        res_c = evaluate(vis, trk_conf, cfg)
+        t_new["detection_rate_by_kind"] = {
+            "all_published": detection_rate_by_kind(build_frames(vis, trk, cfg)[0], res.mot["matches"], kind_of),
+            "confirmed_only": detection_rate_by_kind(build_frames(vis, trk_conf, cfg)[0], res_c.mot["matches"], kind_of)}
         ass = {}                                   # which GT ids got associated to which track ids
         for fr_m in res.mot.get("matches", []):
             for tid, g in fr_m.items():

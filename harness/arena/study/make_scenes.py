@@ -5,8 +5,11 @@
   $SCOT_PY make_scenes.py --cell A4-M1I7c,base-M1I1lowS1 --out DIR [--seeds 5,6] [--check]
   $SCOT_PY make_scenes.py --args [--cell KEY] [--scene-root /scripts/scenes/fb]     # per-scene arena_scot_run.sh arguments, no build
 
-Run it inside the scot-arena:noetic image ($SCOT_PY): the set is byte-identical there (--check proves it against scenes/fb/MANIFEST.md5). Another numpy /
-CPU can change scenes (on a laptop with numpy 2.x some I4 scenes pick another candidate), so never rebuild the set outside the image.
+The bytes of a scene depend on the numpy major version (measured 2026-12-02: 12 of the 118 v1 scenes and 19 of the 22 B scenes change between numpy 1.x
+and 2.x). The set was built in two environments, so each profile names its numpy major (fb_cells.yaml `numpy_major`): v2 cells (A, B, C) are built
+inside the scot-arena:noetic image ($SCOT_PY, numpy 1.x), v1 cells (base) in a python with numpy 2.x (the build env: python 3.12, numpy 2.5.4,
+scipy 1.18.1). Cells whose profile needs the other numpy are skipped with a SKIPPED line (exit 3), so the full set takes one run in each environment;
+--check then proves every built file against scenes/fb/MANIFEST.md5.
 Output: DIR/<key>/study1_<cell>_s<seed>[_id].yaml, the layout of scenes/fb. --out may be scenes/fb itself (the files are rewritten with the same bytes).
 Each scene is one (profile, cell, cell-key overrides, seed) build job of make_study_scenes.build_job; identical-skin cells reuse the build of their
 distinct twin; an S2 cell builds its S1 partner first (the S2 job reads it from disk). Jobs have no timeout by default: every job ends after its matrix
@@ -25,6 +28,7 @@ import sys
 import tempfile
 import time
 
+import numpy as np
 import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -42,7 +46,7 @@ def load_set(path=SET_FILE):
     mxs = {k: C.load_matrix(os.path.join(os.path.dirname(path), v)) for k, v in s["profiles"].items()}
     keys = [c["key"] for c in s["cells"]]
     assert len(keys) == len(set(keys)), "duplicate cell key"
-    return s["cells"], mxs
+    return s["cells"], mxs, s["numpy_major"]
 
 
 def file_name(e, seed):
@@ -136,7 +140,7 @@ def main(argv=None):
     ap.add_argument("--check", action="store_true", help="compare every written file with scenes/fb/MANIFEST.md5; exit 1 on any difference")
     ap.add_argument("--scene-root", default="/scripts/scenes/fb", help="--args: scene path prefix as the run container sees it")
     a = ap.parse_args(argv)
-    cells, mxs = load_set(a.set)
+    cells, mxs, np_major = load_set(a.set)
     if a.cell:
         want = a.cell.split(",")
         unknown = [k for k in want if k not in {c["key"] for c in cells}]
@@ -151,6 +155,9 @@ def main(argv=None):
         return 0
     if not a.out:
         ap.error("--out is required")
+    here = int(np.__version__.split(".")[0])
+    skipped = sorted({e["key"] for e, _ in plan if int(np_major[e["profile"]]) != here})
+    plan = [(e, s) for e, s in plan if e["key"] not in skipped]
     t0 = time.time()
     work = tempfile.mkdtemp(prefix="make_scenes_")
     try:
@@ -177,7 +184,10 @@ def main(argv=None):
         print("NOT BUILT", rel)
     if a.check:
         print("check vs %s: %d identical, %d differ%s" % (MANIFEST, n_ok - len(bad), len(bad), (": " + " ".join(bad[:20])) if bad else ""))
-    return 1 if (missing or bad) else 0
+    prof = {e["key"]: e["profile"] for e in cells}
+    for k in skipped:
+        print("SKIPPED %s: profile %s needs numpy %s.x, this python has numpy %s" % (k, prof[k], np_major[prof[k]], np.__version__))
+    return 1 if (missing or bad) else (3 if skipped else 0)
 
 
 if __name__ == "__main__":

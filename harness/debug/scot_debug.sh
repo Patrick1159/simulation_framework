@@ -12,7 +12,7 @@
 #   ./scot_debug.sh stop [run-id]                    stop a running debug run / replay (docker stop + kill its tmux window); default: the newest
 #   --dry-run                                        print the resolved configuration and the exact commands, start nothing
 #   --conf FILE                                      use another conf file instead of debug.conf
-# SCENE_MODE=study: CELL + SEED from harness/arena/scot/scenes/study_v1 (harder scenes; see COMMANDS.md 更困难的场景). Mechanism: resolves the config, (SCENE_MODE=gen) generates the scene in the image, then calls the existing arena_launch.sh `scot` mode (tmux session `scot`, window = run id,
+# SCENE_MODE=study: CELL + SEED from harness/arena/scenes/study_v1 (harder scenes; see COMMANDS.md 更困难的场景). Mechanism: resolves the config, (SCENE_MODE=gen) generates the scene in the image, then calls the existing arena_launch.sh `scot` mode (tmux session `scot`, window = run id,
 # cmd.txt + run.log in the run dir) with RENDER=gpu on the host display, and starts gzclient + RViz + the marker node inside the same container with docker exec.
 set -uo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -53,9 +53,7 @@ while [[ $i -lt ${#OVR[@]} ]]; do
 done
 for b in VIDEOS GZ_GUI RVIZ KEEP_WINDOW; do [[ ${!b} == true || ${!b} == false ]] || die "$b must be true or false (got '${!b}')"; done
 case $FRONTEND in v11velrm|v11velgeo|gt|dodt|dodtl|fapp) ;; *) die "FRONTEND must be v11velrm | v11velgeo | gt | dodt | dodtl | fapp (got '$FRONTEND')";; esac
-# SCOT front end args: the list of the paper's batch (harness/arena/batch/mini_batch.sh, variable V11); change both together
-V11=(--v11-arg frontend:=segfirst --v11-arg dyntest_confirm_m:=1 --v11-arg dyntest_confirm_n:=1 --v11-arg legacy_dyntest:=true
-     --v11-arg appearance_backbone:=dinov2_vits14 --v11-arg legacy_udepth_thresh:=false --v11-arg umap_visualize:=false --v11-arg masktrack_diag_dump:=false)
+# SCOT front end args: arena_scot_run.sh adds the paper batch's fixed list itself (V11_DEFAULT_ARGS there, the one source); EXTRA_ARGS can override one.
 [[ $SCENE_MODE == pilot || $SCENE_MODE == gen || $SCENE_MODE == study ]] || die "SCENE_MODE must be pilot | gen | study"
 [[ $STUDY_SKINS == hc || $STUDY_SKINS == stock ]] || die "STUDY_SKINS must be hc | stock"
 [[ $RENDER == gpu || $RENDER == cpu ]] || die "RENDER must be gpu | cpu"
@@ -333,7 +331,6 @@ fi
 # ---------------------------------------------------------------- run
 fe_args() {
   FE=(--frontend "$FRONTEND" --export-level det)
-  if [[ $FRONTEND == v11* ]]; then FE+=("${V11[@]}"); fi
 }
 print_block() {  # id seed scenesrc map dur
   cat <<EOF

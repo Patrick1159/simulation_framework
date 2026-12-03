@@ -26,10 +26,21 @@ def _tcol(row: dict) -> float:
     return float(row["t"] if "t" in row else row["timestamp"])
 
 
+def _rows(f, cols):
+    """csv.DictReader over f, after checking that the header holds every column in cols and a time column (t or timestamp).
+    Every writer of these files writes the header, also with zero rows, so a missing column means a corrupt or foreign file: raise, never read it as empty."""
+    r = csv.DictReader(f)
+    have = set(r.fieldnames or [])
+    miss = [c for c in cols if c not in have] + ([] if have & {"t", "timestamp"} else ["t"])
+    if miss:
+        raise ValueError("%s: header lacks column(s) %s (header: %s)" % (getattr(f, "name", "csv"), ",".join(miss), ",".join(r.fieldnames or [])[:200]))
+    return r
+
+
 def load_gt_csv(path: str) -> GT:
     by_id = {}
     with open(path, newline="") as f:
-        for row in csv.DictReader(f):
+        for row in _rows(f, ("id", "x", "y")):
             by_id.setdefault(int(row["id"]), []).append((_tcol(row), float(row["x"]), float(row["y"])))
     gt = {}
     for k, rows in by_id.items():
@@ -98,7 +109,7 @@ def gt_velocity_check(rows, tol: float = 0.2):
 def load_camera_csv(path: str):
     a = []
     with open(path, newline="") as f:
-        for row in csv.DictReader(f):
+        for row in _rows(f, ("x", "y", "yaw")):
             a.append((_tcol(row), float(row["x"]), float(row["y"]), float(row["yaw"])))
     a = np.array(sorted(a))
     return a[:, 0], a[:, 1:3], a[:, 3]
@@ -127,7 +138,7 @@ class TrackerFrames(object):
 def load_tracker_csv(path: str) -> TrackerFrames:
     frames = {}
     with open(path, newline="") as f:
-        for row in csv.DictReader(f):
+        for row in _rows(f, [c for c in TRACKER_HEADER if c != "t"]):
             t = _tcol(row)
             tr = frames.setdefault(t, {})
             tid = int(row["track_id"])
@@ -235,7 +246,7 @@ class DetFrame(object):
 def load_detections_csv(path: str) -> List[DetFrame]:
     frames = {}
     with open(path, newline="") as f:
-        for row in csv.DictReader(f):
+        for row in _rows(f, DET_HEADER_BASE[1:]):
             t = _tcol(row)
             fr = frames.setdefault(t, [])
             if int(row["det_id"]) < 0:
@@ -284,7 +295,7 @@ class CameraTrack(object):
 def load_camera_optical_csv(path: str) -> CameraTrack:
     a = []
     with open(path, newline="") as f:
-        for row in csv.DictReader(f):
+        for row in _rows(f, ("x", "y", "yaw")):
             a.append((_tcol(row), float(row["x"]), float(row["y"]), float(row["yaw"]),
                       float(row.get("z", 0.0) or 0.0), float(row.get("pitch", 0.0) or 0.0)))
     a = np.array(sorted(a)).reshape(-1, 6)

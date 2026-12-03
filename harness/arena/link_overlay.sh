@@ -4,7 +4,7 @@
 #   link_overlay.sh [--dry]
 # Env (both required; build_overlays.sh sets them from scot.env):
 #   SF=<simulation_framework tree> OV=<overlay workspace>   the overlay dir and its
-#       src/ are created when missing (then `catkin init`-free: build_overlay.sh does it). scot_global_planner is linked when the tree has it.
+#       src/ are created when missing (then `catkin init`-free: build_overlay.sh does it).
 #   V11=<SCOT v1.1 DOA tree>   v1.1 overlay mode: links ONLY umap -> $V11/src/umap into OV (OV = the v1.1 overlay). The v1.1 `umap`
 #       has the name of the v2 package, hence its own overlay (mounted at /v11_ws by arena_launch.sh OVERLAY_V11, built with OV=/v11_ws build_overlay.sh).
 set -euo pipefail
@@ -18,7 +18,6 @@ fi
 declare -A MAP=( [asr_rapidxml]=src/asr_rapidxml [catkin_simple]=src/catkin_simple [DecompUtil]=src/DecompUtil
   [guidance_planner]=src/guidance_planner [mpc_nav]=src/mpc_nav [mpc_planner]=src/mpc_planner [roadmap]=src/roadmap
   [ros_tools]=src/ros_tools [scot_bench]=src/scot_bench [umap]=src/DOA/src/umap )
-[[ -d $SF/src/scot_global_planner ]] && MAP[scot_global_planner]=src/scot_global_planner
 # baselines (2026-12-01, one overlay for every front end): the live DODT / DODT-L / FAPP front ends (src/bf_baselines) and what they need. Linked when the
 # third-party repos were fetched (harness/docker/fetch_third_party.sh); BASELINES=0 leaves them out. The paper's batch had them in copies of this overlay.
 if [[ ${BASELINES:-1} == 1 && -d $SF/src/onboard_detector && -d $SF/src/FAPP/src/obj_state_msgs ]]; then

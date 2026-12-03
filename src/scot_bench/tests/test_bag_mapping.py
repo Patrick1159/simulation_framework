@@ -86,6 +86,22 @@ def test_csv_roundtrip_with_empty_frame(tmp_path):
     assert cb.index(1.1) == 1 and cb.index(5.0) == -1 and cb.z[0] == 0.5
 
 
+def test_csv_loaders_reject_a_file_without_their_header(tmp_path):
+    """A corrupt csv (no header, foreign header) raises, so the metrics block that reads it is marked metrics_error; a header-only file is empty, not an error."""
+    from scot_bench.io_csv import TRACKER_HEADER, load_camera_csv, load_gt_csv, load_tracker_csv
+    bad = tmp_path / "bad.csv"
+    for text in ("garbage\n", "", "t,x,y\n1.0,2,3\n"):
+        bad.write_text(text)
+        for load in (load_tracker_csv, load_detections_csv, load_gt_csv, load_camera_csv, load_camera_optical_csv):
+            with pytest.raises(ValueError, match="header lacks"):
+                load(str(bad))
+    ok = tmp_path / "ok.csv"
+    ok.write_text(",".join(TRACKER_HEADER) + "\n")
+    assert len(load_tracker_csv(str(ok))) == 0
+    ok.write_text(",".join(DET_HEADER) + "\n")
+    assert load_detections_csv(str(ok)) == []
+
+
 def test_appearance_result_rows():
     emb = [types.SimpleNamespace(data=[0.6, 0.8]), types.SimpleNamespace(data=[])]
     msg = types.SimpleNamespace(header=types.SimpleNamespace(stamp=stamp(3.0)), det_ids=[4, 5], valid=[True, False],
