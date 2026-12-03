@@ -22,6 +22,7 @@ with `cmd.txt` (exact command, tree shas, dirty state) and `run.log` in its run 
 |---|---|---|
 | one episode | `arena_launch.sh scot <run-id> <arena_scot_run.sh args>` | `arena_launch.sh`, `arena_scot_run.sh` |
 | a queue of episodes | `run_queue_arena_par.sh <tag> <queue-file>` (`SLOTS`, `FORMAL=1`, `POST=queue`, `CLEAN_RUN=1`) | `run_queue_arena_par.sh` |
+| the full-batch queue (387 scenes x arms, ablation rows) | `python3 study/make_queue.py [--arms gt,scot,dodt,fapp] [--ablation box\|norematch --tag T] > queue.txt` | section "Queue generator" |
 | metrics later / again | `post_queue.sh --once <run-id>`; `FORCE=1` recomputes | `post_queue.sh`, `process_run.sh` |
 | a command in the container | `arena_launch.sh job|xjob <run-id> <command>` | `arena_launch.sh` |
 | mini batch (5 front ends, compared with the paper's values) | `batch/mini_batch.sh` | `REPRODUCE.md` section 7 |
@@ -43,6 +44,33 @@ only the arm's config yaml (and `crop_mode:=maskfill_letterbox` for `v11velrm`),
 row 1 = `segfirst_tracker:=box`). `v11_config.txt` and `v11_params.yaml` (`roslaunch --dump-params`) record what the SCOT nodes got. `--inject` (only with `gt`) adds controlled position / velocity / dropout errors
 (`perturb_tracks.py`). Removed flags (`--start-mode time`, pre-roll, the planner tuning flags) exit 2; `--export-level det` and
 `--ref-path astar` are still accepted because old queue files carry them.
+
+### Queue generator (`study/make_queue.py`)
+
+`make_queue.py` writes the queue of the paper's full batch from `study/fb_cells.yaml` (cells, test seeds) through `make_scenes.py --args`, one line per
+scene and arm: `<prefix>-<cell>-s<seed>-<arm>-<date> <scene args> --export-level det --ref-path astar --vref 1.2 --lighting lit <arm args> --no-process`.
+Order: cells sorted by family and matrix cell, then the seeds round-robin over the cells (a partial batch stays balanced), per scene the arms in
+`--arms` order. Arms: `gt` (`--frontend gt --rec-rgb`), `scot` (`--frontend v11velrm`, no `--v11-arg` list: the SCOT parameters are the launch
+defaults of the SCOT tree), `dodt`, `dodtl`, `fapp`. `--date` is the end of every run id (never reuse one). Ablation rows (SCOT only, id
+`<prefix>-<cell>-s<seed>-<tag>-scot-<date>`): `--ablation box` = row 1 (`--v11-arg segfirst_tracker:=box --v11-arg segfirst_box_vel:=kf`, more
+switches with `--v11-arg K:=V`), `--ablation norematch` = row 3 (`--frontend v11velgeo`, the arm without the re-match block). The first token is the run suffix:
+`run_queue_arena_par.sh <tag> <queue-file>` turns it into the run id `q-<tag>-<suffix>`.
+`pytest study/test_make_queue.py` checks the output against the 2026-11-30 full-batch queue (1548 lines), the DODT-L baseline queue and both
+ablation queues, each with the old `--v11-arg` list removed.
+
+### Per-episode extras (`extras/`, run by `process_run.sh`)
+
+After the metrics, `process_run.sh` writes `<run-dir>/extras/` for full-batch runs: `coverage.json` (`fb_cov.py`: `cov_n`, `mov_n`, `fp_slots`,
+`slot_msgs`, `vis_movers`; every run), and for GT-front-end runs `dancetrack.json` (`dancetrack_difficulty.py`: A2 adjacent IoU, A3 relative-position
+switches, A4 occlusion) and `a1.json` (`a1_appearance.py`: A1, DINOv2 ViT-S/14 appearance similarity; needs the run recorded with `--rec-rgb`, the
+appearance venv `APPFEAT_VENV` mounted at `/venvs`, and a GPU or CPU torch). The scripts are the omen ones (`scratch/fb/fb_cov.py`,
+`dt_ws/.../dancetrack_difficulty.py`, `scratch/pl29/a1/a1_appearance.py`; A1 definition and provenance in the planning record
+`2026-12-02-harness-review/a1_provenance.md`), with `image_difficulty.py` (from branch `dtmetrics`) next to `dancetrack_difficulty.py`. Switch: `EXTRAS=auto`
+(default: on when the scene is under `scenes/fb`), `EXTRAS=1` (every run), `EXTRAS=0`; the container does not inherit host env, so write
+`EXTRAS=1 bash /scripts/process_run.sh /runs/<id>` as the job command to force it. A run whose metrics already exist still gets its missing extras
+(`FORCE=1` recomputes them). A failed step leaves its file missing and prints `WARNING: extras/<file> missing ... keep the bag`; extras need `raw.bag`
+and `csv/`, so they come before `CLEAN_RUN=1` deletes the bag (the cleanup does not check the extras: check the warning first).
+`pytest extras/test_extras.py` covers the shell wiring and `fb_cov.py`.
 
 Parallel runs: several containers run side by side (`SLOTS=N`, own ROS / Gazebo masters per container). N-up is not equivalent to 1-up
 (MPC solve time rises), so paper numbers run with `FORMAL=1` (1-up) and every run dir records `slots.txt`. `RENDER=gpu` renders the cameras

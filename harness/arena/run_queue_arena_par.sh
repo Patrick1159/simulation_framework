@@ -109,6 +109,7 @@ clean_run() {   # clean_run <run id> <suffix>
   local id=$1 sfx=${2%-retry1} R=$RUNS/$1 d rel
   d=$(ls -d "$R"/data/*/*/run_* 2>/dev/null | head -1)
   { [ -n "$d" ] && [ -f "$d/planning_metrics.json" ]; } || { log "clean $id: no planning_metrics.json, KEEP everything"; return; }
+  [ -f "$d/extras/INCOMPLETE" ] && { log "clean $id: extras incomplete (extras/INCOMPLETE), KEEP everything"; return; }
   rel=${d#$RUNS/}
   if [ -f "$d/inject.json" ]; then
     FG=1 "$LAUNCH" job "inj-$id" "source /opt/ros/noetic/setup.bash; /opt/arena_venv/bin/python3 /scripts/analysis/inj_check.py /runs/$rel /runs/$id/inj_check.json" >/dev/null 2>&1 \
