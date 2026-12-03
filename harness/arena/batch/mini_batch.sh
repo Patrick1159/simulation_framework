@@ -8,14 +8,14 @@
 #     --tag    suffix of the run ids (default the current time); --dry prints the commands only
 # Time: one episode takes about 100-115 s on the paper's machine (RTX 4070 laptop, RENDER=gpu; median of the batch, metrics included),
 # so the default (1 scene x 5 front ends) takes about 10 minutes and `--fe gt,scot` about 4.
-# Needs harness/scot.env, the built Arena workspace and both overlays (harness/build_overlays.sh), the assets (harness/fetch_assets.sh).
+# Needs harness/scot.env, the built Arena workspace and the overlay (harness/build_overlays.sh), the assets (harness/fetch_assets.sh).
 # Per episode: $RUNS_DIR/mini-<tag>-<scene>-<fe>/ with cmd.txt, run.log, data/... (bag + metrics) and episode/ (planning_metrics.json,
 # tracking_metrics.json, coverage.json). Like the batch (retry_rule.sh): a failure before GO with `FATAL: scene spawn failed` or a ROS transport error is retried once, nothing else; one simulation at
 # a time (flock on $RUNS_DIR/.gazebo_1up.lock), because parallel runs change the planner's solve time.
 set -uo pipefail
 B=$(cd "$(dirname "$(readlink -f "$0")")" && pwd); H=$(cd "$B/../.." && pwd)
 CFG=${SCOT_ENV:-$H/scot.env}; [ -f "$CFG" ] || { echo "missing $CFG (cp $H/scot.env.example $H/scot.env and edit)" >&2; exit 2; }
-. "$CFG"; export SF OVERLAY OVERLAY_V11 RUNS_DIR ARENA_WS ARENA_ROOT IMG RENDER SCOT_ENV=$CFG
+. "$CFG"; export SF SCOT_TREE OVERLAY RUNS_DIR ARENA_WS ARENA_ROOT IMG RENDER SCOT_ENV=$CFG
 NS=1; FES=gt,scot,dodt,dodtl,fapp; TAG=$(date +%Y%m%d%H%M); DRY=0
 while [ $# -gt 0 ]; do case "$1" in --scenes) NS=$2; shift 2;; --fe) FES=$2; shift 2;; --tag) TAG=$2; shift 2;; --dry) DRY=1; shift;;
   *) sed -n '2,9p' "$0"; exit 2;; esac; done

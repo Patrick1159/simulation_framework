@@ -199,6 +199,10 @@ def inspect(rd):
         if not o[k]:
             missing.append("recorded %s (docker command)" % k)
     rec = recorded_state(dd, rd) if dd else {}
+    ts = read(os.path.join(dd, "tree_state.txt")) if dd else None
+    if ts and re.match(r"sf \w+ scot \w+", ts):
+        # 2026-12-03 layout (one overlay, SCOT tree mounted at SCOT_TREE, tree_state `sf <sha> scot <sha>`): not handled by this tool yet
+        missing.append("support for the one-overlay layout of 2026-12-03 (SCOT_TREE; scot_debug_replay.py reads only the older two-overlay records)")
     if dd:
         for k, fn in (("sf", "tree_state.txt"), ("ov", "overlay_built_from.txt")):
             if not rec.get(k):

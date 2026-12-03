@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # overlay_stamp.sh <overlay dir>: print one hash of everything an overlay build compiles (build_overlay.sh writes it as `stamp:` in
 # BUILT_FROM.txt, arena_launch.sh recomputes it before every scot run and refuses to start on a mismatch).
-# Inputs: for every package linked under <overlay>/src/* (the package link is followed, symlinks inside a package are not descended) the files a catkin build reads: *.c *.cc *.cpp *.cxx *.h *.hh *.hpp *.cu
+# Inputs: for every package linked under <overlay>/src/* (framework packages in $SF and the SCOT tree's packages umap, scot_static in $SCOT_TREE;
+# the package link is followed, symlinks inside a package are not descended) the files a catkin build reads: *.c *.cc *.cpp *.cxx *.h *.hh *.hpp *.cu
 # CMakeLists.txt package.xml *.msg *.srv *.action *.cfg setup.py *.cmake; the generated acados solver sources (every file under
 # mpc_planner_solver/Solver and mpc_planner_solver/acados except the objects *.o *.so, which the build produces from them); and $SF/.planner_config
 # (SF from the environment). The solver generator writes its generation time into a comment line of two headers; that line is dropped before hashing. Python nodes are NOT inputs: they run live from the tree. The hash is over the sorted lines `sha256  <package>/<relative path>`.

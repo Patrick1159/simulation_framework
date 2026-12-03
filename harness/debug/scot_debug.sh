@@ -3,7 +3,7 @@
 #
 #   ./scot_debug.sh                                  run with debug.conf as it is
 #   ./scot_debug.sh --frontend gt --variant P2 --seed 1012 ...    any key of debug.conf: --kebab-case value (or --key=value); FRONTEND = v11velrm (SCOT, default) | v11velgeo | gt | dodt | dodtl | fapp
-#   Host paths (SF, OVERLAY, OVERLAY_V11, SCRIPTS, RUNS_DIR, VIDEOS_ROOT, IMG, RENDER, GPU_DISPLAY, TMUX_SESSION) come from harness/scot.env (or $SCOT_ENV), which is required.
+#   Host paths (SF, SCOT_TREE, OVERLAY, SCRIPTS, RUNS_DIR, VIDEOS_ROOT, IMG, RENDER, GPU_DISPLAY, TMUX_SESSION) come from harness/scot.env (or $SCOT_ENV), which is required.
 #   ./scot_debug.sh replay <batch run id|run dir> [--checkout]   re-run ONE batch run as it was (same scene.yaml / skins / seed, world, start mode, vref, ref path, pipeline, every arena_scot_run.sh argument parsed from its recorded
 #                                                    cmd.sh) with Gazebo GUI + RViz + videos; refuses when the code trees or overlays differ from the recorded revisions, --checkout makes git worktrees of them (alias: --from-run RUN)
 #   ./scot_debug.sh bag-replay <run-id|run dir> [--rate 0.5] [--start 10]   play a finished run's bag in RViz (no Gazebo; runs under RUNS_DIR / BATCH_RUNS)
@@ -41,6 +41,8 @@ CFGENV=${SCOT_ENV:-$HERE/../scot.env}
 [[ -f $CFGENV ]] || die "scot.env required: $CFGENV (cp harness/scot.env.example harness/scot.env and edit, or set SCOT_ENV)"
 # shellcheck disable=SC1090
 source "$CFGENV"
+[[ -z "${OVERLAY_V11:-}${SCOT_FE:-}" ]] || { echo "OVERLAY_V11 / SCOT_FE were removed on 2026-12-03 (one overlay, one SCOT tree): delete them from $CFGENV and set SCOT_TREE (see harness/scot.env.example)" >&2; exit 2; }
+SCOT_TREE=${SCOT_TREE:?SCOT_TREE (scot.env)}
 KEYS=$(grep -oE '^[A-Z][A-Z0-9_]*=' "$CONF" | tr -d '=')
 # shellcheck disable=SC1090
 source "$CONF"
@@ -53,7 +55,7 @@ while [[ $i -lt ${#OVR[@]} ]]; do
 done
 for b in VIDEOS GZ_GUI RVIZ KEEP_WINDOW; do [[ ${!b} == true || ${!b} == false ]] || die "$b must be true or false (got '${!b}')"; done
 case $FRONTEND in v11velrm|v11velgeo|gt|dodt|dodtl|fapp) ;; *) die "FRONTEND must be v11velrm | v11velgeo | gt | dodt | dodtl | fapp (got '$FRONTEND')";; esac
-# SCOT front end args: arena_scot_run.sh adds the paper batch's fixed list itself (V11_DEFAULT_ARGS there, the one source); EXTRA_ARGS can override one.
+# SCOT front end args: the launch defaults of umap/launch/arena_v11.launch in the SCOT tree (the one source); EXTRA_ARGS (--v11-arg K:=V) can override one.
 [[ $SCENE_MODE == pilot || $SCENE_MODE == gen || $SCENE_MODE == study ]] || die "SCENE_MODE must be pilot | gen | study"
 [[ $STUDY_SKINS == hc || $STUDY_SKINS == stock ]] || die "STUDY_SKINS must be hc | stock"
 [[ $RENDER == gpu || $RENDER == cpu ]] || die "RENDER must be gpu | cpu"
@@ -65,7 +67,7 @@ SESSION=${TMUX_SESSION:-scot}
 
 # ---------------------------------------------------------------- helpers
 run_env() {   # env assignments for arena_launch.sh
-  echo "SF=$SF OVERLAY=$OVERLAY SCRIPTS=$SCRIPTS OVERLAY_V11=$OVERLAY_V11 RENDER=$RENDER GPU_DISPLAY=$DISPLAY_HOST RUNS_DIR=$RUNS_DIR VIDEOS_ROOT=$VIDEOS_ROOT IMG=$IMG"
+  echo "SF=$SF SCOT_TREE=$SCOT_TREE OVERLAY=$OVERLAY SCRIPTS=$SCRIPTS RENDER=$RENDER GPU_DISPLAY=$DISPLAY_HOST RUNS_DIR=$RUNS_DIR VIDEOS_ROOT=$VIDEOS_ROOT IMG=$IMG"
 }
 win_id() { tmux list-windows -t $SESSION -F '#{window_id} #{window_name}' 2>/dev/null | awk -v n="$1" '$2==n{print $1; exit}'; }
 kill_win() { local w; w=$(win_id "$1"); [[ -n $w ]] && tmux kill-window -t "$w" 2>/dev/null; true; }
@@ -234,6 +236,7 @@ if [[ $SUB == replay ]]; then
   [[ $VIDEOS == true ]] || VIDEOS_NOTE="off (--videos false)"
   AL=$R_SCRIPTS/arena_launch.sh
   while IFS='=' read -r from to; do [[ -n $from && $R_SCRIPTS == "$from"* ]] && AL=$to${R_SCRIPTS#$from}/arena_launch.sh; done < <(tr ';' '\n' <<< "$REPLAY_MAP")
+  # OVERLAY_V11: runs recorded before 2026-12-03 (two overlays) replay with their own recorded harness, which reads it; scot_debug_replay.py refuses newer runs for now
   ENVV="SF=$R_SF OVERLAY=$R_OVERLAY SCRIPTS=$R_SCRIPTS OVERLAY_V11=$R_V11 RENDER=$RENDER GPU_DISPLAY=$DISPLAY_HOST RUNS_DIR=$RUNS_DIR VIDEOS_ROOT=$VIDEOS_ROOT IMG=$R_IMG FG=1"
   [[ $R_CPUSET == all ]] || ENVV+=" CPUSET=$R_CPUSET"
   cat <<EOT
@@ -342,7 +345,7 @@ front end   : $FRONTEND$([[ $FRONTEND == v11* ]] && echo "  (SCOT v1.1 args of t
 run         : vref $VREF  lighting $LIGHTING  start-mode progress  videos $VIDEOS
 display     : $DISPLAY_HOST  gzclient $GZ_GUI  rviz $RVIZ  render $RENDER
 run dir     : $RUNS_DIR/$1
-trees       : SF=$SF  OVERLAY=$OVERLAY  OVERLAY_V11=$OVERLAY_V11
+trees       : SF=$SF  SCOT_TREE=$SCOT_TREE  OVERLAY=$OVERLAY
 watch       : the Gazebo + RViz windows on $DISPLAY_HOST; log: tmux window '$1' (on the compute host: tmux attach -t scot)
 stop        : $0 stop $1
 ============================================

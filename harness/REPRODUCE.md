@@ -7,7 +7,7 @@ mini batch that reproduces a few episodes of the paper's batch in about ten minu
 What has been checked: the script syntax, the mini batch in dry-run mode, the mini batch summary on records of the paper's batch, and
 the asset downloads, which give files with the same sha256 as the ones the experiments used, and the skin
 installation from the published archive plus the rebuild of the gazebo_models meshes (complete tree identical to the experiments' by MD5). Not yet checked: building the images from
-the pinned Dockerfiles and the two overlays from this layout on a clean machine, and an actual run of the mini batch in this layout. The
+the pinned Dockerfiles and the overlay from this layout on a clean machine, and an actual run of the mini batch in this layout. The
 list at the end says what is open.
 
 Everything runs in two Docker images. The images hold dependencies only; the code, the Arena workspace, the built workspaces and the
@@ -19,9 +19,9 @@ git revision of every tree, the overlay build stamps and all overrides, so an ep
 ```bash
 git clone --recursive <this repo> simulation_framework && cd simulation_framework
 cp harness/scot.env.example harness/scot.env          # edit SCOT_ROOT (default ~/scot_repro) and, if needed, the other paths
-bash harness/fetch_trees.sh                            # DOA trees at the recorded commits + third-party repos + patches   (section 2)
+bash harness/fetch_trees.sh                            # SCOT tree at the recorded commit + third-party repos + patches     (section 2)
 # images (section 3), Arena workspace (section 4)
-bash harness/build_overlays.sh                         # solver generation + the two overlay workspaces                   (section 5)
+bash harness/build_overlays.sh                         # solver generation + the overlay workspace                         (section 5)
 bash harness/fetch_assets.sh                           # model weights and pedestrian skins, checked against harness/assets.sha256 (section 6)
 bash harness/arena/batch/mini_batch.sh                 # 1 scene x 5 front ends, about 10 minutes                       (section 7)
 ```
@@ -38,20 +38,19 @@ bash harness/arena/batch/mini_batch.sh                 # 1 scene x 5 front ends,
 
 | tree | path | revision | contents |
 |---|---|---|---|
-| this repository | `$SF` | release commit | harness, planner (T-MPC), bridges, ground-truth front end, baselines wiring (`src/bf_baselines`) |
-| DOA, v2 | `$SF/src/DOA` | `f75c233e` (`harness/trees.lock`) | static obstacle channel and the track messages every front end uses (package `umap`), `pointcloud_generator` |
-| DOA, SCOT front end | `$SCOT_FE` (default `$SF/scot_frontend`) | `16e1fbe1` (`harness/trees.lock`) | the paper's SCOT front end: segmentation-first tracker with re-match (also package `umap`) |
+| this repository | `$SF` | release commit | harness, planner (T-MPC), bridges, ground-truth front end, track messages (`frontend_msgs`), baselines wiring (`src/bf_baselines`, `pointcloud_generator`) |
+| SCOT | `$SCOT_TREE` (default `$SCOT_ROOT/SCOT`) | `harness/trees.lock` (line `scot`) | the method: SCOT front end (package `umap`, segmentation-first tracker with re-match; its parameters are the launch defaults of `umap/launch/arena_v11.launch`) and the static channel (package `scot_static`, node `umap_extract`) |
 | third-party | `$SF/src/{FAPP,onboard_detector,jackal_simulator,pedestrian_simulator,pedsim_original}` | `third_party_state/README.md` | FAPP, DODT and DODT-L (onboard_detector), robot and pedestrian simulators, with the recorded patches |
 | Arena-Rosnav 3.0 and 12 sibling repos | `$ARENA_WS/src` | `harness/arena/arena_pinned.repos` | simulator, task generator, worlds |
 
-`harness/fetch_trees.sh` checks out both DOA trees and then runs `harness/docker/fetch_third_party.sh`, which clones the third-party repos at
+`harness/fetch_trees.sh` checks out the SCOT tree and then runs `harness/docker/fetch_third_party.sh`, which clones the third-party repos at
 the recorded commits and applies `third_party_state/<name>.patch` and, for onboard_detector, `onboard_detector_params.patch` (DODT's
-hard-coded numbers and the YOLO device as parameters, defaults unchanged). The two `umap` packages share a name, so they are two
-checkouts and are built into two overlays (section 5).
+hard-coded numbers and the YOLO device as parameters, defaults unchanged). The packages of both trees are built into one overlay
+(section 5).
 
-All paths come from `harness/scot.env` (a copy of `scot.env.example`): `SF`, `SCOT_FE`, `ARENA_WS`, `OVERLAY`, `OVERLAY_V11`, `RUNS_DIR`,
-the asset dirs, `IMG`, `RENDER`. Variables set in the environment win over the file. Without the file the scripts use the lab layout
-under `~/SCOT`.
+All paths come from `harness/scot.env` (a copy of `scot.env.example`): `SF`, `SCOT_TREE`, `ARENA_WS`, `OVERLAY`, `RUNS_DIR`,
+the asset dirs, `IMG`, `RENDER`. Variables set in the environment win over the file. `OVERLAY_V11` and `SCOT_FE` (the separate SCOT
+overlay until 2026-12-03) are refused with exit 2.
 
 ## 3. Images
 
@@ -94,18 +93,15 @@ harness sets). Worlds, pedestrian skins and the robot model are installed by the
 bash $SF/harness/build_overlays.sh
 ```
 
-This links and builds two catkin workspaces on top of the Arena workspace:
+This links and builds one catkin workspace `$OVERLAY` (mounted at `/scot_ws`) on top of the Arena workspace: planner with the generated
+acados solver, bridges, adapter, ground-truth front end, `frontend_msgs`, the live baselines (`src/bf_baselines`, `onboard_detector`,
+`obj_state_msgs`, `pointcloud_generator`), and every package of the SCOT tree (`umap`, `scot_static`). Its `src/*` are symlinks into `$SF`
+and `$SCOT_TREE` (`harness/arena/link_overlay.sh`); both trees are mounted read-only at their host paths in the container.
 
-- `$OVERLAY` (mounted at `/scot_ws`): planner with the generated acados solver, bridges, static channel, ground-truth front end, and the
-  live baselines (`src/bf_baselines`, `onboard_detector`, `obj_state_msgs`, `pointcloud_generator`). Its `src/*` are symlinks into
-  `$SF` (`harness/arena/link_overlay.sh`).
-- `$OVERLAY_V11` (mounted at `/v11_ws`): the SCOT front end of `$SCOT_FE`. `arena_scot_run.sh` starts its nodes in a separate roslaunch that
-  sources this overlay on top.
-
-Each overlay records a stamp of its build inputs (C/C++ sources and headers, CMake and package files, message definitions, the generated
+The overlay records a stamp of its build inputs (C/C++ sources and headers, CMake and package files, message definitions, the generated
 solver sources, `.planner_config`; computed by `harness/arena/overlay_stamp.sh`) and what it was built from in `BUILT_FROM.txt`.
-`arena_launch.sh` compares the stamp with the trees before every episode and exits 2 without starting a container (`STALE_OVERLAY`) if
-they differ; Python and harness script edits do not change it. After a checkout that touches build inputs, rerun `build_overlays.sh`. `src/bf_baselines` copies FAPP's `mot_mapping` sources at configure time and
+`arena_launch.sh` compares the stamp with both trees before every episode and exits 2 without starting a container (`STALE_OVERLAY`) if
+they differ, and also when a package link points outside `$SF` and `$SCOT_TREE` (`OVERLAY_LINK`); Python and harness script edits do not change it. After a checkout that touches build inputs, rerun `build_overlays.sh`. `src/bf_baselines` copies FAPP's `mot_mapping` sources at configure time and
 applies `third_party_state/FAPP_rate.patch`, `FAPP_extent.patch` and `FAPP_age.patch` (switches `rate_correct` and `age_fix`, both on
 in the experiments); the patch checksums go to `build/bf_baselines/fapp_rate_applied.txt`.
 
@@ -147,7 +143,7 @@ The times are medians of the paper's batch on an RTX 4070 laptop with `RENDER=gp
 a pedestrian at a small margin. A single differing row is therefore not a failed reproduction; the full batch (section 8) averages
 over 387 scenes.
 
-One episode by hand (the same arguments; `--frontend gt|v11velrm|dodt|dodtl|fapp`, the SCOT arguments are in `mini_batch.sh`):
+One episode by hand (the same arguments; `--frontend gt|v11velrm|dodt|dodtl|fapp`; the SCOT parameters are the launch defaults of the SCOT tree):
 
 ```bash
 cd $SF/harness/arena
@@ -178,25 +174,26 @@ scripts are not part of this repository; this section describes them so that the
 ### What the batch ran, and how this layout differs
 
 The batch ran on a lab layout with several trees and overlay copies, because experiments continued while the baselines were being
-tuned. This repository folds them into one checkout plus the two DOA trees, and two overlays. The table lists what ran and why the
+tuned. This repository folds them into one checkout plus the SCOT tree, and one overlay. The table lists what ran and why the
 release layout runs the same code.
 
 | part | ran in the batch | in this layout | difference |
 |---|---|---|---|
 | host launcher, planner, bridges | `$SF` at `96492372` | release commit | the SCOT bridge (`v11_to_scotarray.py`) gained an optional mask radius. It is used only when the front end sets `TrackerDetail.radius`, and the paper's front end does not, so the output is unchanged (inferred from the code). |
 | harness inside the container (`/scripts`) | `harness/arena` at `b3f681f2` | release commit | the DODT-L front end was added, plus the comments and the path config of this guide |
-| v2 `umap` | DOA `f75c233e` | same | none |
-| `pointcloud_generator` | DOA `9fe4cf63` | DOA `f75c233e` | three script shebangs. FAPP starts one of the scripts (`camera_pose.py`, which republishes the camera pose from tf at 60 Hz); it ran under the image's conda Python 3.9 through a compatibility link and now runs under the system Python 3.8. Same rospy and tf code, so no effect on the numbers is expected (inferred). |
-| SCOT front end | DOA `ec537db4` (overlay built at `3fb22dfa`; the two differ only in two Python nodes that run from source) | DOA `16e1fbe1` | launch args for the 2026-12-02 segfirst tuning (`segfirst_*`, `ground_z_max`), empty by default so the nodes keep the batch values; real-recording config files; no bytecode |
+| static channel (`umap_extract`) | v2 `umap` of DOA `f75c233e` | `scot_static` of the SCOT tree | verbatim port (package and message names only); output equality to be checked on one replayed scene |
+| `pointcloud_generator` | DOA `9fe4cf63` | `src/pointcloud_generator` (copy of DOA `f75c233e`; built against the SCOT `umap` messages, whose `Obstacles` adds fields) | three script shebangs. FAPP starts one of the scripts (`camera_pose.py`, which republishes the camera pose from tf at 60 Hz); it ran under the image's conda Python 3.9 through a compatibility link and now runs under the system Python 3.8. Same rospy and tf code, so no effect on the numbers is expected (inferred). |
+| SCOT front end | DOA `ec537db4` (overlay built at `3fb22dfa`; the two differ only in two Python nodes that run from source) | SCOT tree (`trees.lock`; history from DOA `eb27e18`) | NOT the batch's configuration: V_MIN 3 -> 2 and the scaled mask floor (2026-12-03), plus the tuning launch args (empty by default); the SCOT rows of the main table are to be rerun |
+| ablation row 1 (box tracker) | DOA `2d743bba` | SCOT tree, `--v11-arg segfirst_tracker:=box` | a launch switch instead of an own tree |
 | FAPP, DODT | `src/bf_baselines` at `f670ccd2` | release commit | only the DODT-L launch, YOLO device and real-recording files, none used by FAPP or DODT |
 | DODT-L | `src/bf_baselines` at `e54226c1` + `frontend_dodtl.launch` of `5ac5b816`, YOLO on CUDA | release commit | none (XML comment fix included) |
-| overlays | GT and SCOT: main overlay + SCOT overlay; FAPP and DODT; DODT-L: copies of the main overlay with the baseline packages of the row above | one main overlay + SCOT overlay | layout only |
+| overlays | GT and SCOT: main overlay + SCOT overlay; FAPP and DODT; DODT-L: copies of the main overlay with the baseline packages of the row above | one overlay (framework + SCOT packages) | layout only |
 | images | `scot-arena:noetic` `428c8a7b87a0` on `scot:noetic` `c7228957c001` | rebuilt from the pinned Dockerfiles | to be checked against `harness/docker/lock/` |
 
 ## Before a public release
 
-1. Set the `src/DOA` submodule of the release commit to `f75c233e`. The two DOA commits are public since 2026-12-01 (branches
-   `paper/v2-umap` and `paper/scot-frontend`); `fetch_trees.sh` checks them out either way.
+1. Pin the SCOT commit of the release in `harness/trees.lock` (pushed to GitHub SCOT). The DOA commits of the batch stay public (branches
+   `paper/v2-umap` and `paper/scot-frontend`).
 2. On a clean machine: build both images, compare them with `harness/docker/lock/`, run the quick start, and compare the mini batch with
    `expected_mini.csv`.
 3. Fill the baseline rows of `expected_mini.csv` once the batch has run those episodes.

@@ -1,11 +1,9 @@
-# Source trees of the paper's experiments (2026-12-01). harness/fetch_trees.sh reads the lines that do not start with '#'.
-# columns: name  url  commit  path (relative to $SF; scot_fe also accepts $SCOT_FE)  role
-# The DOA repository holds both `umap` packages: the v2 package (static obstacle channel and the ScotTrack messages every front end
-# uses) and the SCOT front end of the paper (segmentation-first tracker with re-match). They share the package name, so they are two
-# checkouts and two overlays. Public branches: paper/v2-umap = f75c233e; paper/scot-frontend = 16e1fbe1 (2026-12-02: ec537db4 + segfirst tuning launch args, defaults unchanged);
-# paper/ablation-row1-boxtrack = 2d743bba (= 16e1fbe1 + boxtrack.py and the launch args segfirst_tracker / segfirst_box_vel), the tree of
-# ablation row 1 (box tracker instead of point tracking) only: every other arm runs scot_fe. Row 1 needs its own v1.1 overlay built from it
-# (SCOT_FE=$SF/scot_frontend_row1, OVERLAY_V11=<own dir>, harness/build_overlays.sh) and --v11-arg segfirst_tracker:=box.
-doa_v2   https://github.com/Patrick1159/DOA.git  f75c233e4848339f9648c6858c2fbdf0a2a7ef98  src/DOA        v2 umap (static channel, messages) + pointcloud_generator
-scot_fe  https://github.com/Patrick1159/DOA.git  16e1fbe1dff7e6cd7cf224cbec3516cfaae5053f  scot_frontend  SCOT front end of the paper
-scot_fe_row1  https://github.com/Patrick1159/DOA.git  2d743bba5ca000436633507392030f1086f9ed4b  scot_frontend_row1  SCOT front end of ablation row 1 (box tracker)
+# Source tree of the method (2026-12-03). harness/fetch_trees.sh reads the lines that do not start with '#'.
+# columns: name  url  commit  role
+# scot = the SCOT repository (the method: the SCOT front end, package `umap`, and the static channel, package `scot_static`), checked out at
+# $SCOT_TREE (harness/scot.env). Its packages are linked into the one overlay next to the framework's (harness/arena/link_overlay.sh).
+# The SCOT parameters are the launch defaults of that commit (umap/launch/arena_v11.launch); the framework adds only the per-arm config yaml,
+# crop_mode:=maskfill_letterbox for v11velrm, and `--v11-arg K:=V` overrides (ablation row 1 = --v11-arg segfirst_tracker:=box, no own tree).
+# Past runs (until 2026-12-03) used the DOA repository instead: v2 umap f75c233e (submodule src/DOA), SCOT front end 16e1fbe1 (paper/scot-frontend),
+# ablation row 1 2d743bba (paper/ablation-row1-boxtrack); their cmd.txt records those shas (see git history of this file).
+scot  https://github.com/Patrick1159/SCOT.git  ca47d212798162d54a08174ee844477c63f6116d  SCOT method: front end (umap) + static channel (scot_static)

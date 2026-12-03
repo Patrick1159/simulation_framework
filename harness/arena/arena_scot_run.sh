@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # arena_scot_run.sh: one closed-loop episode in Arena-Rosnav (Gazebo + scot_disc RGB-D, harness/arena/robots/scot_disc) with a scripted scene:
 # perception front end -> scot_to_tmpc adapter -> T-MPC -> safety gate. Runs INSIDE the scot-arena:noetic container (workspaces /ws = Arena,
-# /scot_ws = SCOT overlay, /v11_ws = SCOT front-end overlay, scripts /scripts), under xvfb (arena_launch.sh `scot` mode, which appends --out-root).
+# /scot_ws = the one overlay: framework packages + the SCOT tree's umap / scot_static, scripts /scripts), under xvfb (arena_launch.sh `scot` mode, which appends --out-root).
 #
 #   arena_scot_run.sh --frontend FE --scene /scripts/scenes/fb/<...>.yaml --map NAME --floor-z Z --duration S --seed N --start-mode progress \
 #       [--vref V] [--lighting lit] [--v11-arg K:=V ...] [--inject SPEC] [--videos] [--rec-depth] [--rec-rgb] [--no-process] [--dry-run] --out-root /runs/<id>/data
@@ -10,16 +10,19 @@
 #
 # --frontend gt|dodt|dodtl|fapp|v11velrm|v11velgeo (required): perception front end (scot_arena.launch frontend:=, frontends/frontend_<name>.launch).
 #   gt = camera-limited ground truth (gt_frontend.py); dodt / dodtl (DODT with its official YOLO learning module) / fapp = live baselines (src/bf_baselines);
-#   v11velrm = SCOT (umap/config/arena_v11_rematch.yaml + crop_mode:=maskfill_letterbox), v11velgeo = SCOT without re-match (arena_v11_geo.yaml); both with the
-#   fixed SCOT arguments of V11_DEFAULT_ARGS below (the one place of the SCOT front-end configuration; a `--v11-arg K:=V` after them overrides one).
+#   v11velrm = SCOT (umap/config/arena_v11_rematch.yaml + crop_mode:=maskfill_letterbox), v11velgeo = SCOT without re-match (arena_v11_geo.yaml); every other
+#   SCOT parameter is a launch default of umap/launch/arena_v11.launch at the SCOT tree's commit (the one place of the SCOT configuration; the framework
+#   passes only the topics, the K6 log dir, the arm's config yaml, the arm's crop_mode and the --v11-arg overrides).
 #   Every front end publishes frontend_msgs/ScotTrackArray on /frontend/tracks (recorded); the adapter exports each track deterministically.
 #   v11velrm / v11velgeo are the launch front end `v11`: frontend_v11.launch holds only the bridge v11_to_scotarray.py (/v11/rematch/tracker_details ->
-#   /frontend/tracks); the SCOT nodes (umap/launch/arena_v11.launch of the overlay /v11_ws, namespace /v11; its `umap` package has the same name as the
-#   v2 one of /scot_ws) run in a separate roslaunch in a subshell that sources /v11_ws on top, started as soon as /clock exists, stopped with SIGINT
+#   /frontend/tracks); the SCOT nodes (umap/launch/arena_v11.launch, namespace /v11) run in a separate roslaunch, started as soon as /clock exists, stopped with SIGINT
 #   before the teardown so the K6 logs (<run dir>/kf_log/) flush. Readiness: /scot/perception_ok AND the CLIP node's "ParaClipNode node is running"
 #   line in roslaunch_v11.log. Extra recorded topics: /v11/rematch/tracker_details, /v11/umap/3D_bounding_boxes.
 #   Written to frontend.txt (the --frontend value), frontend_variant.txt (gt | dodt | dodt_l | fapp | scot_v11velrm | scot_v11velgeo), planning_metrics.json.
-# --v11-arg K:=V (repeatable): one extra roslaunch argument for arena_v11.launch; the whole argument list is recorded in v11_config.txt.
+# --v11-arg K:=V (repeatable): one extra roslaunch argument for arena_v11.launch (ablation row 1 = --v11-arg segfirst_tracker:=box). Recorded: v11_config.txt
+#   (the config yaml, the SCOT sha and the whole roslaunch argument list) and v11_params.yaml (`roslaunch --dump-params` with exactly those arguments: every
+#   parameter the SCOT nodes get, launch defaults included; fatal when the launch does not resolve).
+# Provenance of every run: tree_state.txt (`sf <sha> scot <sha>` + porcelain of both trees), overlay_built_from.txt (the overlay's BUILT_FROM.txt).
 # The reference path is A* (the only one): A* on the KNOWN static map (Arena occupancy map + the footprints of
 #   the scene's spawned static clutter; robot radius inflation + clearance cost, arena_astar_path.py), computed ONCE before Arena is launched,
 #   identical for every front end, no replanning; arena_trigger.py publishes the stored path at GO. Run dir: ref_path_dense.csv, ref_path_points.csv
@@ -51,7 +54,7 @@
 # Planner settings: planner_params.py reads robot_radius, obstacle_radius, risk, max_obstacles, integrator_step (settings.yaml), v_max (T-MPC solver
 # model), the largest scripted pedestrian speed (scene generator) and the scene's smallest pedestrian radius, and derives the adapter's margin delta;
 # it fails when a value cannot be found. They are passed to scot_arena.launch, which has no defaults for them.
-# Static channel (every front end): v2 umap_extract non-ground/ground clouds -> costmap_2d -> DecompUtil half-spaces in the planner. Robot: Arena entity
+# Static channel (every front end): scot_static/umap_extract (SCOT tree; verbatim port of the v2 node) non-ground/ground clouds -> costmap_2d -> DecompUtil half-spaces in the planner. Robot: Arena entity
 # `scot_disc` (disc R 0.25 m, RGB-D at x 0.18 m / z 0.55 m), installed by install_robot.sh. Arena's task generator is the patched event-driven one
 # (install_tg_patch.sh, applied once when the workspace is built, SCOT_TG_EVENT_START=1; a run on an unpatched workspace is fatal). Teardown: close the bag (SIGINT, wait), then SIGKILL the process tree.
 # Timing: phase_times.json (epoch seconds per phase) and metrics_args.txt (the arena_metrics.py arguments, for process_run.sh / post_queue.sh).
@@ -77,10 +80,9 @@ while [[ $# -gt 0 ]]; do case "$1" in
 case "$FRONTEND" in gt|dodt|dodtl|fapp|v11velrm|v11velgeo) ;; "") echo "--frontend is required (gt|dodt|dodtl|fapp|v11velrm|v11velgeo)" >&2; exit 2;;
   *) echo "--frontend must be gt|dodt|dodtl|fapp|v11velrm|v11velgeo (got $FRONTEND)" >&2; exit 2;; esac
 FRONTEND_NAME=$FRONTEND
-# the fixed SCOT front-end arguments of arena_v11.launch (the paper's configuration): the ONE place; the whole list is written to v11_config.txt
-V11_DEFAULT_ARGS="frontend:=segfirst dyntest_confirm_m:=1 dyntest_confirm_n:=1 legacy_dyntest:=true appearance_backbone:=dinov2_vits14 legacy_udepth_thresh:=false umap_visualize:=false masktrack_diag_dump:=false"
+# SCOT arguments: the launch defaults of arena_v11.launch (SCOT tree) + the arm's (config yaml, crop_mode) + --v11-arg; the whole list goes to v11_config.txt
 V11_LARGS=""
-case "$FRONTEND" in v11velgeo) FRONTEND=v11; V11_CONFIG=arena_v11_geo.yaml; V11_LARGS=" $V11_DEFAULT_ARGS$V11_USER_ARGS";; v11velrm) FRONTEND=v11; V11_CONFIG=arena_v11_rematch.yaml; V11_LARGS=" $V11_DEFAULT_ARGS$V11_USER_ARGS crop_mode:=maskfill_letterbox";; esac   # FRONTEND = the launch front end (frontends/frontend_<name>.launch); FRONTEND_NAME = what the user asked for
+case "$FRONTEND" in v11velgeo) FRONTEND=v11; V11_CONFIG=arena_v11_geo.yaml; V11_LARGS="$V11_USER_ARGS";; v11velrm) FRONTEND=v11; V11_CONFIG=arena_v11_rematch.yaml; V11_LARGS="$V11_USER_ARGS crop_mode:=maskfill_letterbox";; esac   # FRONTEND = the launch front end (frontends/frontend_<name>.launch); FRONTEND_NAME = what the user asked for
 case "$FRONTEND" in gt) FE_VARIANT=gt;; dodt) FE_VARIANT=dodt;; dodtl) FE_VARIANT=dodt_l;; fapp) FE_VARIANT=fapp;; v11) FE_VARIANT=scot_$FRONTEND_NAME;; esac   # scot_v11velrm | scot_v11velgeo
 [[ -z "$INJECT" || "$FRONTEND" == gt ]] || { echo "--inject needs --frontend gt (got $FRONTEND_NAME)" >&2; exit 2; }
 [[ -n "$INJECT" ]] && export GT_OUTPUT_TOPIC=/frontend/tracks_raw   # --inject: the oracle publishes on /frontend/tracks_raw, perturb_tracks.py on /frontend/tracks
@@ -136,11 +138,11 @@ if [[ -f $SD/skins/install_skins.sh ]]; then
 fi
 SCENE_NODE_ARGS=(_scenario:=$SCENE)
 if [[ $DRY_RUN == 1 ]]; then log "dry run: $RUN_DIR (map $MAP, world $WORLD); nothing launched"; exit 0; fi
-# what ran: the overlay is built from the simulation_framework tree mounted at $SF (symlinks), record both
-SF=${SF:?SF not set (start via arena_launch.sh)}
+# what ran: the overlay is built from the simulation_framework tree ($SF) and the SCOT tree ($SCOT_TREE), both mounted at their host paths (symlinks); record them
+SF=${SF:?SF not set (start via arena_launch.sh)}; SCOT_TREE=${SCOT_TREE:?SCOT_TREE not set (start via arena_launch.sh)}
 cat $SF/.planner_config > "$RUN_DIR/planner.txt" 2>/dev/null || echo unknown > "$RUN_DIR/planner.txt"
 cp /scot_ws/BUILT_FROM.txt "$RUN_DIR/overlay_built_from.txt" 2>/dev/null || echo MISSING > "$RUN_DIR/overlay_built_from.txt"
-{ echo "sf $(git -C $SF rev-parse HEAD) doa $(git -C $SF/src/DOA rev-parse HEAD)"; echo "porcelain:"; git -C $SF status --porcelain; git -C $SF/src/DOA status --porcelain; } > "$RUN_DIR/tree_state.txt" 2>&1
+{ echo "sf $(git -C $SF rev-parse HEAD) scot $(git -C $SCOT_TREE rev-parse HEAD)"; echo "scot_tree $SCOT_TREE"; echo "porcelain sf:"; git -C $SF status --porcelain; echo "porcelain scot:"; git -C $SCOT_TREE status --porcelain; } > "$RUN_DIR/tree_state.txt" 2>&1
 # planner settings the adapter mirrors (the planner reads CONFIG from settings.yaml, the adapter reads ROS params), from the same tree: planner_params.py
 # (fails when a value cannot be found). Margin delta [m] (scot_bridge.chord_margin, added by scot_to_tmpc.py to every exported obstacle radius):
 # R = robot_radius + smallest pedestrian radius of the scene, v_c = v_max + largest scripted pedestrian speed, dt = integrator_step. The adapter derives the
@@ -150,14 +152,18 @@ eval "$PP"   # YAML_VREF RISK MAXOBS VMAX ROBOT_R OBS_R DT V_PED_MAX R_PED MARGI
 echo "$PP" > "$RUN_DIR/planner_params.txt"
 if [[ -n "$VREF" ]]; then echo "$VREF" > "$RUN_DIR/vref.txt"; echo "override $VREF (yaml $YAML_VREF)" >> "$RUN_DIR/vref.txt"; else echo "$YAML_VREF" > "$RUN_DIR/vref.txt"; echo "yaml $YAML_VREF" >> "$RUN_DIR/vref.txt"; fi
 echo "robot_radius=$ROBOT_R obstacle_radius_planner=$OBS_R (settings.yaml, used only for an exported obstacle without its own radius) margin_delta=$MARGIN_DELTA (added by scot_to_tmpc.py to every exported obstacle radius); metrics: robot_radius from here, GT pedestrian radius from the scene yaml" > "$RUN_DIR/radii.txt"
-if [[ $FRONTEND == v11 ]]; then   # the v1.1 overlay (OVERLAY_V11 of arena_launch.sh, mounted at /v11_ws, built from the v1.1 DOA tree)
-  [[ -f /v11_ws/devel/setup.bash ]] || { echo "--frontend v11 needs the v1.1 overlay at /v11_ws (arena_launch.sh with OVERLAY_V11=<overlay>, built with OV=/v11_ws build_overlay.sh)" >&2; exit 2; }
-  cp /v11_ws/BUILT_FROM.txt "$RUN_DIR/v11_overlay_built_from.txt" 2>/dev/null || echo MISSING > "$RUN_DIR/v11_overlay_built_from.txt"
-  V11_UMAP=$(readlink -f /v11_ws/src/umap)
-  { echo "v11 umap $V11_UMAP"; git -C "$V11_UMAP" rev-parse HEAD 2>&1; git -C "$V11_UMAP" status --porcelain 2>&1; } > "$RUN_DIR/v11_tree_state.txt"
-  cp "$V11_UMAP/config/$V11_CONFIG" "$RUN_DIR/"   # the SCOT tracker configuration of this run (not in git: lives in the SCOT front-end tree)
+V11_ARGS=()
+if [[ $FRONTEND == v11 ]]; then   # the SCOT front end: package umap of the one overlay (link into the SCOT tree)
+  V11_UMAP=$(readlink -f /scot_ws/src/umap)
+  [[ $V11_UMAP == "$SCOT_TREE"/* && -f $V11_UMAP/launch/arena_v11.launch ]] || { echo "--frontend v11 needs the SCOT front end in the overlay (/scot_ws/src/umap -> $SCOT_TREE/src/umap, got '$V11_UMAP'); build_overlays.sh" >&2; exit 2; }
+  cp "$V11_UMAP/config/$V11_CONFIG" "$RUN_DIR/"   # the SCOT tracker configuration of this run (a copy; it lives in the SCOT tree)
   mkdir -p "$RUN_DIR/kf_log"
-  echo "v11 config $V11_CONFIG frontend $FRONTEND_NAME extra_launch_args=$V11_LARGS" > "$RUN_DIR/v11_config.txt"
+  # shellcheck disable=SC2206
+  V11_ARGS=(config:=$V11_CONFIG depth_topic:=/scot_disc/rgbd/depth/image_raw rgb_topic:=/scot_disc/rgbd/rgb/image_raw kf_log_dir:=$RUN_DIR/kf_log $V11_LARGS)
+  echo "v11 config $V11_CONFIG frontend $FRONTEND_NAME scot $(git -C $SCOT_TREE rev-parse HEAD) (other SCOT parameters: launch defaults of umap/launch/arena_v11.launch at that commit) roslaunch_args=${V11_ARGS[*]}" > "$RUN_DIR/v11_config.txt"
+  roslaunch --dump-params umap arena_v11.launch "${V11_ARGS[@]}" > "$RUN_DIR/v11_params.yaml" 2> "$RUN_DIR/v11_params.err" \
+    || { cat "$RUN_DIR/v11_params.err" >&2; echo "roslaunch --dump-params umap arena_v11.launch ${V11_ARGS[*]} failed (bad --v11-arg?)" >&2; exit 2; }
+  [[ -s "$RUN_DIR/v11_params.err" ]] || rm -f "$RUN_DIR/v11_params.err"
 fi
 cp -r /scripts/robots/scot_disc "$RUN_DIR/robot_entity"   # the debug replay (debug/scot_debug_replay.py) reads it
 
@@ -227,14 +233,13 @@ cleanup() {
 trap cleanup EXIT
 STACK_ARGS=(vref:="$VREF" risk:=$RISK max_obstacles:=$MAXOBS v_max:=$VMAX r_robot:=$ROBOT_R r_obstacle:=$OBS_R dt:=$DT r_ped:=$R_PED v_ped_max:=$V_PED_MAX
   scene:=$RUN_DIR/scene.yaml static_map_dir:=$RUN_DIR/static_map clutter_csv:=$RUN_DIR/clutter.csv)
-# SCOT v1.1 nodes (frontend v11): own roslaunch, in a subshell that puts the v1.1 overlay (its `umap` shadows the v2 one) in front. Started as soon as /clock exists (the
+# SCOT nodes (frontend v11): own roslaunch (the overlay of the whole run; its own process so it starts early and stops first). Started as soon as /clock exists (the
 # CLIP worker is the slow loader), in parallel with Arena's bring-up. K6 logs -> $RUN_DIR/kf_log (gzip CSV, written at the node's shutdown).
 maybe_start_v11() {
   [[ $FRONTEND == v11 && -z "$V11_PID" ]] || return 0
   rostopic list 2>/dev/null | grep -q '^/clock$' || return 0
-  ( set +u; source /v11_ws/devel/setup.bash
-    export PYTHONUNBUFFERED=1
-    exec roslaunch umap arena_v11.launch config:=$V11_CONFIG depth_topic:=/scot_disc/rgbd/depth/image_raw rgb_topic:=/scot_disc/rgbd/rgb/image_raw kf_log_dir:=$RUN_DIR/kf_log use_appearance:=true legacy_velmeas:=true masktrack_fixed_frame:=odom $V11_LARGS ) > "$RUN_DIR/roslaunch_v11.log" 2>&1 &
+  ( export PYTHONUNBUFFERED=1
+    exec roslaunch umap arena_v11.launch "${V11_ARGS[@]}" ) > "$RUN_DIR/roslaunch_v11.log" 2>&1 &
   V11_PID=$!; PIDS+=($V11_PID); mark v11_launched; log "SCOT v1.1 nodes launched (pid $V11_PID, namespace /v11), parallel to Arena's bring-up"
 }
 VID_PIDS=()

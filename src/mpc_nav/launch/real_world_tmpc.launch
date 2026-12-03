@@ -63,10 +63,12 @@
        DOA PERCEPTION PIPELINE
        ################################################################## -->
 
-  <!-- 1. UMAP: RGB-D -> detection + segmentation -->
-  <rosparam command="load" file="$(find umap)/config/simulation.yaml" />
+  <!-- 1. UMAP: RGB-D -> detection + segmentation (static channel node of the SCOT tree: scot_static = verbatim port of the v2 umap_extract).
+       NOTE 2026-12-03: steps 2-4 were nodes of the v2 `umap` package (DOA f75c233, retired); `umap` is now the SCOT front end, whose nodes of the
+       same names are the later v1.1 line. This legacy real-robot launch has not been run since; check before use. -->
+  <rosparam command="load" file="$(find scot_static)/config/simulation.yaml" />
 
-  <node pkg="umap" type="umap_extract" name="umap_node" output="screen">
+  <node pkg="scot_static" type="umap_extract" name="umap_node" output="screen">
     <remap from="/camera/aligned_depth_to_color/image_raw" to="$(arg aligned_depth_topic)"/>
     <remap from="/camera/color/image_raw" to="$(arg rgb_topic)"/>
   </node>

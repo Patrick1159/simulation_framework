@@ -1,14 +1,15 @@
 <?xml version="1.0"?>
-<!-- Closed loop on top of a running Arena (Gazebo + scot_disc + RGB-D): U-depth detection (umap_extract, every front end) ->
+<!-- Closed loop on top of a running Arena (Gazebo + scot_disc + RGB-D): U-depth detection (scot_static/umap_extract, every front end) ->
      perception FRONT END -> scot_to_tmpc -> T-MPC -> safety_gate -> /scot_disc/cmd_vel. Started by arena_scot_run.sh after Arena is up.
      frontend:=gt|dodt|dodtl|fapp|v11 (required) selects frontends/frontend_<frontend>.launch (/scripts/frontends/ = harness/arena/frontends/):
        gt    gt_frontend.py (simulator pedestrian states, FOV/depth gate)
        dodt, dodtl, fapp  live baselines (src/bf_baselines)
        v11   SCOT: only the bridge v11_to_scotarray.py is included here (/v11/rematch/tracker_details -> /frontend/tracks); the SCOT nodes
-             (umap/arena_v11.launch of the overlay /v11_ws, namespace /v11) are started by arena_scot_run.sh in their own roslaunch.
+             (umap/arena_v11.launch of the SCOT tree, namespace /v11) are started by arena_scot_run.sh in their own roslaunch.
      Every front end publishes frontend_msgs/ScotTrackArray on /frontend/tracks; the adapter exports each track deterministically (constant velocity, no uncertainty). Contract of every
      frontend_<name>.launch: declares the arg floor_z (z of the floor in odom; arena_scot_run.sh takes it from the odom z at the start).
-     Common part (all front ends): umap_extract (detector + static cloud), adapter, static channel, safety gate, planner.
+     Common part (all front ends): umap_extract of the SCOT tree's package scot_static (verbatim port of the v2 node: detector + static cloud), adapter,
+     static channel, safety gate, planner.
      The planner settings the adapter mirrors (risk ... v_ped_max) have NO defaults: arena_scot_run.sh passes them from planner_params.py
      (settings.yaml, solver model, scene generator, scene), and roslaunch fails when one is missing. -->
 <launch>
@@ -30,10 +31,10 @@
   <arg name="scene" default=""/>   <!-- scene yaml path (arena_scot_run.sh passes $RUN_DIR/scene.yaml): the GT front end reads the agent sizes/radii from it (/scot_arena/scene_yaml) -->
   <arg name="vref" default=""/>   <!-- planner reference velocity override [m/s]; empty = settings.yaml value -->
 
-  <rosparam command="load" file="$(find umap)/config/simulation.yaml"/>
+  <rosparam command="load" file="$(find scot_static)/config/simulation.yaml"/>
   <rosparam command="load" file="/scripts/arena_perception.yaml"/>
   <param name="/scot_arena/scene_yaml" value="$(arg scene)"/>
-  <node pkg="umap" type="umap_extract" name="umap_node" output="screen">
+  <node pkg="scot_static" type="umap_extract" name="umap_node" output="screen">
     <remap from="/camera/aligned_depth_to_color/image_raw" to="$(arg depth_topic)"/>
     <remap from="/camera/color/image_raw" to="$(arg rgb_topic)"/>
   </node>

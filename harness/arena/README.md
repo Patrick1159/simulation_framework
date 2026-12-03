@@ -6,7 +6,7 @@ records a bag and computes the metrics. The data path is the same for every perc
 
 ```
 front end -> /frontend/tracks (frontend_msgs/ScotTrackArray) -> scot_to_tmpc.py adapter -> /doa_obstacles_tmpc -> T-MPC -> safety_gate.py -> cmd_vel
-depth -> v2 umap non-ground / ground clouds -> static_points_filter.py -> costmap_2d -> DecompUtil half-spaces in T-MPC   (static channel)
+depth -> scot_static/umap_extract non-ground / ground clouds -> static_points_filter.py -> costmap_2d -> DecompUtil half-spaces in T-MPC   (static channel)
 ```
 
 The reference for every flag and output is the header of the script named below; this file says how the pieces fit together.
@@ -36,9 +36,11 @@ gt-s3 --frontend gt --scene /scripts/scenes/fb/base-M2I10boxlowS1/study1_M2_I10b
 ```
 
 Front ends (`--frontend`): `gt` (camera-limited ground truth, `src/mpc_nav/scripts/gt_frontend.py`), `dodt`, `dodtl` (DODT with its YOLO
-module), `fapp` (`src/bf_baselines`), `v11velrm` (SCOT) and `v11velgeo` (SCOT without re-match). SCOT runs from its own overlay
-(`OVERLAY_V11`, the tree `scot_fe` of `harness/trees.lock`); its fixed arguments are `V11_DEFAULT_ARGS` in `arena_scot_run.sh`, and a
-`--v11-arg K:=V` overrides one (ablation rows). `--inject` (only with `gt`) adds controlled position / velocity / dropout errors
+module), `fapp` (`src/bf_baselines`), `v11velrm` (SCOT) and `v11velgeo` (SCOT without re-match). The method comes from the SCOT tree (`SCOT_TREE`,
+the commit of `harness/trees.lock`), whose packages (`umap` = front end, `scot_static` = static channel) are built into the one overlay
+next to the framework's. The SCOT parameters are the launch defaults of `umap/launch/arena_v11.launch` at that commit; the harness adds
+only the arm's config yaml (and `crop_mode:=maskfill_letterbox` for `v11velrm`), and a `--v11-arg K:=V` overrides one (ablation rows;
+row 1 = `segfirst_tracker:=box`). `v11_config.txt` and `v11_params.yaml` (`roslaunch --dump-params`) record what the SCOT nodes got. `--inject` (only with `gt`) adds controlled position / velocity / dropout errors
 (`perturb_tracks.py`). Removed flags (`--start-mode time`, pre-roll, the planner tuning flags) exit 2; `--export-level det` and
 `--ref-path astar` are still accepted because old queue files carry them.
 
@@ -109,4 +111,4 @@ the world dir, the pinned Arena dirs are never edited.
 | `analysis/` | `inj_check.py` (error-injection check), `radius_check.py`, `extract_depth.py` |
 | `batch/` | the mini batch and its expected values |
 | `build_ws.sh`, `fetch_ws.sh`, `arena_pinned.repos`, `patches/`, `install_tg_patch.sh` | the Arena workspace (`REPRODUCE.md` section 4) |
-| `build_overlay.sh`, `link_overlay.sh`, `overlay_stamp.sh` | the two overlays and their build stamp (`../build_overlays.sh`) |
+| `build_overlay.sh`, `link_overlay.sh`, `overlay_stamp.sh` | the overlay (framework + SCOT packages) and its build stamp (`../build_overlays.sh`) |

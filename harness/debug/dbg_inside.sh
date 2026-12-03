@@ -6,7 +6,7 @@ MODE=$1; STAGE=$2
 set +u
 source /opt/ros/noetic/setup.bash
 source /scot_ws/devel/setup.bash 2>/dev/null
-[ -f /v11_ws/devel/setup.bash ] && source /v11_ws/devel/setup.bash 2>/dev/null
+[ -f /v11_ws/devel/setup.bash ] && source /v11_ws/devel/setup.bash 2>/dev/null   # replays of runs recorded before 2026-12-03 (two overlays); since then /scot_ws holds the SCOT packages
 export PYTHONUNBUFFERED=1 DISABLE_ROS1_EOL_WARNINGS=1
 log() { printf '[dbg_inside %s] %s\n' "$(date +%T)" "$*" >> "$STAGE/dbg_inside.log"; }
 

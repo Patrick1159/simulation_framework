@@ -2,11 +2,11 @@
 
 一条命令起完整闭环(Gazebo、感知前端、SCOT 跟踪、T-MPC), 可选 Gazebo 窗口、RViz 窗口和视频。这是定性辅助工具, 不替代批量实验: debug run 写在 `RUNS_DIR` 下以 `dbg-` 开头的目录, 不要拿它的数字当结果。
 
-主机路径(`SF`、`OVERLAY`、`OVERLAY_V11`、`SCRIPTS`、`RUNS_DIR`、`VIDEOS_ROOT`、`IMG`、`RENDER`、`GPU_DISPLAY`、`TMUX_SESSION`)全部来自 `harness/scot.env`(或 `$SCOT_ENV`), 这个文件必须存在, 启动器不再有任何机器相关的默认路径。其余参数的默认值和取值范围在 `debug.conf` 里, 每个 key 一行注释。
+主机路径(`SF`、`SCOT_TREE`、`OVERLAY`、`SCRIPTS`、`RUNS_DIR`、`VIDEOS_ROOT`、`IMG`、`RENDER`、`GPU_DISPLAY`、`TMUX_SESSION`)全部来自 `harness/scot.env`(或 `$SCOT_ENV`), 这个文件必须存在, 启动器不再有任何机器相关的默认路径。其余参数的默认值和取值范围在 `debug.conf` 里, 每个 key 一行注释。
 
 ## 前端
 
-`--frontend` 取论文用的几个前端, 参数和批量跑一致(SCOT 的固定 V11 参数只在 `harness/arena/arena_scot_run.sh` 的 `V11_DEFAULT_ARGS` 一处):
+`--frontend` 取论文用的几个前端, 参数和批量跑一致(SCOT 的参数只在 SCOT 仓库 `umap/launch/arena_v11.launch` 的默认值一处):
 
 ```bash
 ./scot_debug.sh --frontend v11velrm          # SCOT (默认): 带批量跑的 V11 参数 (segfirst, confirm 1-of-1, dinov2_vits14 ...)
