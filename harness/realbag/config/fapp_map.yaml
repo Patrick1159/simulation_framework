@@ -1,0 +1,8 @@
+# Real-bag FAPP arm, default mot_mapping override (BF_MAP_EXTRA of the replay; loaded into /mapping_node after
+# src/bf_baselines/config/fapp_mapping_arena.yaml). Verbatim copy of omen ~/SCOT/scratch/rb30/sweep/f2.yaml = the frozen FAPP tracker
+# setting chosen on the dev bag (age-fixed FAPP sweep rbswx-f*, 2026-11-30). Used together with fapp_pcgen.yaml (p11) in the frozen FAPP
+# test runs rbbl5-fappfe-<bag>-20261130 and the dev run rbswp-p11-dev-20261130 (IDF1 0.223). The Arena arm has the same value as the
+# thresh_dist default of src/bf_baselines/launch/fapp_live.launch (test_configs.py).
+detection:
+  thresh_dist: 0.04
+  thresh_var: 3.0

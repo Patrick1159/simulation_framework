@@ -1,0 +1,13 @@
+# Real-bag DODT-L arm, default override (BF_DODT_EXTRA of the replay, pass dodtl = dodt_realbag.launch yolo:=true; YOLO conf 0.65 and
+# device cpu = the launch defaults). Verbatim copy of omen ~/SCOT/scratch/rb30/sweep_dodt3/m4.yaml = the frozen DODT-L chosen on the dev
+# bag (round 3, user decision 1b: own base without the 4 m depth cut; dev runs rbswd3l-m4 / m4b-dev-20261130 IDF1 0.2918 / 0.2927, test-bag
+# runs rbdtl-m4-<bag>-20261201). Same values as src/bf_baselines/config/dodtl_frozen.yaml plus ground_height 0.30 (test_configs.py).
+# m4: DODT-L on base e2 (d8 + ground 0.30), 2026-12-01
+constrain_size: false
+dynamic_velocity_threshold: 0.10
+dynamic_voting_threshold: 0.5
+voxel_occupied_thresh: 5
+dbscan_min_points_cluster: 5
+dbscan_search_range_epsilon: 0.25
+ground_height: 0.30
+yolo_overwrite_distance: 5.0

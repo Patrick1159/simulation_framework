@@ -62,6 +62,8 @@ FW=${FASTSAM_WEIGHTS:?FASTSAM_WEIGHTS (scot.env)}; [ -d "$FW" ] && SCOTOPT="$SCO
 AV=${APPFEAT_VENV:?APPFEAT_VENV (scot.env)}; [ -d "$AV" ] && SCOTOPT="$SCOTOPT -v $AV:/venvs:ro"
 # skin meshes (not in git): host $SKINS_DIR -> /assets/skins read-only (skins/install_skins.sh); only when the dir exists (docker -v would create it as root)
 SK=${SKINS_DIR:?SKINS_DIR (scot.env)}; ASSETOPT=""; [ -d "$SK" ] && ASSETOPT="-v $SK:/assets/skins:ro"
+# real-robot bags (harness/realbag): host $REALBAG_DIR (<bag>.bag + gt/) -> /bags read-only; only when set and the dir exists
+RB=${REALBAG_DIR:-}; [ -n "$RB" ] && [ -d "$RB" ] && ASSETOPT="$ASSETOPT -v $RB:/bags:ro"
 # container scratch next to the runs (see the header)
 TMPOPT=""; TMPD=""
 if [ "$MODE" != host ]; then
@@ -93,7 +95,7 @@ SCOT_LOCK=$(awk '$1=="scot"{print $3}' $SF/harness/trees.lock 2>/dev/null)
   echo "--- git status --porcelain (simulation_framework tree, the code that is built and run)"; git -C $SF status --porcelain 2>/dev/null; echo "--- git status --porcelain (SCOT tree)"; git -C $SCOT_TREE status --porcelain 2>/dev/null;
   echo "runs_dir: $RUNS_DIR (run dir $L; container /runs)"; [ -n "$TMPD" ] && echo "container scratch (/tmp, ~/.gazebo, ~/.ros): $TMPD (removed after the run)";
   [ -n "$VIDOPT" ] && echo "videos: $VIDEOS_ROOT/$R/{overview,robot}.mp4 (+ .csv frame/sim time; run dir videos.txt)";
-  echo "overrides: SF=$SF OVERLAY=$OVERLAY SCRIPTS=$SCRIPTS CPUSET=${CPUSET:-all} FG=${FG:-0} RENDER=$RENDER IMG=$IMG SCOT_TREE=$SCOT_TREE";
+  echo "overrides: SF=$SF OVERLAY=$OVERLAY SCRIPTS=$SCRIPTS CPUSET=${CPUSET:-all} FG=${FG:-0} RENDER=$RENDER IMG=$IMG SCOT_TREE=$SCOT_TREE REALBAG_DIR=${REALBAG_DIR:-}";
   echo "--- overlay BUILT_FROM.txt (what the overlay binaries were built from)"; cat $OVERLAY/BUILT_FROM.txt 2>/dev/null || echo "MISSING";
   echo "--- harness = $SF/harness at the sf sha above (/scripts = $SCRIPTS -> $(readlink -f $SCRIPTS))"; echo "--- git status --porcelain (arena-rosnav)"; git -C $AR status --porcelain 2>/dev/null; } > "$L/cmd.txt"
 # scot mode: the overlay binaries must have been built from the build inputs (C/C++ sources, CMake, msgs, generated solver, planner config) of both trees as they

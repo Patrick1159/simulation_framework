@@ -1,0 +1,12 @@
+# WP-BV proofs 1 and 2 (dev bag multi_3_occlusion; run one at a time: realbag_sweep.sh <tag> sweeps/bv_proofs.list). Omen reference values:
+# rb_score2 on the omen scorer csv (laptop .planning/2026-11-29-realbag/fix30/scot_tune_scores.jsonl and sweepd3_scores.jsonl).
+# scot-default: SCOT launch + module defaults (V_MIN 2) = omen rbtune-v2-dev-20261202 and rbtune-v2b-dev-20261203 (v_min 2 by rosparam), IDF1 0.7509 both
+scot-default  --arm scot --bag multi_3_occlusion
+# scot-lp16: --params path with two files = omen rbtune-lp16-dev-20261203 and rbtune-lp16b-dev-20261203 (V_MIN 3, log_prior_odds -1.6), IDF1 0.5156 both
+scot-lp16     --arm scot --bag multi_3_occlusion --params config/scot_vmin3_omen.yaml --params config/scot_tune_20261202/lp16.yaml
+# dodt-c1: frozen DODT = omen rbswd3-c1-dev-20261130, IDF1 0.2412 (one replay; DODT replay noise about 0.003: d8 0.227 / 0.224 / 0.227)
+dodt-c1       --arm dodt --bag multi_3_occlusion
+# dodtl-m4: frozen DODT-L = omen rbswd3l-m4, IDF1 0.2918 (one replay; same noise class as DODT)
+dodtl-m4      --arm dodtl --bag multi_3_occlusion
+# fapp-p11: frozen FAPP (f2 + p11) = omen rbswp-p11, IDF1 0.223 (one replay)
+fapp-p11      --arm fapp --bag multi_3_occlusion

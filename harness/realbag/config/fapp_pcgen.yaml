@@ -1,0 +1,8 @@
+# Real-bag FAPP arm, default point-cloud front-end override (BF_PCGEN_EXTRA of the replay; loaded into /camera_node after
+# src/bf_baselines/config/pcgen_realbag.yaml). Verbatim copy of omen ~/SCOT/scratch/rb30/sweep_pc/p11.yaml = the frozen FAPP front end
+# chosen on the dev bag (sweep_pc, 2026-11-30: Euclidean denoise 0.10 m / 60 points + ground cut 0.10 m; dev run rbswp-p11-dev-20261130
+# IDF1 0.223 with fapp_map.yaml). eud_range, eud_min_points_num and static_ground_z_max (mocap floor z = 0) equal the defaults of
+# src/bf_baselines/launch/fapp_live.launch (test_configs.py).
+# p11: denoise 0.10/60 + floor 0.10 (p8 + p3)
+camera: {view_field: 4.0, self_filter: 0.0025, grid_size: 0.05, eud_range: 0.10, eud_min_points_num: 60, fx: 605.3289184570312, fy: 603.8843994140625, cx: 325.57720947265625, cy: 242.66864013671875, camera_factor: 1000, pointcloud_frame_id: world}
+pointcloud_generate: {dynamic_only: false, static_only: false, filter_ground: true, static_ground_z_max: 0.10, segmentation_mode: 0}

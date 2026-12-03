@@ -1,0 +1,15 @@
+# sha256 of the real-bag GT files rb_score.py reads (directory REALBAG_DIR/gt, flat). Sources (copied 2026-12-03 from the laptop real-bag
+# audit of 2026-11-29/30): <bag>_h.csv = mocap poses of the bag (topic,rec_t,stamp,x,y,z,q*); <bag>_depth_rec_t.csv = record time of every depth
+# image; *_obstacles.json / multi_2_obstacle_*.json = the manual appear windows of the test bags (--manual).
+a05b58a89672e48dc1e158706be50b5d4f93f10ac3823b24b511fa88d5f2d133  multi_2_depth_rec_t.csv
+836706db16dd973650157beb229c66b7d2d593e31a48270e20d082ac6871a69c  multi_2_h.csv
+6d96d62e438d6af44fdd4bafd93c563615f661923799709c66665537c1275bd9  multi_2_obstacle_1_hx.json
+b283ffdc41daaab71b89b5dd10a2bd0cb92205c4f33e00c7586ff5b32e2e458e  multi_2_obstacle_2_gy.json
+ae0913ea269e9ea7e8dd7e1103231c19f49e9f0ddf6c8903f7273a24a1e46acb  multi_2_obstacle_3_zpy.json
+aab802a31726001721446c1d58d918fba62f1ee1b178a4adaa29901258b6329a  multi_3_occlusion_depth_rec_t.csv
+78a81c077df9c53b8865abb0b56de345fcdcac92c526fb26f0c96eb0830c93bf  multi_3_occlusion_h.csv
+248b28cd3cd270cc646dbc591ff643d5b2b2483c4317c5ed4e39635fa12bb690  occlusion_depth_rec_t.csv
+96573323e40287595ad33b3c43507beafe8c040679c4ca376254d21553ac7f3c  occlusion_h.csv
+c551c1bf7d380a4e00dcefc1c97e17eef51c6c1ffd6dee63cc4be8815faf410e  occlusion_obstacles.json
+8f566e887f09d40802fab322d4841cb400bf2b9254f54b107603720ef172b609  pure_transverse_1_depth_rec_t.csv
+6fd27ca7e64dc1254daffab9d9fc8ea339e3290fc12cf02933cf7a976e71cbb0  pure_transverse_1_h.csv

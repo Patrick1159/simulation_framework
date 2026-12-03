@@ -1,0 +1,5 @@
+# segfirst_node V_MIN 3 = the module default of every omen real-bag tuning run (rm_ws DOA 5ba4258) before SCOT eb27e18 made 2 the default.
+# Load it first (--params config/scot_vmin3_omen.yaml --params <cfg>) to rerun an omen config of config/scot_tune_20261202/ that has no
+# v_min key with the parameters it ran with (b0, ni*, np*, sf*, md*, sq3, ab0, lp*; w02/w05 = --v11-arg masktrack_W:=0.2/0.5).
+segfirst_node:
+  v_min: 3
