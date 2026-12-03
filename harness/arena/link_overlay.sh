@@ -27,6 +27,13 @@ fi
 for k in "${!MAP[@]}"; do [[ -d $SF/${MAP[$k]} ]] || { echo "missing in tree: ${MAP[$k]}" >&2; exit 1; }; done
 [[ "${1:-}" == --dry ]] && { for k in "${!MAP[@]}"; do echo "$OV/src/$k -> $SF/${MAP[$k]}"; done; exit 0; }
 mkdir -p "$OV/src"
+# a package the tree no longer has (e.g. scot_global_planner, deleted 2026-12-02) leaves its link behind: remove links into $SF that are not in MAP
+# (build_overlay.sh then cleans their build products with `catkin clean --orphans`; overlay_stamp.sh refuses a dangling link)
+for l in "$OV"/src/*; do
+  [[ -L $l ]] || continue; k=$(basename "$l")
+  [[ -n "${MAP[$k]:-}" ]] && continue
+  [[ $(readlink "$l") == "$SF"/* ]] && { echo "removing stale link $l -> $(readlink "$l")"; rm "$l"; }
+done
 for k in "${!MAP[@]}"; do
   if [[ -L $OV/src/$k ]]; then rm "$OV/src/$k"
   elif [[ -e $OV/src/$k ]]; then echo "$OV/src/$k is a real directory, not a link: remove it yourself" >&2; exit 1; fi

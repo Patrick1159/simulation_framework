@@ -29,6 +29,7 @@ cd /scot_ws
 for l in src/*; do [[ -L $l ]] || { echo "src/$(basename $l) is not a symlink into $SF (run link_overlay.sh)" >&2; exit 2; }; done
 catkin config --extend /ws/devel --cmake-args -DCMAKE_BUILD_TYPE=Release -DPYTHON_EXECUTABLE=/usr/bin/python3 >/dev/null
 catkin config --skiplist mpc_planner_dingo mpc_planner_jackal mpc_planner_rosnavigation >/dev/null
+catkin clean -y --orphans   # build products of packages link_overlay.sh no longer links
 catkin build --no-status --summarize "$@"
 # build stamp: hash of the build inputs the binaries were built from (arena_launch.sh recomputes it before every scot run and refuses to start on a mismatch)
 SFSHA=$(git -C $SF rev-parse HEAD); DOASHA=$(git -C $SF/src/DOA rev-parse HEAD)
