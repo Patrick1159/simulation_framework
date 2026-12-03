@@ -1,6 +1,6 @@
 <launch>
   <!-- LIVE DODT front end: the NATIVE DODT (config/detector_param_arena.yaml, node dodt_logger) additionally publishing
-       umap/ScotTrackArray on /frontend/tracks (the boxes getDynamicObstacles(boxes, 0) returns, once per classification tick; see
+       frontend_msgs/ScotTrackArray on /frontend/tracks (the boxes getDynamicObstacles(boxes, 0) returns, once per classification tick; see
        src/dodt_logger.cpp "LIVE MODE").  Sim time: the caller sets /use_sim_time (Arena does; the replay sets it with rosparam).
        floor_z (REQUIRED): z of the floor in the map frame (corridor -0.25, hospital_small / map_empty 0.0; = z of /scot_disc/odom,
        base_link is on the floor).  ground_height = floor_z + ground_offset.

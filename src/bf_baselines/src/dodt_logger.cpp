@@ -24,7 +24,7 @@
   Access to trackedBBoxes_/boxHist_ (private) uses -fno-access-control for this TU only.  No third-party file is edited.
 
   LIVE MODE (param ~publish_tracks:=true; closed-loop front end, see launch/dodt_live.launch): in addition the node publishes
-  umap/ScotTrackArray on ~tracks_topic (/frontend/tracks) with EXACTLY the boxes getDynamicObstacles(boxes, 0) returns (box id, centre
+  frontend_msgs/ScotTrackArray on ~tracks_topic (/frontend/tracks) with EXACTLY the boxes getDynamicObstacles(boxes, 0) returns (box id, centre
   x/y, Vx/Vy), once per classification tick (also when empty).  header.stamp = stamp of the depth image that the most recent DETECTION
   tick processed (= the newest depth image received when that tick ran; DODT's detection/tracking/classification timers are independent
   of image arrival, so a tick may re-process an image and the same stamp can then repeat).  The stamp is read from a second slot on
@@ -146,7 +146,7 @@ public:
     std::string topic;
     pnh.param<std::string>("tracks_topic", topic, "/frontend/tracks");
     pnh.param<std::string>("frame_id", frame_id_, "odom");
-    pub_ = nh.advertise<umap::ScotTrackArray>(topic, 10);
+    pub_ = nh.advertise<frontend_msgs::ScotTrackArray>(topic, 10);
 
     // newest depth stamp: second slot on DODT's own (depth, odom) synchronizer (localization_mode 1)
     if (!det_.depthOdomSync_) {

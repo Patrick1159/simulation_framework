@@ -66,7 +66,7 @@ def agent_states_to_gt_rows(msg) -> List[tuple]:
 
 
 def scot_tracks_to_rows(msg) -> List[list]:
-    """umap/ScotTrackArray -> tracker.csv rows (one per mode; sentinel row if no tracks).
+    """frontend_msgs/ScotTrackArray -> tracker.csv rows (one per mode; sentinel row if no tracks).
     t is the sensor stamp (header.stamp), never the bag receive time."""
     t = msg.header.stamp.to_sec()
     rows = []

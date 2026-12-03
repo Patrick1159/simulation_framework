@@ -32,7 +32,7 @@
     <prefix>_diag.txt     counters incl. order_violations and the /states reconciliation
 
   LIVE MODE (param ~publish_tracks:=true; closed-loop front end, launch/fapp_live.launch): after every callback (every sensor frame,
-  also empty ones) the hook publishes umap/ScotTrackArray on ~tracks_topic (/frontend/tracks) with the trackers that were MATCHED in
+  also empty ones) the hook publishes frontend_msgs/ScotTrackArray on ~tracks_topic (/frontend/tracks) with the trackers that were MATCHED in
   that callback (= what /states carries, incl. a tracker erased at the end of the same callback), id = FAPP's tracker id, state
   (x, y, vx, vy) of the tracker, header.stamp = the CLOUD stamp (= depth frame stamp), frame_id ~frame_id (odom; FAPP's own frame map
   is the identity of odom in Arena).  ~csv_log:=false switches all CSV files and the /states subscriber off.
@@ -63,7 +63,7 @@ public:
       nh.param<std::string>("tracks_topic", topic, "/frontend/tracks");
       nh.param<std::string>("frame_id", frame_id_, "odom");
       ros::NodeHandle gnh;
-      pub_ = gnh.advertise<umap::ScotTrackArray>(topic, 10);
+      pub_ = gnh.advertise<frontend_msgs::ScotTrackArray>(topic, 10);
       ROS_INFO("fapp live: publishing %s per sensor frame, frame_id %s", topic.c_str(), frame_id_.c_str());
     }
     if (csv_) {

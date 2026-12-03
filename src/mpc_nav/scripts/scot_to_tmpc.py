@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Front end -> T-MPC adapter.
 
-/frontend/tracks (umap/ScotTrackArray, every front end) -> mpc_planner_msgs/ObstacleArray.
+/frontend/tracks (frontend_msgs/ScotTrackArray, every front end) -> mpc_planner_msgs/ObstacleArray.
 
 * The latest belief is kept and republished by a timer at `rate` Hz,
   propagated to now (latency compensation, constant velocity).  There is no watchdog that publishes an empty array: an empty
@@ -35,7 +35,7 @@ from geometry_msgs.msg import PoseStamped, Quaternion
 from mpc_planner_msgs.msg import Gaussian, ObstacleArray, ObstacleGMM
 from nav_msgs.msg import Odometry
 from std_msgs.msg import Bool, Float32MultiArray, Int32
-from umap.msg import ScotTrackArray
+from frontend_msgs.msg import ScotTrackArray
 from visualization_msgs.msg import Marker, MarkerArray
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

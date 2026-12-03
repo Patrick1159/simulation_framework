@@ -73,6 +73,7 @@
   <exec_depend>tf2_ros</exec_depend>
   <exec_depend>visualization_msgs</exec_depend>
   <exec_depend>message_runtime</exec_depend>
+  <exec_depend>frontend_msgs</exec_depend>
 
 
   <!-- The export tag contains other, unspecified, tags -->

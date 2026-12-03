@@ -8,7 +8,7 @@ Probe: `rostopic list` (165 topics) and `rostopic type` / `rostopic echo -n1 <to
 | `/v11/umap/visualization/bbox_rgb_visualization` | sensor_msgs/Image | | RViz image panel "v1.1 detections on RGB" (the masktrack node publishes no mask / tracked-point image; `/v11/model_output/obstacles_sam` is umap/Obstacles, not an image) | no |
 | `/scot_disc/rgbd/depth/points` | sensor_msgs/PointCloud2 | `scot_disc/rgbd_camera_optical_frame` | input of the decimator in `scot_debug_viz.py` (every 8th point, 4 Hz) | no |
 | `/scot_debug/cloud` | sensor_msgs/PointCloud2 | camera | output of the decimator, RViz depth cloud | n/a |
-| `/frontend/tracks` | umap/ScotTrackArray | `odom` | SCOT tracks: id, status, mover, radius, modes[].x = [px, py, vx, vy] | yes |
+| `/frontend/tracks` | frontend_msgs/ScotTrackArray | `odom` | SCOT tracks: id, status, mover, radius, modes[].x = [px, py, vx, vy] | yes |
 | `/pedsim_simulator/simulated_agents` | pedsim_msgs/AgentStates (`agent_states[]`) | `odom` | GT pedestrians (id, pose, twist) | yes |
 | `/scot_disc/odom` | nav_msgs/Odometry | `scot_disc/odom` | robot position, speed, min distance to GT | yes |
 | `/v11/umap/3D_bounding_boxes` | umap/BoundingBoxes3D | camera optical | v1.1 3-D detections, drawn as cubes by `scot_debug_viz.py` (scale = width, height, thickness) | yes |

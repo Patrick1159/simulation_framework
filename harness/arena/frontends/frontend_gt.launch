@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<!-- Ground-truth front end: simulator pedestrian states -> /frontend/tracks (umap/ScotTrackArray), one message per depth frame, only pedestrians
+<!-- Ground-truth front end: simulator pedestrian states -> /frontend/tracks (frontend_msgs/ScotTrackArray), one message per depth frame, only pedestrians
      inside the camera's horizontal FOV and 0.3-7.0 m axial depth (no occlusion test). See mpc_nav/scripts/gt_frontend.py. -->
 <launch>
   <arg name="floor_z" default="0.0"/>   <!-- z of the floor in odom (used by dodt / fapp; ignored here) -->

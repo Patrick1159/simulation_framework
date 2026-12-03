@@ -22,7 +22,8 @@ from std_msgs.msg import ColorRGBA
 from visualization_msgs.msg import Marker, MarkerArray
 
 try:
-    from umap.msg import ScotTrackArray, BoundingBoxes3D
+    from frontend_msgs.msg import ScotTrackArray
+    from umap.msg import BoundingBoxes3D
 except Exception as e:                                      # noqa: BLE001
     ScotTrackArray = BoundingBoxes3D = None
     rospy.logwarn("scot_debug_viz: umap messages not importable (%s): tracks / detections off" % e)

@@ -2,7 +2,7 @@
 <!-- SCOT v1.1 front end (harness side): ONLY the bridge. The v1.1 perception nodes (umap_extract, coarse tracker, CLIP worker, aggregator, fine tracker, namespace /v11)
      are NOT started here: they come from the v1.1 package, which has the same name as the v2 package `umap` of this launch's environment, and are started by
      arena_scot_run.sh (frontend v11) in a separate roslaunch of umap/arena_v11.launch in a subshell that sources the v1.1 overlay (/v11_ws) on top.
-     Here: v11_to_scotarray.py turns /v11/rematch/tracker_details (umap/TrackerDetailArray) into umap/ScotTrackArray on /frontend/tracks, one message per
+     Here: v11_to_scotarray.py turns /v11/rematch/tracker_details (umap/TrackerDetailArray) into frontend_msgs/ScotTrackArray on /frontend/tracks, one message per
      depth frame plus one per details message (held tracks predicted to now; empty array only when nothing is held; see the script). The shared v2 umap_extract of scot_arena.launch keeps running for the static channel.
      floor_z: part of the front-end contract (not used). -->
 <launch>

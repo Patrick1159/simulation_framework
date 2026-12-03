@@ -15,7 +15,6 @@ overlays step by step: [`../REPRODUCE.md`](../REPRODUCE.md). The experiments run
 | `scot_snap.sh`, `snap_checkout.sh` | code sync to a compute host (below) |
 | `check_runs.py <dir>` | verdict per run from `planning_metrics.json` (`VALID` or the `invalid_reasons`) |
 | `build_ws.sh` | v1 workspace build (whole tree in `scot:noetic`, LMPCC solver); not used by the Arena harness, which builds `arena/build_ws.sh` + `../build_overlays.sh` |
-| `tests/box_geometry_test.cpp` | a C++ regression test of the v1 box geometry, compiled by hand (`g++`, command in its header) |
 
 ## Code sync: git snapshots
 

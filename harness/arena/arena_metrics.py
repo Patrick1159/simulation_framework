@@ -72,7 +72,7 @@ def episodes_below(t, v, thr):
     return int(np.sum(m[1:] & ~m[:-1]) + (1 if len(m) and m[0] else 0))
 
 
-TRACKS_TOPIC = "/frontend/tracks"      # every front end (gt | dodt | dodtl | fapp | v11velrm | v11velgeo) publishes umap/ScotTrackArray here
+TRACKS_TOPIC = "/frontend/tracks"      # every front end (gt | dodt | dodtl | fapp | v11velrm | v11velgeo) publishes frontend_msgs/ScotTrackArray here
 
 
 def read_bag(bag_path, tracks_topic=TRACKS_TOPIC):

@@ -2,7 +2,7 @@
 """Oracle (camera-limited) front end (closed-loop harness condition `--frontend gt`).
 
 Name in logs and reports: "oracle (camera-limited)" (node param ~frontend_name). It publishes the simulator's pedestrian states as
-umap/ScotTrackArray on /frontend/tracks, with the SAME interface as the live DODT / FAPP front ends (see harness/arena/scot_arena.launch),
+frontend_msgs/ScotTrackArray on /frontend/tracks, with the SAME interface as the live DODT / FAPP front ends (see harness/arena/scot_arena.launch),
 so that scot_to_tmpc.py (deterministic export) turns it into the planner's obstacle message exactly as for every other front end. Exact identity and
 state where the camera can see the pedestrian; nothing the camera cannot see, except a short constant-velocity coast.
 
@@ -156,7 +156,7 @@ UNMATCHED_PUBLISH_TIMEOUT = 0.5     # s, SCOT v1.1 arena_v11.yaml (tracker_node 
 N_RAYS = 7
 RAY_STEP = 0.025                    # m, spacing of the static-map lookups along a ray (map resolution 0.05 m)
 RAY_END_GAP = 0.05                  # m, a static-map ray stops this far before the disc (a pedestrian next to a wall is not hidden by the wall it touches)
-STATUS_CONFIRMED, STATUS_COASTING = 1, 2    # umap/ScotTrack.msg
+STATUS_CONFIRMED, STATUS_COASTING = 1, 2    # frontend_msgs/ScotTrack.msg
 REASONS = ("visible", "fov", "depth", "occluded", "coasting")
 
 
@@ -336,7 +336,7 @@ def run():
     import tf2_ros
     from pedsim_msgs.msg import AgentStates
     from sensor_msgs.msg import CameraInfo
-    from umap.msg import ScotTrack, ScotTrackArray, ScotTrackMode
+    from frontend_msgs.msg import ScotTrack, ScotTrackArray, ScotTrackMode
 
     rospy.init_node("gt_frontend")
     agents_topic = rospy.get_param("~agents_topic", "/pedsim_simulator/simulated_agents")

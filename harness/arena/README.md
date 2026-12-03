@@ -5,7 +5,7 @@ radius 0.25 m, RGB-D camera at x 0.18 m / z 0.55 m) from the scene's start to it
 records a bag and computes the metrics. The data path is the same for every perception front end:
 
 ```
-front end -> /frontend/tracks (umap/ScotTrackArray) -> scot_to_tmpc.py adapter -> /doa_obstacles_tmpc -> T-MPC -> safety_gate.py -> cmd_vel
+front end -> /frontend/tracks (frontend_msgs/ScotTrackArray) -> scot_to_tmpc.py adapter -> /doa_obstacles_tmpc -> T-MPC -> safety_gate.py -> cmd_vel
 depth -> v2 umap non-ground / ground clouds -> static_points_filter.py -> costmap_2d -> DecompUtil half-spaces in T-MPC   (static channel)
 ```
 
@@ -103,7 +103,7 @@ the world dir, the pinned Arena dirs are never edited.
 
 | Path | What |
 |---|---|
-| `frontends/` | one launch per front end (contract: publish `umap/ScotTrackArray` on `/frontend/tracks`, accept `floor_z`) |
+| `frontends/` | one launch per front end (contract: publish `frontend_msgs/ScotTrackArray` on `/frontend/tracks`, accept `floor_z`) |
 | `robots/scot_disc` | the robot entity installed into Arena (`install_robot.sh`) |
 | `skins/` | pedestrian skins (`install_skins.sh`; meshes from `harness/fetch_assets.sh`, licences in `LICENSES_ASSETS.md`) |
 | `analysis/` | `inj_check.py` (error-injection check), `radius_check.py`, `extract_depth.py` |

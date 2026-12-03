@@ -1,7 +1,7 @@
 <launch>
   <!-- LIVE FAPP front end: the chain camera_pose.py -> pointcloud_generator processor -> mot_mapping, with the
        fapp_live node = FAPP's own tracker sources built with third_party_state/FAPP_rate.patch, additionally publishing
-       umap/ScotTrackArray on /frontend/tracks (the trackers matched in each callback = /states, per sensor frame, cloud stamp).
+       frontend_msgs/ScotTrackArray on /frontend/tracks (the trackers matched in each callback = /states, per sensor frame, cloud stamp).
        rate_correct:=true (default): the hard-coded 0.02 s of FAPP's velocity measurement / EKF predict is the actual frame interval
        (variant "fapp_rate" of baseline_failrate/ports/port_fapp.py); false = native FAPP timing.
        floor_z (REQUIRED): z of the floor in the map frame (see dodt_live.launch); static_ground_z_max = floor_z + ground_offset.

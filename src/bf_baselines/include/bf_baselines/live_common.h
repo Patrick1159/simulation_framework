@@ -5,7 +5,7 @@
 //   appearance_margin 0 (the msg says NaN = unknown; 0 is used so that no consumer ever sees a NaN).
 #pragma once
 #include <ros/ros.h>
-#include <umap/ScotTrackArray.h>
+#include <frontend_msgs/ScotTrackArray.h>
 #include <vector>
 
 namespace bf {
@@ -17,15 +17,15 @@ struct LiveTrack {
   double radius = 0.3;   // [m] per-obstacle disc radius the planner uses (<= 0: planner config obstacle_radius)
 };
 
-inline umap::ScotTrackArray makeArray(const ros::Time& stamp, const std::string& frame_id, const std::vector<LiveTrack>& trs) {
-  umap::ScotTrackArray a;
+inline frontend_msgs::ScotTrackArray makeArray(const ros::Time& stamp, const std::string& frame_id, const std::vector<LiveTrack>& trs) {
+  frontend_msgs::ScotTrackArray a;
   a.header.stamp = stamp;
   a.header.frame_id = frame_id;
   a.tracks.reserve(trs.size());
   for (const auto& t : trs) {
-    umap::ScotTrack s;
+    frontend_msgs::ScotTrack s;
     s.id = t.id;
-    s.status = umap::ScotTrack::STATUS_CONFIRMED;
+    s.status = frontend_msgs::ScotTrack::STATUS_CONFIRMED;
     s.mover = true;
     s.existence = 1.0f;
     s.radius = (float)t.radius;
@@ -36,7 +36,7 @@ inline umap::ScotTrackArray makeArray(const ros::Time& stamp, const std::string&
     s.ambiguity_mass = 0.0f;
     s.n_candidates = 0;
     s.appearance_margin = 0.0f;
-    umap::ScotTrackMode m;
+    frontend_msgs::ScotTrackMode m;
     m.weight = 1.0;
     m.x = {{t.x, t.y, t.vx, t.vy}};
     m.P.fill(0.0);

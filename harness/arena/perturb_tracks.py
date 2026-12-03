@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """perturb_tracks.py: tracking-error injection between the oracle (GT) front end and the bridge (spec 2026-12-02, error-injection study).
 
-The GT front end publishes umap/ScotTrackArray on /frontend/tracks_raw (arena_scot_run.sh --inject remaps it); this node publishes the same
+The GT front end publishes frontend_msgs/ScotTrackArray on /frontend/tracks_raw (arena_scot_run.sh --inject remaps it); this node publishes the same
 message type with the same stamps on /frontend/tracks, so the bridge scot_to_tmpc and the metrics see a normal front end. Per track id three
 independent error processes, each zero = passthrough:
 
@@ -122,7 +122,7 @@ class Perturber:
 
 def run():
     import rospy
-    from umap.msg import ScotTrackArray
+    from frontend_msgs.msg import ScotTrackArray
     rospy.init_node("perturb_tracks")
     spec = rospy.get_param("~spec", "passthrough")
     pert = Perturber(spec, rospy.get_param("~seed", 0), rospy.get_param("~scene_key", ""),

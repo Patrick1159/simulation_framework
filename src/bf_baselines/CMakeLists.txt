@@ -13,7 +13,7 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 find_package(catkin REQUIRED COMPONENTS roscpp rospy sensor_msgs nav_msgs cv_bridge message_filters pcl_conversions
-  onboard_detector obj_state_msgs umap)
+  onboard_detector obj_state_msgs frontend_msgs)
 find_package(Eigen3 REQUIRED)
 find_package(PCL REQUIRED)
 find_package(OpenCV REQUIRED)

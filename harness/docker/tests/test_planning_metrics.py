@@ -115,7 +115,7 @@ def test_scot_v2_validity():
 
 
 def test_message_item_count_scot_tracks():
-    class Arr:  # umap/ScotTrackArray stand-in
+    class Arr:  # frontend_msgs/ScotTrackArray stand-in
         tracks = [1, 2]
     class Old:  # umap/TrackerDetailArray stand-in
         trackers = [1]

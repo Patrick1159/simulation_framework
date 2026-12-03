@@ -2,9 +2,9 @@
 """Bridge of the SCOT v1.1 front end (closed-loop harness condition `--frontend v11`) to the harness front-end interface.
 
 SCOT v1.1 (DOA branch scot-v1.1, package `umap`, started in the namespace /v11 by arena_v11.launch from the separate v1.1 overlay)
-publishes umap/TrackerDetailArray on /v11/rematch/tracker_details. This node turns it into umap/ScotTrackArray on /frontend/tracks, the
+publishes umap/TrackerDetailArray on /v11/rematch/tracker_details. This node turns it into frontend_msgs/ScotTrackArray on /frontend/tracks, the
 interface every non-SCOT front end has (see scot_arena.launch, gt_frontend.py), so that scot_to_tmpc.py (deterministic export) feeds T-MPC.
-It runs in the v2 environment (/scot_ws) and imports the v2 `umap` messages; TrackerDetail(Array) has the same definition (md5) in both.
+It runs in the framework workspace (frontend_msgs) with the SCOT front end `umap` on the path (TrackerDetail(Array) is read from it).
 
 * One ScotTrack per TrackerDetail. id = tracker_id. status = CONFIRMED if confidence >= 1.0 (v1.1 `isDynamic` passed the hysteresis), else
   TENTATIVE (0.5 = early-published candidate). With the adapter's default export variant `existence` both are exported (p = existence = 1);
@@ -141,7 +141,8 @@ class TrackHold:
 def run():
     import rospy
     from sensor_msgs.msg import CameraInfo
-    from umap.msg import ScotTrack, ScotTrackArray, ScotTrackMode, TrackerDetailArray
+    from frontend_msgs.msg import ScotTrack, ScotTrackArray, ScotTrackMode
+    from umap.msg import TrackerDetailArray
 
     rospy.init_node("v11_to_scotarray")
     details_topic = rospy.get_param("~details_topic", "/v11/rematch/tracker_details")

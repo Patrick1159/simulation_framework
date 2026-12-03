@@ -15,7 +15,7 @@
   <depend>pcl_conversions</depend>
   <depend>onboard_detector</depend>
   <depend>obj_state_msgs</depend>
-  <depend>umap</depend>
+  <depend>frontend_msgs</depend>
   <exec_depend>pointcloud_generator</exec_depend>
   <exec_depend>tf2_ros</exec_depend>
 </package>

@@ -102,6 +102,26 @@ def test_scot_tracks_to_rows_and_yaw():
     assert yaw_from_quaternion(q) == pytest.approx(0.8)
 
 
+def test_scot_tracks_to_rows_accepts_old_and_new_type_name():
+    """Bags recorded before the move carry `umap/ScotTrackArray`; new ones `frontend_msgs/ScotTrackArray`.
+    The offline readers select by topic and read fields, never the type string."""
+    import pathlib
+    mk = lambda sec: types.SimpleNamespace(to_sec=lambda: sec)
+    mode = types.SimpleNamespace(weight=1.0, x=[1, 2, 3, 4], P=list(range(16)))
+    trk = types.SimpleNamespace(id=3, existence=1.0, modes=[mode])
+    hdr = types.SimpleNamespace(stamp=mk(1.0))
+    rows = {name: scot_tracks_to_rows(types.SimpleNamespace(_type=name, header=hdr, tracks=[trk]))
+            for name in ("umap/ScotTrackArray", "frontend_msgs/ScotTrackArray")}
+    assert rows["umap/ScotTrackArray"] == rows["frontend_msgs/ScotTrackArray"]
+    # no reader compares a message type string
+    root = pathlib.Path(__file__).resolve().parents[1]
+    for f in [root / "src/scot_bench/ros_mapping.py", root / "scripts/bag_to_csv.py",
+              root.parents[1] / "harness/arena/arena_metrics.py"]:
+        if f.exists():
+            t = f.read_text()
+            assert "_type ==" not in t and "msg_type" not in t, f
+
+
 def test_out_of_range_base_colour_is_clipped(tmp_path):
     dae = DAE.replace("0.1 0.1 0.3 1", "0.5 1.5 1.5 1")  # stock Arena jeans has 1.5 channels
     p = tmp_path / "s.dae"
