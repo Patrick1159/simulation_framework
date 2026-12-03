@@ -1,5 +1,5 @@
 # pointcloud_generator (DOA) params used as FAPP's cloud front-end, loaded into the processor node's private namespace.
-# Differences to the v1 FAPP run (config/pcgen_sim_param_v1.yaml + the <param> overrides in exp/launch/perception_dispatch.launch):
+# Differences to the v1 FAPP run (the v1 pcgen_sim_param.yaml, in git history, + the <param> overrides in exp/launch/perception_dispatch.launch):
 #  * camera intrinsics -> ARENA camera_info (v1: 525/525/319.5/239.5 -- not even the v1 camera's 554.26).
 #  * dynamic_only/static_only/filter_ground/static_ground_z_max are set in THIS file (private ns /camera_node/...), because the
 #    node reads them with a private NodeHandle.  The v1 launch set them as ABSOLUTE params (/pointcloud_generate/...), which the
@@ -24,5 +24,5 @@ pointcloud_generate:
   dynamic_only: false
   static_only: false
   filter_ground: true
-  # static_ground_z_max: set per run by launch/fapp.launch (arg ground_z_max = floor_z + 0.05; v1 value 0.05 m above the floor)
+  # static_ground_z_max: set per run by launch/fapp_live.launch (floor_z + ground_offset; v1 value 0.05 m above the floor)
   segmentation_mode: 0

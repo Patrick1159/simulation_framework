@@ -9,12 +9,12 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
 import scot_bridge as sb  # noqa: E402
 
-CFG = dict(export_level="det", N=30, dt=0.2, sigma_a=0.15, kappa=1.0, r_robot=0.25, min_axis=0.01)
+CFG = dict(N=30, dt=0.2)
 
 
 def spec_at(i, x, y, vx=0.0, vy=0.0, now=10.0, radius=0.25):
-    """A real exported slot (track_to_spec, level det) of a track whose state refers to `now`."""
-    tr = sb.TrackIn(id=i, existence=1.0, radius=radius, z=0.9, t_state=now,
+    """A real exported slot (track_to_spec) of a track whose state refers to `now`."""
+    tr = sb.TrackIn(id=i, radius=radius, z=0.9, t_state=now,
                     modes=[sb.Mode(1.0, np.array([x, y, vx, vy], float), np.zeros((4, 4)))])
     s = sb.track_to_spec(tr, now, CFG)
     assert s is not None
@@ -67,7 +67,7 @@ def test_ghost_slots_no_longer_use_the_slot_budget():
 def test_position_is_the_one_at_the_output_stamp():
     """The test point is spec['pos'] = the track propagated to `now`, not its sensor-stamp position: a pedestrian walking at 1.2 m/s that was 1.5 m
     away from the GT point 0.5 s ago is 0.9 m away now and is kept; with the old position it would have been removed."""
-    tr = sb.TrackIn(id=1, existence=1.0, radius=0.25, z=0.9, t_state=9.5,
+    tr = sb.TrackIn(id=1, radius=0.25, z=0.9, t_state=9.5,
                     modes=[sb.Mode(1.0, np.array([1.5, 0.0, -1.2, 0.0]), np.zeros((4, 4)))])
     s = sb.track_to_spec(tr, 10.0, CFG)
     assert s["pos"][0] == pytest.approx(0.9)

@@ -1,26 +1,21 @@
 #!/usr/bin/env python3
-"""SCOT v2 -> T-MPC adapter.
+"""Front end -> T-MPC adapter.
 
-/scot/tracks (umap/ScotTrackArray) -> mpc_planner_msgs/ObstacleArray.
+/frontend/tracks (umap/ScotTrackArray, every front end) -> mpc_planner_msgs/ObstacleArray.
 
 * The latest belief is kept and republished by a timer at `rate` Hz,
-  propagated to now (latency compensation, exact CV, same sigma_a as the
-  tracker).  There is no watchdog that publishes an empty array: an empty
-  /scot/tracks message means "observed, nothing tracked", the absence of
+  propagated to now (latency compensation, constant velocity).  There is no watchdog that publishes an empty array: an empty
+  /frontend/tracks message means "observed, nothing tracked", the absence of
   messages means "unknown" and is signalled by /scot/perception_ok = False.
-* Nothing is published before the first /scot/tracks message.
-* Every exported track is passed on with its existence probability (TENTATIVE, CONFIRMED and
-  COASTING alike); there is no existence threshold here.  The planner weighs a mode by
-  p_h = w_h * r and avoids it only if eps_h = eps / (M_kept * p_h) < 1 (see scot_bridge.allocate_risk),
-  so a low-existence track gets a small ellipsoid (chi = -2 ln eps_h) and r <= eps gets none.
+* Nothing is published before the first /frontend/tracks message.
+* Every track with existence > 0 is exported (TENTATIVE, CONFIRMED and COASTING alike), deterministically: the best mode, constant-velocity
+  mean path from the state propagated to now, major/minor semi-axes exactly 0 at every step, probability 1 (planner: DETERMINISTIC
+  obstacle, chi = 1).  Existence is not a probability here; there is no existence threshold.
 * The solver has a fixed number of obstacle slots (max_obstacles).  If the tracks need more
   pseudo-obstacles than that, the adapter keeps a subset chosen by ~selection ('topk_nearest': nearest
   tracks; 'risk': p_h * P(reach), see scot_bridge.select_tracks) and reports how many tracks it dropped
   on ~dropped_topic.
-* export_level 'det' (non-SCOT front ends, no uncertainty): constant-velocity mean path from the mode state propagated to
-  now, major/minor semi-axes exactly 0 at every step, probability 1 (planner: DETERMINISTIC obstacle, chi = 1).
-  Latency compensation, slot selection and /scot/perception_ok are the same code path as for SCOT.
-* Every obstacle carries its own disc radius (ObstacleGMM.radius = ScotTrack.radius + delta, all export levels; the front ends
+* Every obstacle carries its own disc radius (ObstacleGMM.radius = ScotTrack.radius + delta; the front ends
   fill ScotTrack.radius, delta = stage-discretisation margin, scot_bridge.chord_margin, about 0.09 m).  A radius <= 0 makes the
   planner use its config obstacle_radius.
 * ~diag_gtfilter (default false, harness flag --diag-gtfilter): DIAGNOSTIC ground-truth slot filter, see scot_bridge.gt_filter_specs.
@@ -58,10 +53,6 @@ class ScotToTmpc:
         self.dt = float(p('~dt', 0.2))
         self.rate = float(p('~rate', 20.0))
         self.t_dead = float(p('~t_dead', 0.5))
-        self.export_level = p('~export_level', '2a')
-        self.export_variant = p('~export_variant', 'existence')  # existence | confirmed (scot_bridge.export_existence)
-        self.sigma_a = float(p('~sigma_a', 0.15))       # same as scot_tracker.yaml (calibrated 0.15)
-        self.kappa = float(p('~kappa', 2.0))            # P scale of level 1b
         self.r_robot = float(p('~r_robot', 0.18))       # [m] for the merge gap and the slot priority
         self.r_obstacle = float(p('~r_obstacle', 0.3))  # [m] planner obstacle_radius (slot priority only)
         # must equal the planner's settings.yaml (the planner reads CONFIG, not ROS params)
@@ -81,18 +72,13 @@ class ScotToTmpc:
         self.margin_delta = bridge.chord_margin(self.r_robot + self.r_ped, self.v_max + self.v_ped_max, self.dt)
         self.odom_topic = p('~odom_topic', '/odom')
         self.dropped_topic = p('~dropped_topic', '/scot/export_dropped')
-        self.min_axis = float(p('~min_axis', 0.01))     # [m] semi-axis floor
         self.target_frame = p('~target_frame', 'odom')
-        # ~tracks_topic: the front end's ScotTrackArray (SCOT: /scot/tracks, gt/dodt/fapp: /frontend/tracks); ~input_topic = old name
-        self.input_topic = p('~tracks_topic', p('~input_topic', '/scot/tracks'))
+        # ~tracks_topic: the front end's ScotTrackArray (every front end: /frontend/tracks)
+        self.input_topic = p('~tracks_topic', '/frontend/tracks')
         self.output_topic = p('~output_topic', '/doa_obstacles_tmpc')
         self.ok_topic = p('~perception_ok_topic', '/scot/perception_ok')
         self.publish_markers = p('~publish_markers', True)
         self.marker_topic = p('~marker_topic', '/scot_obstacles_tmpc_markers')
-        assert self.export_variant in bridge.EXPORT_VARIANTS, \
-            "export_variant must be one of %s" % (bridge.EXPORT_VARIANTS,)
-        assert self.export_level in bridge.EXPORT_LEVELS, \
-            "export_level must be one of %s" % (bridge.EXPORT_LEVELS,)
         assert self.N >= 2 and self.dt > 0.0 and self.rate > 0.0 and self.t_dead > 0.0
         assert self.selection in bridge.SELECTIONS, "selection must be one of %s" % (bridge.SELECTIONS,)
         assert 0.0 < self.risk < 1.0 and self.max_obstacles >= 1 and self.v_max > 0.0
@@ -113,9 +99,7 @@ class ScotToTmpc:
             rospy.logwarn("scot_to_tmpc: DIAG diag_gtfilter ACTIVE: every exported slot farther than %.2f m from a ground-truth pedestrian "
                           "(%s) is removed before the slot budget. Diagnostic only, not a method arm.", self.gtfilter_radius, self.gt_topic)
 
-        self.cfg = dict(export_level=self.export_level, N=self.N, dt=self.dt,
-                        sigma_a=self.sigma_a, kappa=self.kappa,
-                        r_robot=self.r_robot, min_axis=self.min_axis)
+        self.cfg = dict(N=self.N, dt=self.dt)
         self.last = None
         self.robot_xy = None   # latest odom position (frame = target_frame), only used when slots run out
 
@@ -129,11 +113,11 @@ class ScotToTmpc:
         self.odom_sub = rospy.Subscriber(self.odom_topic, Odometry, self.on_odom, queue_size=1)
         self.timer = rospy.Timer(rospy.Duration(1.0 / self.rate), self.on_timer)
 
-        rospy.loginfo("scot_to_tmpc: %s -> %s, level=%s, N=%d dt=%.2f rate=%.0f Hz, "
-                      "t_dead=%.2f s, sigma_a=%.2f, export_variant=%s, slots=%d (selection %s, risk %.3f, v_max %.2f, odom %s), "
+        rospy.loginfo("scot_to_tmpc: %s -> %s, deterministic export, N=%d dt=%.2f rate=%.0f Hz, "
+                      "t_dead=%.2f s, slots=%d (selection %s, risk %.3f, v_max %.2f, odom %s), "
                       "stage margin delta=%.4f m (r_ped %.2f, v_ped_max %.2f)",
-                      self.input_topic, self.output_topic, self.export_level, self.N,
-                      self.dt, self.rate, self.t_dead, self.sigma_a, self.export_variant, self.max_obstacles, self.selection, self.risk,
+                      self.input_topic, self.output_topic, self.N,
+                      self.dt, self.rate, self.t_dead, self.max_obstacles, self.selection, self.risk,
                       self.v_max, self.odom_topic, self.margin_delta, self.r_ped, self.v_ped_max)
 
     def on_tracks(self, msg):
@@ -152,13 +136,12 @@ class ScotToTmpc:
         self.robot_xy = (p.x, p.y)
 
     # ------------------------------------------------------------------
-    def _track_in(self, tr, t_state, existence):
+    def _track_in(self, tr, t_state):
         modes = []
         for m in tr.modes:
             modes.append(bridge.Mode(float(m.weight), np.array(m.x, dtype=float),
                                      np.array(m.P, dtype=float).reshape(4, 4)))
-        return bridge.TrackIn(id=int(tr.id), existence=float(existence),
-                              radius=float(tr.radius), z=float(tr.z),
+        return bridge.TrackIn(id=int(tr.id), radius=float(tr.radius), z=float(tr.z),
                               t_state=t_state, modes=modes)
 
     def _to_msg(self, spec, now):
@@ -185,7 +168,7 @@ class ScotToTmpc:
                 g.major_semiaxis.append(major)  # 1-sigma std along the major axis [m]
                 g.minor_semiaxis.append(minor)
             obs.gaussians.append(g)
-            obs.probabilities.append(m['prob'])  # w_h * existence
+            obs.probabilities.append(m['prob'])  # 1.0
         return obs
 
     def on_timer(self, _event):
@@ -211,12 +194,9 @@ class ScotToTmpc:
         out.header.frame_id = self.target_frame
         specs = []
         for tr in last.tracks:
-            # variant 'existence': p = w_h * r, tentative tracks included; 'confirmed': tentative tracks are not
-            # exported and r = 1 (NaN / non-positive existence carries no mass in either: skipped)
-            r = bridge.export_existence(self.export_variant, tr.status, tr.existence)
-            if r is None or (self.export_variant == 'confirmed' and not tr.existence > 0.0):
+            if not float(tr.existence) > 0.0:   # NaN / non-positive existence: the track is not exported (tentative tracks are)
                 continue
-            spec = bridge.track_to_spec(self._track_in(tr, t_state, r), now, self.cfg)
+            spec = bridge.track_to_spec(self._track_in(tr, t_state), now, self.cfg)
             if spec is not None:
                 specs.append(spec)
 

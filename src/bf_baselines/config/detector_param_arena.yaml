@@ -38,7 +38,7 @@ time_difference: 0.0666666667   # ARENA sensor period 1/15 s (upstream 0.033 = 3
 voxel_occupied_thresh: 15 # min num of points for a voxel to be occupied in voxel filter
 
 # dbscan
-# ground_height: set per run by launch/dodt.launch / dodt_live.launch (floor_z + 0.2 = upstream's 0.2 m above the floor; the Arena floor z in the map frame depends on the map)
+# ground_height: set per run by launch/dodt_live.launch (floor_z + 0.2 = upstream's 0.2 m above the floor; the Arena floor z in the map frame depends on the map)
 dbscan_min_points_cluster: 10 # 20: 4.0m range; 30: 3.5m range 40: 3.0m range
 dbscan_search_range_epsilon: 0.1 # searching range radius
 

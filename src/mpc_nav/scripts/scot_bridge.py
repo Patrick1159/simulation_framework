@@ -1,18 +1,16 @@
-"""Pure (ROS-free) functions of the SCOT v2 -> T-MPC adapter.
+"""Pure (ROS-free) functions of the SCOT -> T-MPC adapter.
 
 Only numpy and math are imported, so this module is unit-tested on machines
 without ROS (see test/test_scot_bridge.py).  The ROS wiring lives in
 scot_to_tmpc.py and safety_gate.py.
 
-Conventions (spec_d1.md section 0):
-  * state x = [px, py, vx, vy] (m, m/s) in odom, covariance P 4x4,
-  * every state refers to a sensor stamp t_state; the adapter moves it to
-    "now" with the exact constant-velocity (CV) propagation used by the
-    tracker (white-noise acceleration, spectral density sigma_a^2),
-  * the planner receives N poses k = 0..N-1 at now + (k+1)*dt (the ellipsoid
-    module reads mode[k-1] at solver stage k, i.e. at time k*dt), each with the
-    1-sigma semi-axes of the 2x2 position covariance (absolute, no further
-    accumulation in the planner: settings.yaml propagate_uncertainty=false).
+Every front end publishes one state per track on /frontend/tracks (no uncertainty); the adapter exports it
+DETERMINISTICALLY (the only export the harness uses, launch value export_level det):
+  * a track's state x = [px, py, vx, vy] (m, m/s) in odom refers to the sensor stamp t_state; the adapter moves it
+    to "now" with constant velocity (latency compensation),
+  * the planner receives N poses k = 0..N-1 at now + (k+1)*dt (the planner reads mode[k-1] at solver stage k, i.e.
+    at time k*dt), probability exactly 1, both semi-axes exactly 0 (the planner treats an obstacle whose last major
+    semi-axis is 0 as DETERMINISTIC).
 
 The risk allocation (allocate_risk) is the Python reference of the rule
 implemented in mpc_planner_jackalsimulator/src/ros1_jackalsimulator.cpp.
@@ -23,61 +21,9 @@ from dataclasses import dataclass
 
 import numpy as np
 
-EXPORT_LEVELS = ("0a", "1a", "1b", "2a", "2b", "2c", "det")
-
-# Which tracks reach the planner, and with which existence probability (existence-export evaluation, 2026-11-08).
-#   existence  every track that arrives on /scot/tracks (the tracker already applies its mover gate), TENTATIVE
-#              included, with p = w_h * r.
-#   confirmed  classic interface: only CONFIRMED / COASTING tracks (the tracker's own confirmation rule), r treated as 1.
-EXPORT_VARIANTS = ("existence", "confirmed")
-STATUS_TENTATIVE = 0  # umap/ScotTrack.msg
-
-
-def export_existence(variant, status, existence):
-    """Existence probability the adapter passes on for one track, or None if the variant does not export the track.
-    NaN / non-positive existence never carries probability mass (the planner would skip every mode)."""
-    if variant == "confirmed":
-        return None if int(status) == STATUS_TENTATIVE else 1.0
-    if variant != "existence":
-        raise ValueError("export_variant must be one of %s" % (EXPORT_VARIANTS,))
-    return float(existence) if float(existence) > 0.0 else None
-
-
 # --------------------------------------------------------------------------
 # CV propagation
 # --------------------------------------------------------------------------
-
-def cv_transition(dt):
-    F = np.eye(4)
-    F[0, 2] = dt
-    F[1, 3] = dt
-    return F
-
-
-def process_noise(dt, sigma_a):
-    """Discrete white-noise-acceleration Q(dt); same as scot::processNoise."""
-    q = sigma_a * sigma_a
-    q11 = q * dt ** 3 / 3.0
-    q12 = q * dt ** 2 / 2.0
-    q22 = q * dt
-    Q = np.zeros((4, 4))
-    Q[0, 0] = Q[1, 1] = q11
-    Q[0, 2] = Q[2, 0] = Q[1, 3] = Q[3, 1] = q12
-    Q[2, 2] = Q[3, 3] = q22
-    return Q
-
-
-def propagate(x, P, dt, sigma_a):
-    """Exact CV propagation of mean and covariance over dt >= 0 seconds.
-    dt <= 0 (or NaN) returns copies: the state never moves backwards."""
-    x = np.asarray(x, dtype=float)
-    P = np.asarray(P, dtype=float)
-    if not dt > 0.0:
-        return x.copy(), P.copy()
-    F = cv_transition(dt)
-    Pn = F @ P @ F.T + process_noise(dt, sigma_a)
-    return F @ x, 0.5 * (Pn + Pn.T)
-
 
 def horizon_times(t_state, now, n_steps, dt):
     """Propagation intervals tau_k = max(0, now + (k+1)*dt - t_state), k = 0..N-1.
@@ -88,37 +34,14 @@ def horizon_times(t_state, now, n_steps, dt):
 
 
 # --------------------------------------------------------------------------
-# Ellipse of a 2x2 position covariance
-# --------------------------------------------------------------------------
-
-def position_ellipse(P, min_axis=0.0):
-    """(major, minor, yaw) of the 1-sigma ellipse of the position block of P.
-
-    major/minor are standard deviations along the principal axes (sqrt of the
-    eigenvalues, floored at min_axis); yaw in (-pi/2, pi/2] is the direction
-    of the major axis."""
-    a, b, c = float(P[0, 0]), float(P[0, 1]), float(P[1, 1])
-    mean = 0.5 * (a + c)
-    rad = math.hypot(0.5 * (a - c), b)
-    lam_max = max(mean + rad, 0.0)
-    lam_min = max(mean - rad, 0.0)
-    yaw = 0.5 * math.atan2(2.0 * b, a - c)
-    if yaw <= -math.pi / 2.0 + 1e-12:
-        yaw += math.pi
-    return (max(math.sqrt(lam_max), min_axis),
-            max(math.sqrt(lam_min), min_axis),
-            yaw)
-
-
-# --------------------------------------------------------------------------
-# Modes: moment matching, decision-relevant merge, export levels
+# Modes: a track may carry several; the deterministic export uses the best one
 # --------------------------------------------------------------------------
 
 @dataclass
 class Mode:
     w: float
     x: np.ndarray  # [px, py, vx, vy]
-    P: np.ndarray  # 4x4
+    P: np.ndarray  # 4x4 (not used by the export; a non-finite P still drops the mode)
 
 
 def mode_is_finite(m):
@@ -126,99 +49,12 @@ def mode_is_finite(m):
             and np.all(np.isfinite(m.P)))
 
 
-def normalise_weights(modes):
-    """Weights summing to 1; falls back to equal weights if all are <= 0."""
-    w = np.array([max(m.w, 0.0) for m in modes], dtype=float)
-    s = w.sum()
-    if not s > 0.0:
-        w = np.ones(len(modes))
-        s = w.sum()
-    return [Mode(float(wi / s), m.x, m.P) for wi, m in zip(w, modes)]
-
-
-def moment_match(modes):
-    """Single Gaussian with the mean and total covariance of the mixture:
-    mu = sum w mu_h,  P = sum w (P_h + (mu_h - mu)(mu_h - mu)^T), w = sum w_h.
-    The weights are normalised inside, the returned weight is the plain sum."""
-    w_tot = float(sum(m.w for m in modes))
-    n = normalise_weights(modes)
-    mu = sum(m.w * m.x for m in n)
-    P = np.zeros((4, 4))
-    for m in n:
-        d = (m.x - mu).reshape(4, 1)
-        P += m.w * (m.P + d @ d.T)
-    return Mode(w_tot, mu, 0.5 * (P + P.T))
-
-
-def max_center_distance(a, b, taus):
-    """max over the horizon of |centre_a(t) - centre_b(t)| for two modes that
-    share the same state time (CV means; taus = intervals from the state time)."""
-    d0 = a.x[:2] - b.x[:2]
-    dv = a.x[2:] - b.x[2:]
-    return max(float(np.linalg.norm(d0 + dv * t)) for t in taus)
-
-
-def merge_decision_relevant(modes, taus, threshold):
-    """Repeatedly moment-match the pair of modes with the smallest max centre
-    distance over the horizon while that distance is below `threshold`
-    (= 2 (r_obs + r_robot): the robot cannot pass between them).  Weights add."""
-    modes = list(modes)
-    while len(modes) > 1:
-        best = None
-        for i in range(len(modes)):
-            for j in range(i + 1, len(modes)):
-                d = max_center_distance(modes[i], modes[j], taus)
-                if d < threshold and (best is None or d < best[0]):
-                    best = (d, i, j)
-        if best is None:
-            break
-        _, i, j = best
-        merged = moment_match([modes[i], modes[j]])
-        modes = [m for k, m in enumerate(modes) if k not in (i, j)] + [merged]
-    return modes
-
-
-def export_modes(modes, level, existence, taus, threshold, kappa=1.0):
-    """Modes sent to the planner for one track, as Mode objects whose `w` is
-    the probability sent = w_h * existence (weights normalised per track
-    first, existence multiplies afterwards).
-
-      0a  best mode, weight 1
-      1a  moment-matched single Gaussian of all modes, weight 1
-      1b  best mode with P scaled by kappa, weight 1
-      2a  decision-relevant merge, weights kept
-      2b  all modes, weights kept
-      2c  as 2a with equal weights
-      det deterministic: best mode, probability exactly 1 (existence is not applied), covariance dropped
-          downstream (see mode_steps / track_to_spec: constant-velocity mean path, semi-axes exactly 0).
-          For front ends whose output has no uncertainty (GT, DODT, FAPP via /frontend/tracks).
-    """
-    if level not in EXPORT_LEVELS:
-        raise ValueError("unknown export_level %r (expected one of %s)"
-                         % (level, ", ".join(EXPORT_LEVELS)))
+def best_mode(modes):
+    """The finite mode with the largest weight (negative weights count as 0; ties and all-zero weights: the first), or None."""
     modes = [m for m in modes if mode_is_finite(m)]
     if not modes:
-        return []
-    r = float(existence)
-    n = normalise_weights(modes)
-    best = max(n, key=lambda m: m.w)
-
-    if level == "det":
-        return [Mode(1.0, best.x, np.zeros((4, 4)))]
-    if level == "0a":
-        out = [Mode(1.0, best.x, best.P)]
-    elif level == "1a":
-        mm = moment_match(n)
-        out = [Mode(1.0, mm.x, mm.P)]
-    elif level == "1b":
-        out = [Mode(1.0, best.x, kappa * best.P)]
-    elif level == "2b":
-        out = n
-    else:  # 2a, 2c
-        out = merge_decision_relevant(n, taus, threshold)
-        if level == "2c":
-            out = [Mode(1.0 / len(out), m.x, m.P) for m in out]
-    return [Mode(m.w * r, m.x, m.P) for m in out]
+        return None
+    return max(modes, key=lambda m: max(m.w, 0.0))
 
 
 # --------------------------------------------------------------------------
@@ -245,11 +81,6 @@ def kept_modes(probs, eps):
     return [(h, e) for h, e in enumerate(allocate_risk(probs, eps)) if e < 1.0]
 
 
-def chi_from_risk(risk):
-    """chi = ExponentialQuantile(0.5, 1 - risk) = -2 ln(risk) (ros_tools)."""
-    return -math.log(risk) / 0.5
-
-
 def chord_margin(R, v_c, dt):
     """Stage-discretisation margin delta [m] of a disc constraint of distance R between a robot and an obstacle.
 
@@ -274,65 +105,42 @@ def chord_margin(R, v_c, dt):
 @dataclass
 class TrackIn:
     id: int
-    existence: float
     radius: float
     z: float
     t_state: float           # sensor stamp the mode states refer to [s]
     modes: list              # list[Mode]
 
 
-def mode_steps(mode, t_state, now, n_steps, dt, sigma_a, min_axis=0.01, deterministic=False):
-    """N = n_steps steps k = 0..N-1 at now + (k+1)*dt.  Each step is
-    (px, py, yaw_major, major_std, minor_std); exact CV propagation of the
-    mean and covariance from t_state (latency-compensated: the age of the
-    state is included in every step).
-    deterministic=True (export level det): constant-velocity mean only, semi-axes exactly 0.0 at every
-    step (no min_axis floor, no process noise); the planner treats an obstacle whose last major
-    semi-axis is exactly 0 as DETERMINISTIC. yaw = direction of the velocity (0 if standing)."""
-    steps = []
-    if deterministic:
-        vx, vy = float(mode.x[2]), float(mode.x[3])
-        yaw = math.atan2(vy, vx) if math.hypot(vx, vy) > 1e-3 else 0.0
-        for tau in horizon_times(t_state, now, n_steps, dt):
-            steps.append((float(mode.x[0] + vx * tau), float(mode.x[1] + vy * tau), yaw, 0.0, 0.0))
-        return steps
-    for tau in horizon_times(t_state, now, n_steps, dt):
-        x, P = propagate(mode.x, mode.P, tau, sigma_a)
-        major, minor, yaw = position_ellipse(P[:2, :2], min_axis)
-        steps.append((float(x[0]), float(x[1]), yaw, major, minor))
-    return steps
+def mode_steps(mode, t_state, now, n_steps, dt):
+    """N = n_steps deterministic steps k = 0..N-1 at now + (k+1)*dt: constant-velocity mean from t_state (latency-compensated: the age of
+    the state is included in every step), each (px, py, yaw, 0.0, 0.0), semi-axes exactly 0.  yaw = direction of the velocity (0 if standing)."""
+    vx, vy = float(mode.x[2]), float(mode.x[3])
+    yaw = math.atan2(vy, vx) if math.hypot(vx, vy) > 1e-3 else 0.0
+    return [(float(mode.x[0] + vx * tau), float(mode.x[1] + vy * tau), yaw, 0.0, 0.0)
+            for tau in horizon_times(t_state, now, n_steps, dt)]
 
 
 def track_to_spec(track, now, cfg):
     """Pure core of the adapter for one track.
 
-    cfg keys: export_level, N, dt, sigma_a, kappa, r_robot, min_axis.
-    Returns None if the track has no usable mode, else
-      {'id', 'z', 'pos': (x, y), 'heading', 'radius', 'modes': [{'prob', 'steps'}]}
-    where pos/heading are those of the first exported mode at 'now'; radius is the track's own disc radius [m]
+    cfg keys: N, dt.  Returns None if the track has no usable mode, else
+      {'id', 'z', 'pos': (x, y), 'heading', 'radius', 'modes': [{'prob': 1.0, 'steps'}]}
+    where pos/heading are the state at 'now'; radius is the track's own disc radius [m]
     (0.0 = unknown / not positive: the planner then uses its config obstacle_radius)."""
-    n, dt = cfg["N"], cfg["dt"]
-    taus = horizon_times(track.t_state, now, n, dt)
-    threshold = 2.0 * (track.radius + cfg["r_robot"])
-    exported = export_modes(track.modes, cfg["export_level"], track.existence,
-                            taus, threshold, cfg.get("kappa", 1.0))
-    if not exported:
+    best = best_mode(track.modes)
+    if best is None:
         return None
-    det = cfg["export_level"] == "det"
-    out = []
-    for m in exported:
-        out.append({"prob": float(m.w),
-                    "steps": mode_steps(m, track.t_state, now, n, dt,
-                                        cfg["sigma_a"], cfg.get("min_axis", 0.01), deterministic=det)})
-    xe, _ = propagate(exported[0].x, exported[0].P,
-                      max(0.0, now - track.t_state), cfg["sigma_a"])
-    speed = math.hypot(xe[2], xe[3])
-    heading = math.atan2(xe[3], xe[2]) if speed > 1e-3 else 0.0
+    n, dt = cfg["N"], cfg["dt"]
+    steps = mode_steps(best, track.t_state, now, n, dt)
+    tau = max(0.0, now - track.t_state)
+    px, py, vx, vy = (float(best.x[0] + best.x[2] * tau), float(best.x[1] + best.x[3] * tau),
+                      float(best.x[2]), float(best.x[3]))
+    heading = math.atan2(vy, vx) if math.hypot(vx, vy) > 1e-3 else 0.0
     radius = float(track.radius)
     if not (math.isfinite(radius) and radius > 0.0):
         radius = 0.0
-    return {"id": track.id, "z": track.z, "pos": (float(xe[0]), float(xe[1])),
-            "heading": heading, "radius": radius, "modes": out}
+    return {"id": track.id, "z": track.z, "pos": (px, py),
+            "heading": heading, "radius": radius, "modes": [{"prob": 1.0, "steps": steps}]}
 
 
 # --------------------------------------------------------------------------

@@ -1,12 +1,11 @@
 cmake_minimum_required(VERSION 3.0.2)
 project(bf_baselines)
 
-# Offline replay loggers for the NATIVE DODT and FAPP pipelines.  No third-party file is edited:
+# Live front ends (Arena closed loop) and real-bag runs of the NATIVE DODT and FAPP pipelines.  No third-party file is edited:
 #  * dodt_logger links the onboard_detector library built from the pinned commit + local patches.
-#  * fapp_logger compiles FAPP's own mot_mapping sources (mapping_manger.cpp, Hungarian.cpp) into one executable
-#    with the build flags of mot_mapping/CMakeLists.txt, plus our hook TU (compiled with -fno-access-control to read
-#    the private tracker state; the class layout is unchanged).
-#  * fapp_live is the same hook TU linked against a PATCHED COPY of those FAPP sources (third_party_state/FAPP_rate.patch + FAPP_extent.patch + FAPP_age.patch, applied at
+#  * fapp_live is our hook TU (src/fapp_logger.cpp, compiled with -fno-access-control to read the private tracker state; the class
+#    layout is unchanged) linked against a PATCHED COPY of FAPP's own mot_mapping sources (mapping_manger.cpp, Hungarian.cpp, with the
+#    build flags of mot_mapping/CMakeLists.txt) (third_party_state/FAPP_rate.patch + FAPP_extent.patch + FAPP_age.patch, applied at
 #    configure time into the build dir; the vendored tree is never edited).  The patch adds the ~rate_correct param and is a no-op
 #    with rate_correct:=false.
 if(NOT CMAKE_BUILD_TYPE)
@@ -58,17 +57,6 @@ add_executable(dodt_logger src/dodt_logger.cpp)
 set_source_files_properties(src/dodt_logger.cpp PROPERTIES COMPILE_FLAGS "-fno-access-control")
 target_link_libraries(dodt_logger ${catkin_LIBRARIES} ${PCL_LIBRARIES} ${OpenCV_LIBS})
 add_dependencies(dodt_logger ${catkin_EXPORTED_TARGETS})
-
-# ---- FAPP ----
-add_executable(fapp_logger
-  src/fapp_logger.cpp
-  ${FAPP_DIR}/src/mapping_manger.cpp
-  ${FAPP_DIR}/src/Hungarian.cpp)
-target_include_directories(fapp_logger PRIVATE ${FAPP_DIR}/include)
-target_compile_definitions(fapp_logger PRIVATE ROOT_DIR="${FAPP_DIR}/" ${FAPP_MP})
-set_source_files_properties(src/fapp_logger.cpp PROPERTIES COMPILE_FLAGS "-fno-access-control")
-target_link_libraries(fapp_logger ${catkin_LIBRARIES} ${PCL_LIBRARIES} ${OpenCV_LIBS})
-add_dependencies(fapp_logger ${catkin_EXPORTED_TARGETS})
 
 # ---- FAPP live (rate-correctable): patched copy of FAPP's mot_mapping sources ----
 get_filename_component(TPS_DIR ${BF_REAL_DIR}/../../third_party_state REALPATH)
@@ -127,4 +115,4 @@ set_source_files_properties(src/fapp_logger.cpp PROPERTIES COMPILE_FLAGS "-fno-a
 target_link_libraries(fapp_live ${catkin_LIBRARIES} ${PCL_LIBRARIES} ${OpenCV_LIBS})
 add_dependencies(fapp_live ${catkin_EXPORTED_TARGETS})
 
-catkin_install_python(PROGRAMS scripts/dummy_color.py scripts/track_dump.py DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION})
+catkin_install_python(PROGRAMS scripts/dummy_color.py DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION})

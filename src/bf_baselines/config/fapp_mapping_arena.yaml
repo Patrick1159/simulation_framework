@@ -1,5 +1,5 @@
 # mot_mapping params (private ns of the node, /mapping_node).  IDENTICAL to the patched v1 sim_mapping.launch
-# (config/sim_mapping_v1.launch); nothing here is sensor specific.  The two topic remaps are in launch/fapp.launch.
+# (the v1 sim_mapping launch, in git history); nothing here is sensor specific.  The two topic remaps are in launch/fapp_live.launch.
 dbscan:
   core_pts: 3
   tolerance: 0.15

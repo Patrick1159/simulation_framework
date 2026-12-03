@@ -3,10 +3,9 @@
   <name>scot_bench</name>
   <version>0.1.0</version>
   <description>
-    SCOT benchmark tools: scenario schema, scripted-pedestrian publisher, offline labeler,
-    difficulty metrics (survivability, association difficulty), tracker evaluation
-    (MOTA/IDF1, NEES/NLL/coverage/area) and skin variant tool. The core Python modules
-    are ROS-free; only scripts/scripted_pedestrians.py and scripts/bag_to_csv.py need ROS.
+    SCOT benchmark tools: scenario schema, offline labeler, difficulty metrics (survivability,
+    association difficulty), tracker evaluation (MOTA/IDF1) and skin variant tool. The core Python
+    modules are ROS-free; only scripts/bag_to_csv.py needs ROS.
   </description>
   <maintainer email="patrick@todo.todo">patrick</maintainer>
   <license>TODO</license>
@@ -23,6 +22,5 @@
   <exec_depend>python3-numpy</exec_depend>
   <exec_depend>python3-scipy</exec_depend>
   <exec_depend>python3-yaml</exec_depend>
-  <exec_depend>python3-matplotlib</exec_depend>
   <test_depend>python3-pytest</test_depend>
 </package>

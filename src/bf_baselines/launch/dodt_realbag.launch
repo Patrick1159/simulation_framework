@@ -1,5 +1,5 @@
 <launch>
-  <!-- NATIVE DODT on the REAL-ROBOT test bags (2026-11-29). Same graph as dodt.launch; config/detector_param_realbag.yaml
+  <!-- NATIVE DODT on the REAL-ROBOT test bags (2026-11-29). Same graph as dodt_live.launch (without track publishing); config/detector_param_realbag.yaml
        (pose mode on the mocap /camera/current_pose, aligned depth, colour K). Loaded by path ($(dirname)) so it can run against the
        binaries of an existing overlay without rebuilding. out_prefix: <out_dir>/dodt -->
   <arg name="out_prefix" default="/tmp/bf_dodt"/>

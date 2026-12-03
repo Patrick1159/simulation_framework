@@ -1,5 +1,5 @@
 <launch>
-  <!-- NATIVE FAPP mot_mapping on the REAL-ROBOT test bags (2026-11-29). Chain as fapp.launch, but the processor reads the bag's mocap
+  <!-- NATIVE FAPP mot_mapping on the REAL-ROBOT test bags (2026-11-29). Chain as fapp_live.launch, but the processor reads the bag's mocap
        pose and real colour image directly (v1 real-bag front end, DOA test_clean_ptcloud.launch), so neither camera_pose.py nor
        dummy_color.py runs. FAPP's odom = the same mocap pose as nav_msgs/Odometry (scripts/pose_to_odom.py, started by the replay
        script on /bf_realbag/odom). Config files by path ($(dirname)). out_prefix: <out_dir>/fapp -->
@@ -17,12 +17,10 @@
     <remap from="/RED/pointcloud_process/color_image" to="/d400/color/image_raw"/>
     <remap from="/RED/pointcloud_process/depth_image" to="/d400/aligned_depth_to_color/image_raw"/>
   </node>
-  <!-- 2026-11-30: same FAPP binary and settings as the closed-loop arm (fapp_live: rate_correct, age_fix; CSV logging on);
-       fapp_bin:=fapp_logger gives the unpatched native FAPP (runs before 2026-11-30) -->
-  <arg name="fapp_bin" default="fapp_live"/>
+  <!-- 2026-11-30: same FAPP binary and settings as the closed-loop arm (fapp_live: rate_correct, age_fix; CSV logging on) -->
   <arg name="rate_correct" default="true"/>
   <arg name="age_fix" default="true"/>
-  <node pkg="bf_baselines" type="$(arg fapp_bin)" name="mapping_node" output="screen">
+  <node pkg="bf_baselines" type="fapp_live" name="mapping_node" output="screen">
     <param name="rate_correct" value="$(arg rate_correct)"/>
     <param name="age_fix" value="$(arg age_fix)"/>
     <param name="csv_log" value="true"/>

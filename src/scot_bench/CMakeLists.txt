@@ -8,9 +8,7 @@ catkin_python_setup()
 catkin_package()
 
 catkin_install_python(PROGRAMS
-  scripts/scripted_pedestrians.py
   scripts/bag_to_csv.py
-  scripts/render_run.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )
 

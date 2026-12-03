@@ -1,5 +1,5 @@
 <launch>
-  <!-- LIVE FAPP front end: the chain of fapp.launch (camera_pose.py -> pointcloud_generator processor -> mot_mapping) with the
+  <!-- LIVE FAPP front end: the chain camera_pose.py -> pointcloud_generator processor -> mot_mapping, with the
        fapp_live node = FAPP's own tracker sources built with third_party_state/FAPP_rate.patch, additionally publishing
        umap/ScotTrackArray on /frontend/tracks (the trackers matched in each callback = /states, per sensor frame, cloud stamp).
        rate_correct:=true (default): the hard-coded 0.02 s of FAPP's velocity measurement / EKF predict is the actual frame interval

@@ -14,5 +14,5 @@ except ImportError:
         package_dir={"": "src"},
         python_requires=">=3.8",
         install_requires=["numpy", "scipy", "pyyaml"],
-        extras_require={"plots": ["matplotlib"], "mot": ["motmetrics"]},
+        extras_require={"mot": ["motmetrics"]},
     )

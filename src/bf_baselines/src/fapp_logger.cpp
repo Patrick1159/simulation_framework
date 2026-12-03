@@ -37,8 +37,7 @@
   (x, y, vx, vy) of the tracker, header.stamp = the CLOUD stamp (= depth frame stamp), frame_id ~frame_id (odom; FAPP's own frame map
   is the identity of odom in Arena).  ~csv_log:=false switches all CSV files and the /states subscriber off.
   ~rate_correct (read by the patched FAPP source, third_party_state/FAPP_rate.patch, only in the executable fapp_live) replaces the
-  hard-coded 0.02 s of FAPP's velocity measurement / EKF predict by the actual frame interval.  fapp_logger (unpatched sources) is the
-  native variant and ignores it.
+  hard-coded 0.02 s of FAPP's velocity measurement / EKF predict by the actual frame interval.
 */
 #include <ros/ros.h>
 #include "mapping_manager.h"
