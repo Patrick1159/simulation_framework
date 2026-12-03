@@ -2,10 +2,11 @@
 # scot_debug.sh: one-click qualitative debug launcher (Gazebo GUI + RViz) for the SCOT Arena closed loop. Operator tool, changes nothing in the harness.
 #
 #   ./scot_debug.sh                                  run with debug.conf as it is
-#   ./scot_debug.sh --variant P2 --seed 1012 --peds 6 --backbone dinov3_vits16 ...    any key of debug.conf: --kebab-case value (or --key=value)
+#   ./scot_debug.sh --frontend gt --variant P2 --seed 1012 ...    any key of debug.conf: --kebab-case value (or --key=value); FRONTEND = v11velrm (SCOT, default) | v11velgeo | gt | dodt | dodtl | fapp
+#   Host paths (SF, OVERLAY, OVERLAY_V11, SCRIPTS, RUNS_DIR, VIDEOS_ROOT, IMG, RENDER, GPU_DISPLAY, TMUX_SESSION) come from harness/scot.env (or $SCOT_ENV), which is required.
 #   ./scot_debug.sh replay <batch run id|run dir> [--checkout]   re-run ONE batch run as it was (same scene.yaml / skins / seed, world, start mode, vref, ref path, pipeline, every arena_scot_run.sh argument parsed from its recorded
 #                                                    cmd.sh) with Gazebo GUI + RViz + videos; refuses when the code trees or overlays differ from the recorded revisions, --checkout makes git worktrees of them (alias: --from-run RUN)
-#   ./scot_debug.sh bag-replay <run-id|run dir> [--rate 0.5] [--start 10]   play a finished run's bag in RViz (no Gazebo; pilot runs under /data/scot_pilot/runs and debug runs)
+#   ./scot_debug.sh bag-replay <run-id|run dir> [--rate 0.5] [--start 10]   play a finished run's bag in RViz (no Gazebo; runs under RUNS_DIR / BATCH_RUNS)
 #   ./scot_debug.sh list-runs [pattern] [--limit N]  batch run dirs under BATCH_RUNS with scene, seed, frontend and whether the replay inputs are complete
 #   ./scot_debug.sh list                             scenes (variant, seed, persons, map) and the last debug runs with headline metrics
 #   ./scot_debug.sh stop [run-id]                    stop a running debug run / replay (docker stop + kill its tmux window); default: the newest
@@ -36,6 +37,10 @@ while [[ $# -gt 0 ]]; do case "$1" in
   *) POS+=("$1"); shift;;
 esac; done
 [[ -f $CONF ]] || die "no conf file $CONF"
+CFGENV=${SCOT_ENV:-$HERE/../scot.env}
+[[ -f $CFGENV ]] || die "scot.env required: $CFGENV (cp harness/scot.env.example harness/scot.env and edit, or set SCOT_ENV)"
+# shellcheck disable=SC1090
+source "$CFGENV"
 KEYS=$(grep -oE '^[A-Z][A-Z0-9_]*=' "$CONF" | tr -d '=')
 # shellcheck disable=SC1090
 source "$CONF"
@@ -46,32 +51,19 @@ while [[ $i -lt ${#OVR[@]} ]]; do
   printf -v "$K" '%s' "$v"
   i=$((i+2))
 done
-for b in VIDEOS GZ_GUI RVIZ VELMEAS KEEP_WINDOW SEG_VIZ; do [[ ${!b} == true || ${!b} == false ]] || die "$b must be true or false (got '${!b}')"; done
-[[ $FRONTEND == v11vel || $FRONTEND == v11velgeo || $FRONTEND == gt ]] || die "FRONTEND must be v11vel | v11velgeo | gt"
-# pipeline presets (2026-11-25): trees + v1.1 args exactly as the closed-loop rounds sfa (segfirst) and p1 (cmd.txt of sfar2-* / p1r2-*); custom = the trees at the bottom of the conf
-PIPE_ARGS=()
-COMMON_V11=(--v11-arg legacy_dyntest:=true --v11-arg legacy_udepth_thresh:=false --v11-arg umap_visualize:=false --v11-arg masktrack_diag_dump:=false)
-case ${PIPELINE:-custom} in
-  segfirst)
-    [[ $CONFIRM_M =~ ^[0-9]+$ && $CONFIRM_N =~ ^[0-9]+$ && $CONFIRM_M -ge 1 && $CONFIRM_M -le $CONFIRM_N ]] || die "CONFIRM_M / CONFIRM_N must satisfy 1 <= M <= N"
-    SF=$HOME/SCOT/f_ws; OVERLAY=$HOME/SCOT/arena/scot_overlay_ws_fh; OVERLAY_V11=$HOME/SCOT/arena/scot_overlay_ws_sf; SCRIPTS=$HOME/SCOT/f_ws/harness/arena
-    PIPE_ARGS=(--v11-arg frontend:=segfirst --v11-arg "dyntest_confirm_m:=$CONFIRM_M" --v11-arg "dyntest_confirm_n:=$CONFIRM_N" "${COMMON_V11[@]}")
-    [[ $SEG_VIZ == true ]] && PIPE_ARGS+=(--v11-arg segfirst_viz:=true);;     # debug image on /v11/segfirst_node/viz
-  p1)
-    SF=$HOME/SCOT/p1_ws; OVERLAY=$HOME/SCOT/arena/scot_overlay_ws_p1h; OVERLAY_V11=$HOME/SCOT/arena/scot_overlay_ws_p1; SCRIPTS=$HOME/SCOT/p1_ws/harness/arena
-    PIPE_ARGS=("${COMMON_V11[@]}");;
-  custom) ;;
-  *) die "PIPELINE must be segfirst | p1 | custom";;
-esac
+for b in VIDEOS GZ_GUI RVIZ KEEP_WINDOW; do [[ ${!b} == true || ${!b} == false ]] || die "$b must be true or false (got '${!b}')"; done
+case $FRONTEND in v11velrm|v11velgeo|gt|dodt|dodtl|fapp) ;; *) die "FRONTEND must be v11velrm | v11velgeo | gt | dodt | dodtl | fapp (got '$FRONTEND')";; esac
+# SCOT front end args: the list of the paper's batch (harness/arena/batch/mini_batch.sh, variable V11); change both together
+V11=(--v11-arg frontend:=segfirst --v11-arg dyntest_confirm_m:=1 --v11-arg dyntest_confirm_n:=1 --v11-arg legacy_dyntest:=true
+     --v11-arg appearance_backbone:=dinov2_vits14 --v11-arg legacy_udepth_thresh:=false --v11-arg umap_visualize:=false --v11-arg masktrack_diag_dump:=false)
 [[ $SCENE_MODE == pilot || $SCENE_MODE == gen || $SCENE_MODE == study ]] || die "SCENE_MODE must be pilot | gen | study"
 [[ $STUDY_SKINS == hc || $STUDY_SKINS == stock ]] || die "STUDY_SKINS must be hc | stock"
 [[ $RENDER == gpu || $RENDER == cpu ]] || die "RENDER must be gpu | cpu"
 [[ $REPEATS =~ ^[0-9]+$ && $REPEATS -ge 1 ]] || die "REPEATS must be a positive integer"
-[[ $RUNS_DIR == /data/* ]] || die "RUNS_DIR must be under /data ('/' on omen is full): $RUNS_DIR"
 ARENA_LAUNCH=$SCRIPTS/arena_launch.sh
 STAGE_ROOT=$RUNS_DIR/_stage
 TS=$(date +%Y%m%d-%H%M%S)
-SESSION=scot
+SESSION=${TMUX_SESSION:-scot}
 
 # ---------------------------------------------------------------- helpers
 run_env() {   # env assignments for arena_launch.sh
@@ -89,12 +81,6 @@ d = sys.argv[1]
 m = json.load(open(d + "/planning_metrics.json"))
 keys = ["valid", "path_length_m", "goal_success", "time_to_goal_s", "mean_speed_mps", "min_clearance_ped_m", "collision_events_ped", "rematch_msgs", "planner_obstacle_msgs", "frontend_variant"]
 print("  " + "  ".join("%s=%s" % (k, ("%.2f" % m[k]) if isinstance(m.get(k), float) else m.get(k)) for k in keys if k in m))
-try:
-    t = json.load(open(d + "/tracking_metrics.json"))
-    mot = t.get("mot_visible_gt", {})
-    print("  MOT " + " ".join("%s=%s" % (k, mot.get(k)) for k in ("mota", "idf1", "idsw", "fp", "fn") if k in mot))
-except Exception:
-    pass
 print("  metrics dir: " + d)
 PY
 }
@@ -184,18 +170,18 @@ fi
 if [[ $SUB == bag-replay ]]; then
   arg=${POS[0]:-}; [[ -n $arg ]] || die "usage: scot_debug.sh bag-replay <run-id|run dir>"
   if [[ -d $arg ]]; then rd=$(readlink -f "$arg"); else
-    rd=""; for r in "$RUNS_DIR" /data/scot_pilot/runs "$HOME/SCOT/runs"; do [[ -d $r/$arg ]] && { rd=$r/$arg; break; }; done
+    rd=""; for r in "$RUNS_DIR" "$BATCH_RUNS"; do [[ -d $r/$arg ]] && { rd=$r/$arg; break; }; done
   fi
-  [[ -n $rd ]] || die "run '$arg' not found in $RUNS_DIR, /data/scot_pilot/runs, ~/SCOT/runs"
+  [[ -n $rd ]] || die "run '$arg' not found in $RUNS_DIR, $BATCH_RUNS"
   bag=$(find "$rd" -name raw.bag 2>/dev/null | head -1); [[ -n $bag ]] || die "no raw.bag under $rd (run without a bag?)"
   root=$(dirname "$rd"); rel=${bag#$root/}
   rid=replay-$(basename "$rd")-$TS; rid=${rid:0:120}
   stage=$STAGE_ROOT/$rid
-  docker_cmd="docker run --rm -it --init --name $rid --gpus all --ipc=host -e NVIDIA_DRIVER_CAPABILITIES=all -v $HOME/SCOT/arena/ws:/ws -v $OVERLAY:/scot_ws -v $SF:$SF:ro -v $RUNS_DIR:/runs -v $root:/bagroot:ro -v /tmp/.X11-unix:/tmp/.X11-unix -v $stage/.xauth:/tmp/.xauth:ro -e DISPLAY=$DISPLAY_HOST -e XAUTHORITY=/tmp/.xauth -e QT_X11_NO_MITSHM=1 -e RVIZ=$RVIZ -e BAG=/bagroot/$rel -e RATE=$RATE -e START=$START -w /ws $IMG bash /runs/_stage/$rid/dbg_inside.sh replay /runs/_stage/$rid"
+  docker_cmd="docker run --rm -it --init --name $rid --gpus all --ipc=host -e NVIDIA_DRIVER_CAPABILITIES=all -v $ARENA_WS:/ws -v $OVERLAY:/scot_ws -v $SF:$SF:ro -v $RUNS_DIR:/runs -v $root:/bagroot:ro -v /tmp/.X11-unix:/tmp/.X11-unix -v $stage/.xauth:/tmp/.xauth:ro -e DISPLAY=$DISPLAY_HOST -e XAUTHORITY=/tmp/.xauth -e QT_X11_NO_MITSHM=1 -e RVIZ=$RVIZ -e BAG=/bagroot/$rel -e RATE=$RATE -e START=$START -w /ws $IMG bash /runs/_stage/$rid/dbg_inside.sh replay /runs/_stage/$rid"
   echo "== replay $rid"; echo "bag:   $bag"; echo "stage: $stage"; echo "rate $RATE, start $START s, rviz=$RVIZ, display $DISPLAY_HOST"
   echo "cmd:   $docker_cmd"
   [[ $DRY == 1 ]] && { echo "(dry run: nothing started)"; exit 0; }
-  [[ -S /tmp/.X11-unix/X${DISPLAY_HOST#:} ]] || die "no X socket for $DISPLAY_HOST (is somebody logged in on omen's screen?)"
+  [[ -S /tmp/.X11-unix/X${DISPLAY_HOST#:} ]] || die "no X socket for $DISPLAY_HOST (is somebody logged in on the host's screen?)"
   stage_files "$stage"; xauth_copy "$stage/.xauth"
   tmux_run "$rid" "cd $stage; $docker_cmd; echo EXIT=\$? | tee -a $stage/run.log; rm -f $stage/.xauth"
   echo "started in tmux window $rid (session $SESSION). Pause: space in that window (on the compute host: tmux attach -t scot, then select the window)."
@@ -204,7 +190,6 @@ if [[ $SUB == bag-replay ]]; then
 fi
 
 # ---------------------------------------------------------------- list-runs
-BATCH_RUNS=${BATCH_RUNS:-/data/scot_pilot/runs}; GPU_LOCK=${GPU_LOCK-$HOME/SCOT/runs/.gazebo_1up.lock}
 PYR=$HERE/scot_debug_replay.py
 if [[ $SUB == list-runs ]]; then
   exec python3 "$PYR" list "${POS[0]:-}" --limit "$LIMIT" --runs "$BATCH_RUNS"
@@ -214,9 +199,9 @@ fi
 if [[ $SUB == replay ]]; then
   arg=${FROM_RUN:-${POS[0]:-}}; [[ -n $arg ]] || die "usage: scot_debug.sh replay <batch run id|run dir> [--checkout]   (RViz playback of a bag instead: bag-replay)"
   if [[ -d $arg ]]; then rd=$(readlink -f "$arg"); else
-    rd=""; for r in "$BATCH_RUNS" "$HOME/SCOT/runs" "$RUNS_DIR"; do [[ -d $r/$arg ]] && { rd=$r/$arg; break; }; done
+    rd=""; for r in "$BATCH_RUNS" "$RUNS_DIR"; do [[ -d $r/$arg ]] && { rd=$r/$arg; break; }; done
   fi
-  [[ -n $rd ]] || die "run '$arg' not found in $BATCH_RUNS, ~/SCOT/runs, $RUNS_DIR"
+  [[ -n $rd ]] || die "run '$arg' not found in $BATCH_RUNS, $RUNS_DIR"
   rid_src=$(basename "$rd")
   eval "$(python3 "$PYR" inspect "$rd")" || die "cannot read the recorded command of $rd: ${INPUT_MISSING:-?}"
   [[ -z $INPUT_MISSING ]] || die "run dir $rd lacks replay inputs: $INPUT_MISSING (change for the batch harness: record them; ./scot_debug.sh list-runs shows which runs are complete)"
@@ -270,7 +255,7 @@ EOT
   echo "launch: $ENVV bash $AL scot $rid ${ARGS[*]}"
   if [[ $DRY == 1 ]]; then echo "(dry run: nothing started, nothing staged, no worktree created)"; echo; exit 0; fi
   if [[ $RENDER == gpu && ($GZ_GUI == true || $RVIZ == true) ]]; then
-    [[ -S /tmp/.X11-unix/X${DISPLAY_HOST#:} ]] || die "no X socket for $DISPLAY_HOST (is somebody logged in on omen's screen?; or --render cpu)"
+    [[ -S /tmp/.X11-unix/X${DISPLAY_HOST#:} ]] || die "no X socket for $DISPLAY_HOST (is somebody logged in on the host's screen?; or --render cpu)"
   fi
   others=$(docker ps --format '{{.Names}}' | grep -v -E '^(dbg|replay)-' || true)
   [[ -z $others ]] || echo "WARNING: other containers are running (GPU / ports may be shared): $(echo $others | tr '\n' ' ')" >&2
@@ -348,7 +333,7 @@ fi
 # ---------------------------------------------------------------- run
 fe_args() {
   FE=(--frontend "$FRONTEND" --export-level det)
-  if [[ $FRONTEND != gt ]]; then FE+=(--v11-arg "appearance_backbone:=$BACKBONE" --v11-arg "legacy_velmeas:=$VELMEAS" "${PIPE_ARGS[@]}"); fi
+  if [[ $FRONTEND == v11* ]]; then FE+=("${V11[@]}"); fi
 }
 print_block() {  # id seed scenesrc map dur
   cat <<EOF
@@ -356,8 +341,8 @@ print_block() {  # id seed scenesrc map dur
 run id      : $1
 scene       : $3   (map $4, duration $5 s)
 seed        : $2   mode $SCENE_MODE  $([[ $SCENE_MODE == study ]] && echo "cell $CELL  skins $STUDY_SKINS" || echo "variant $VARIANT")$([[ $SCENE_MODE == gen ]] && echo "  peds $PEDS  gen-map $GEN_MAP  interaction $GEN_INTERACTION  density $GEN_DENSITY  skins $SKIN_MODE")
-front end   : pipeline ${PIPELINE:-custom}$([[ ${PIPELINE:-} == segfirst ]] && echo " confirm $CONFIRM_M-of-$CONFIRM_N viz $SEG_VIZ")  $FRONTEND  backbone $BACKBONE  velmeas $VELMEAS
-run         : vref $VREF  lighting $LIGHTING  start-mode $START_MODE  ref-path $REF_PATH  videos $VIDEOS
+front end   : $FRONTEND$([[ $FRONTEND == v11* ]] && echo "  (SCOT v1.1 args of the paper batch)")
+run         : vref $VREF  lighting $LIGHTING  start-mode progress  videos $VIDEOS
 display     : $DISPLAY_HOST  gzclient $GZ_GUI  rviz $RVIZ  render $RENDER
 run dir     : $RUNS_DIR/$1
 trees       : SF=$SF  OVERLAY=$OVERLAY  OVERLAY_V11=$OVERLAY_V11
@@ -370,7 +355,7 @@ EOF
 SEEDS=(); for ((r=0; r<REPEATS; r++)); do SEEDS+=($((SEED + r))); done
 [[ $DRY == 1 ]] || { [[ -x $ARENA_LAUNCH || -f $ARENA_LAUNCH ]] || die "no $ARENA_LAUNCH"; }
 if [[ $DRY == 0 && $RENDER == gpu && ($GZ_GUI == true || $RVIZ == true) ]]; then
-  [[ -S /tmp/.X11-unix/X${DISPLAY_HOST#:} ]] || die "no X socket for $DISPLAY_HOST: nobody is logged in on omen's screen (or set --display-host to your remote desktop's display)"
+  [[ -S /tmp/.X11-unix/X${DISPLAY_HOST#:} ]] || die "no X socket for $DISPLAY_HOST: nobody is logged in on the host's screen (or set --display-host to your remote desktop's display)"
 fi
 if [[ $DRY == 0 ]]; then   # GPU busy check: other agents' containers
   others=$(docker ps --format '{{.Names}}' | grep -v -E '^(dbg|replay)-' || true)
@@ -379,13 +364,13 @@ fi
 
 for S in "${SEEDS[@]}"; do
   if [[ $SCENE_MODE == pilot ]]; then
-    RID=dbg-${VARIANT}s${S}-${PIPELINE:-custom}-$(date +%Y%m%d-%H%M%S)
+    RID=dbg-${VARIANT}s${S}-$FRONTEND-$(date +%Y%m%d-%H%M%S)
     row=$(scene_lookup "$VARIANT" "$S") || die "pilot scene $VARIANT seed $S not in the manifest (seeds of $VARIANT: ${row:-see ./scot_debug.sh list})"
     IFS=$'\t' read -r sfile smap sn sdur sskin sval <<< "$row"
     SCENE_IN=/scripts/scenes/pilot_v1/$sfile; MAP=$smap; FLOORZ=0.0; DUR=$sdur
     [[ $sval == yes ]] || echo "WARNING: manifest says scene $VARIANT s$S is not valid ($sval)" >&2
   elif [[ $SCENE_MODE == study ]]; then
-    RID=dbg-${CELL}s${S}-${PIPELINE:-custom}-$(date +%Y%m%d-%H%M%S)
+    RID=dbg-${CELL}s${S}-$FRONTEND-$(date +%Y%m%d-%H%M%S)
     row=$(study_lookup "$CELL" "$S") || die "study scene $CELL seed $S not in the manifest (seeds of $CELL / cells: ${row:-see ./scot_debug.sh list})"
     IFS=$'\t' read -r sfile smap sn sdur sdens sint <<< "$row"
     STUDY_SRC=$SCRIPTS/scenes/study_v1/$sfile
@@ -393,7 +378,7 @@ for S in "${SEEDS[@]}"; do
     SCENE_IN=/runs/_stage/$RID/scene.yaml; MAP=$smap; FLOORZ=0.0; DUR=$sdur
     echo "study scene: $CELL seed $S  $sint  $sn persons  density $sdens  map $smap" >&2
   else
-    RID=dbg-g${GEN_MAP}s${S}$([[ $PEDS -gt 0 ]] && echo "-p$PEDS")-${PIPELINE:-custom}-$(date +%Y%m%d-%H%M%S)
+    RID=dbg-g${GEN_MAP}s${S}$([[ $PEDS -gt 0 ]] && echo "-p$PEDS")-$FRONTEND-$(date +%Y%m%d-%H%M%S)
     SCENE_IN=/runs/$RID-gen/scene.yaml; MAP="(from generator)"; FLOORZ=0.0; DUR=${DURATION}
   fi
   fe_args
@@ -401,7 +386,7 @@ for S in "${SEEDS[@]}"; do
   GEN_CMD="/opt/arena_venv/bin/python3 /runs/_stage/$RID/scot_debug_gen.py --sf $SF --out /runs/$RID-gen --map $GEN_MAP --interaction $GEN_INTERACTION --density $GEN_DENSITY --peds $PEDS --seed $S --skin-mode $SKIN_MODE --retries $GEN_RETRIES --timeout $GEN_TIMEOUT"
   build_args() {
     [[ $DURATION == auto ]] || DUR=$DURATION
-    ARGS=(--scene "$SCENE_IN" --map "$MAP" --floor-z "$FLOORZ" --duration "$DUR" --seed "$S" --start-mode "$START_MODE" "${FE[@]}" --ref-path "$REF_PATH" --vref "$VREF" --lighting "$LIGHTING")
+    ARGS=(--scene "$SCENE_IN" --map "$MAP" --floor-z "$FLOORZ" --duration "$DUR" --seed "$S" --start-mode progress "${FE[@]}" --vref "$VREF" --lighting "$LIGHTING")
     [[ $VIDEOS == true ]] && ARGS+=(--videos)
     # shellcheck disable=SC2206
     [[ -n $EXTRA_ARGS ]] && ARGS+=($EXTRA_ARGS)
@@ -425,7 +410,7 @@ for S in "${SEEDS[@]}"; do
     echo "(dry run: nothing started)"; echo
     continue
   fi
-  mkdir -p "$RUNS_DIR" /data/scot_debug 2>/dev/null || die "cannot create $RUNS_DIR"
+  mkdir -p "$RUNS_DIR" "$VIDEOS_ROOT" 2>/dev/null || die "cannot create $RUNS_DIR"
   stage_files "$stage"
   [[ $SCENE_MODE == study ]] && study_stage_scene "$STUDY_SRC" "$stage/scene.yaml"
   if [[ $SCENE_MODE == gen ]]; then

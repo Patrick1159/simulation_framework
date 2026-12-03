@@ -1,3 +1,6 @@
+# The one repo list of the Arena workspace ($ARENA_WS/src), read by arena/fetch_ws.sh and harness/REPRODUCE.md section 4.
+# A filtered, pinned subset of arena-rosnav 5de9d38's upstream .repos: no Unity (ros_tcp_endpoint), no unitree_ros, no DRL / learned planners
+# except planners/mpc (arena_bringup depends on mpc_local_planner) and planners/rosnav (the task generator imports rosnav_rl at start-up; 1.6 GB repo).
 repositories:
   arena/arena-rosnav:
     type: git
@@ -51,3 +54,7 @@ repositories:
     type: git
     url: https://github.com/rst-tu-dortmund/mpc_local_planner
     version: 5b4e465fec718245484e8668e6dd45539ca37983
+  planners/rosnav:
+    type: git
+    url: https://github.com/Arena-Rosnav/rosnav-rl.git
+    version: d9004d3b55dda49541d72a253d338863776b7d0f

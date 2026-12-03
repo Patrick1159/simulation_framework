@@ -3,7 +3,7 @@
 Feasibility setup of Arena-Rosnav as dynamic-obstacle benchmark for SCOT. Image `scot-arena:noetic` derives from `scot:noetic` (not modified). Since 2026-11-07 the master copies are in git: `simulation_framework/harness/arena/` (branch `scot-v2`; the laptop `SCOT_re/docker/arena/` holds symlinks into it plus smoke/evidence files that are not in git); on omen `~/SCOT/arena/docker` is a symlink to `~/SCOT/simulation_framework/harness/arena` (the snapshot tree; old dir: `docker.pre_git_20261107`), the catkin workspace in `~/SCOT/arena/ws/` (5.8 GB, bind-mounted at `/ws`). Evidence of the first smoke runs: `smoke/` (frames, rates, bag info). Runs: `~/SCOT/runs/arena-*-20261106*`.
 
 ## State (2026-11-06)
-- arena-rosnav `master` @ `5de9d380d94e01963dc48f7a3f62c1b99c9c9556` (2025-07-14). Third-party repos pinned by `.repos` (exported in `ws/arena_pinned.repos`): arena-simulation-setup 55fb308, pedsim_ros f3bbae97, flatland 862fb2d5, crowdsim deb6dfb, move_base_flex 7bd11528, navigation 6172aaf0, jackal 85e16bd7, ford_msgs b01f3ff4 (bitbucket still alive), rosnav-rl d9004d3, mpc_local_planner 5b4e465.
+- arena-rosnav `master` @ `5de9d380d94e01963dc48f7a3f62c1b99c9c9556` (2025-07-14). Third-party repos pinned in `arena_pinned.repos`: arena-simulation-setup 55fb308, pedsim_ros f3bbae97, flatland 862fb2d5, crowdsim deb6dfb, move_base_flex 7bd11528, navigation 6172aaf0, jackal 85e16bd7, ford_msgs b01f3ff4 (bitbucket still alive), rosnav-rl d9004d3, mpc_local_planner 5b4e465.
 - `catkin build`: 92 packages, 0 failed, 0 skipped, 2.5 min (24 cores).
 - Smoke test works (hospital world + 10 pedsim actors + Jackal with RGB-D, headless under xvfb/llvmpipe). See "Smoke test results".
 
@@ -12,7 +12,7 @@ Feasibility setup of Arena-Rosnav as dynamic-obstacle benchmark for SCOT. Image 
 |---|---|
 | `Dockerfile.arena` | `FROM scot:noetic`; apt deps (install2.sh list + `rosdep install --simulate` result), poetry 1.8.5 venv `/opt/arena_venv` (main group only), `rosnav_rl` stub `.pth`, extra pip pkgs |
 | `pyproject.arena.toml`, `poetry.lock` | upstream pyproject trimmed (see Skipped); lock is upstream's, re-locked with `--no-update` in the build (it is stale upstream too) |
-| `upstream.repos`, `arena.repos` | upstream `.repos` and the filtered one used (13 repos instead of 25) |
+| `arena_pinned.repos` | the one repo list of the Arena workspace (14 repos, exact commits; filtered from upstream's 25) |
 | `arena_launch.sh host\|job\|xjob <run-id> <cmd>` | one tmux window per run in session `scot`, `cmd.txt` + `run.log` in `~/SCOT/runs/<run-id>/`; `job` = in container, `xjob` = in container under xvfb |
 | `arena_status.sh <run-id>` | one-line status for Monitor loops |
 | `fetch_ws.sh`, `apply_skips.sh`, `build_ws.sh` | in container: `vcs import`, CATKIN_IGNORE + rosdep list, `catkin build` |
@@ -26,7 +26,7 @@ Feasibility setup of Arena-Rosnav as dynamic-obstacle benchmark for SCOT. Image 
 git -c http.proxy= -c https.proxy= clone https://github.com/Arena-Rosnav/arena-rosnav.git ~/SCOT/arena/ws/src/arena/arena-rosnav
 cd ~/SCOT/arena/docker   # contains the files above (scp from laptop)
 ./arena_launch.sh host arena-build-20261106 "set -o pipefail; docker build -f Dockerfile.arena -t scot-arena:noetic . 2>&1 | tee build.log"
-./arena_launch.sh job arena-fetch-20261106 "set -o pipefail; bash /scripts/fetch_ws.sh"   # vcs import arena.repos into ws/src (+ rosdep list)
+./arena_launch.sh job arena-fetch-20261106 "set -o pipefail; bash /scripts/fetch_ws.sh"   # vcs import arena_pinned.repos into ws/src (+ rosdep list)
 ./arena_launch.sh job arena-skips-20261106 "bash /scripts/apply_skips.sh"                  # CATKIN_IGNORE on unused parts
 ./arena_launch.sh job arena-catkin-20261106 "set -o pipefail; bash /scripts/build_ws.sh"
 ```

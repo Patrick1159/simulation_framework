@@ -76,10 +76,8 @@ packages are not version-pinned: compare a rebuilt image against `lock/dpkg.txt`
 
 ```bash
 . $SF/harness/scot.env
-git clone https://github.com/Arena-Rosnav/arena-rosnav.git $ARENA_WS/src/arena/arena-rosnav
-git -C $ARENA_WS/src/arena/arena-rosnav checkout 5de9d380
 cd $SF/harness/arena
-FG=1 ./arena_launch.sh job arena-fetch  "mkdir -p src && vcs import --recursive src < /scripts/arena_pinned.repos"
+FG=1 ./arena_launch.sh job arena-fetch  "bash /scripts/fetch_ws.sh"          # vcs import of arena_pinned.repos (arena-rosnav 5de9d38 and 13 more repos, incl. rosnav-rl d9004d3)
 FG=1 ./arena_launch.sh job arena-skips  "bash /scripts/apply_skips.sh"       # CATKIN_IGNORE on unused robots and planners
 FG=1 ./arena_launch.sh job arena-build  "bash /scripts/build_ws.sh"          # catkin build of the Arena workspace
 ARENA_ROSNAV=$ARENA_WS/src/arena/arena-rosnav SCRIPTS=$SF/harness/arena bash install_tg_patch.sh

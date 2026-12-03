@@ -33,6 +33,8 @@ state where the camera can see the pedestrian; nothing the camera cannot see, ex
   circle of its footprint; ids missing from the scene get ~radius, default 0.25), last_update = stamp of the last visible frame, episode_id -1, ONE
   mode with weight 1, state (x, y, vx, vy) in odom and an all-zero covariance. An empty array is published when nobody is exported
   ("observed, nothing tracked").
+* Static map: ~static_map_dir (or the static decay gate's) set but not loadable = the node logs fatal and exits (the run then fails perception-ready); empty = warning,
+  pedestrians-only occlusion.
 * Log: <run dir>/oracle_visibility.csv, one row per pedestrian per frame (t, id, GT x y vx vy, camera distance, bearing, visible,
   reason, geom_reason, exported, status, n_rays, n_clear, t_since_visible); <run dir>/oracle_params.json (name, definition, parameters).
 
@@ -328,6 +330,7 @@ def load_known_static(map_dir, clutter_csv, harness_dir="/scripts", clutter_occl
 def run():
     import csv
     import json
+    import sys
     import os
     import rospy
     import tf2_ros
@@ -364,7 +367,9 @@ def run():
     try:
         occ = load_known_static(map_dir, clutter_csv, harness_dir, clutter_occludes)
     except Exception as e:  # noqa: BLE001
-        rospy.logerr("gt_frontend: cannot load the known static map (%s): occlusion by the static world is OFF: %r", map_dir, e)
+        # A map dir was given but cannot be loaded: running on would silently switch the static occlusion off (the oracle sees through walls).
+        rospy.logfatal("gt_frontend: cannot load the known static map (%s), exiting: %r", map_dir, e)
+        sys.exit(1)
     if occ is None:
         rospy.logwarn("gt_frontend: NO known static map (~static_map_dir empty): only pedestrians occlude pedestrians")
     buf_s = float(rospy.get_param("~buffer_s", 1.0))

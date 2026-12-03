@@ -10,8 +10,8 @@ from the one source each, printed as shell assignments (eval'd by arena_scot_run
   DT         integrator_step                  settings.yaml
   VMAX       velocity upper bound (index 5 of upper_bound = [a, w, x, y, psi, v, spline]) of ContouringSecondOrderUnicycleModel in
              src/mpc_planner/solver_generator/solver_model.py (regex: the module imports casadi, which the container's venv lacks)
-  V_PED_MAX  largest scripted pedestrian speed = max of the upper ends of study_primitives.SPEED_PERSON and motion_library.SPEED_RANGE
-             (src/scot_bench; regex on the module-level tuples)
+  V_PED_MAX  largest scripted pedestrian speed, the constant V_PED_MAX below (1.4 m/s, upper end of the scene generator's speed range;
+             owner: the scene generator in src/scot_bench, SPEED_PERSON / SPEED_RANGE)
   R_PED      smallest pedestrian radius of the scene (0.25 when none is given)
   MARGIN_DELTA  scot_bridge.chord_margin(ROBOT_R + R_PED, VMAX + V_PED_MAX, DT): the adapter's stage margin (recorded only; the adapter
              derives it itself from the same launch args)
@@ -24,6 +24,12 @@ import shlex
 import sys
 
 import yaml
+
+
+# Largest scripted pedestrian speed [m/s] of the scenes, the upper end of the speed range of the scene generator (src/scot_bench
+# study_primitives.SPEED_PERSON = motion_library.SPEED_RANGE = (1.0, 1.4)). One constant here, so this per-run script does not parse generator source;
+# change it together with the generator's range.
+V_PED_MAX = 1.4
 
 
 def die(msg):
@@ -64,14 +70,7 @@ def main():
         die("VMAX: upper_bound[5] = %r is not a number" % vmax)
     out["VMAX"] = vmax
 
-    sb = os.path.join(a.sf, "src/scot_bench/src/scot_bench/")
-    speeds = []
-    for f, pat in (("study_primitives.py", r"^SPEED_PERSON = \([^,]*,\s*([0-9.]+)\)"), ("motion_library.py", r"^SPEED_RANGE = \([^,]*,\s*([0-9.]+)\)")):
-        m = re.search(pat, open(sb + f).read(), re.M)
-        if not m:
-            die("V_PED_MAX: no match of %r in %s" % (pat, sb + f))
-        speeds.append(float(m.group(1)))
-    out["V_PED_MAX"] = max(speeds)
+    out["V_PED_MAX"] = V_PED_MAX
 
     scn = yaml.safe_load(open(a.scene))
     out["R_PED"] = min([float(p["radius"]) for p in scn.get("pedestrians", []) if p.get("radius")] or [0.25])
