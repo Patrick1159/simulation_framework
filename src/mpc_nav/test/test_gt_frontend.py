@@ -107,7 +107,7 @@ def test_agent_radii_non_person_without_size_falls_back_to_radius():
 
 def test_agent_radii_on_the_i10_scene_yaml():
     import yaml
-    p = os.path.join(os.path.dirname(__file__), "..", "..", "..", "harness", "arena", "scot", "scenes", "i10_test",
+    p = os.path.join(os.path.dirname(__file__), "..", "..", "..", "harness", "arena", "scenes", "i10_test",
                      "arena_i10_test_map_empty.yaml")
     if not os.path.exists(p):
         pytest.skip("scene yaml not in this tree")

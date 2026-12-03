@@ -138,20 +138,20 @@
 - M4_I2_low_S1 s1: attempt 0: I2: 40 attempts failed; last: validator: ped_overlap: peds 101,102 closest 0.00 m < 0.50 m at t=10.05; pair_gap: ped-ped cross 101,102: achieved gap -0.50 m vs designed 0.30 m; counters {'walk:source_too_far_for_T': 135, 'route:sink_leg': 134, 'walk:ok': 80, 'walk:source_visible_after_rea
 - M4_I2_low_S1 s10: attempt 0: I2: 40 attempts failed; last: validator: ped_overlap: peds 101,102 closest 0.00 m < 0.50 m at t=10.00; pair_gap: ped-ped cross 101,102: achieved gap -0.50 m vs designed 0.60 m; counters {'walk:source_too_far_for_T': 119, 'route:sink_leg': 144, 'walk:realize_failed:onset -6.65 < 0': 1, 'wa
 - M4_I2_low_S1 s6: attempt 0: I2: 40 attempts failed; last: validator: ped_overlap: peds 101,102 closest 0.00 m < 0.50 m at t=7.95; pair_gap: ped-ped cross 101,102: achieved gap -0.50 m vs designed 0.30 m; counters {'route:sink_leg': 126, 'walk:realize_failed:onset -1.25 < 0': 1, 'walk:source_too_far_for_T': 129, 'wal
-- M2_I2_low_S2 s1: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scot/scenes/study_v1/M2_I2_low_S1/study1_M2_I2_low_S1_s1.yaml
-- M2_I2_low_S2 s2: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scot/scenes/study_v1/M2_I2_low_S1/study1_M2_I2_low_S1_s2.yaml
-- M2_I2_low_S2 s4: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scot/scenes/study_v1/M2_I2_low_S1/study1_M2_I2_low_S1_s4.yaml
-- M2_I2_low_S2 s5: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scot/scenes/study_v1/M2_I2_low_S1/study1_M2_I2_low_S1_s5.yaml
-- M2_I2_low_S2 s6: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scot/scenes/study_v1/M2_I2_low_S1/study1_M2_I2_low_S1_s6.yaml
-- M2_I2_low_S2 s7: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scot/scenes/study_v1/M2_I2_low_S1/study1_M2_I2_low_S1_s7.yaml
-- M2_I2_low_S2 s8: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scot/scenes/study_v1/M2_I2_low_S1/study1_M2_I2_low_S1_s8.yaml
-- M2_I2_low_S2 s9: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scot/scenes/study_v1/M2_I2_low_S1/study1_M2_I2_low_S1_s9.yaml
-- M2_I2_low_S2 s3: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scot/scenes/study_v1/M2_I2_low_S1/study1_M2_I2_low_S1_s3.yaml
-- M2_I2_low_S2 s10: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scot/scenes/study_v1/M2_I2_low_S1/study1_M2_I2_low_S1_s10.yaml
-- M2_I4_low_S2 s2: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scot/scenes/study_v1/M2_I4_low_S1/study1_M2_I4_low_S1_s2.yaml
-- M2_I4_low_S2 s3: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scot/scenes/study_v1/M2_I4_low_S1/study1_M2_I4_low_S1_s3.yaml
-- M2_I4_low_S2 s6: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scot/scenes/study_v1/M2_I4_low_S1/study1_M2_I4_low_S1_s6.yaml
-- M2_I4_low_S2 s9: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scot/scenes/study_v1/M2_I4_low_S1/study1_M2_I4_low_S1_s9.yaml
+- M2_I2_low_S2 s1: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scenes/study_v1/M2_I2_low_S1/study1_M2_I2_low_S1_s1.yaml
+- M2_I2_low_S2 s2: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scenes/study_v1/M2_I2_low_S1/study1_M2_I2_low_S1_s2.yaml
+- M2_I2_low_S2 s4: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scenes/study_v1/M2_I2_low_S1/study1_M2_I2_low_S1_s4.yaml
+- M2_I2_low_S2 s5: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scenes/study_v1/M2_I2_low_S1/study1_M2_I2_low_S1_s5.yaml
+- M2_I2_low_S2 s6: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scenes/study_v1/M2_I2_low_S1/study1_M2_I2_low_S1_s6.yaml
+- M2_I2_low_S2 s7: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scenes/study_v1/M2_I2_low_S1/study1_M2_I2_low_S1_s7.yaml
+- M2_I2_low_S2 s8: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scenes/study_v1/M2_I2_low_S1/study1_M2_I2_low_S1_s8.yaml
+- M2_I2_low_S2 s9: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scenes/study_v1/M2_I2_low_S1/study1_M2_I2_low_S1_s9.yaml
+- M2_I2_low_S2 s3: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scenes/study_v1/M2_I2_low_S1/study1_M2_I2_low_S1_s3.yaml
+- M2_I2_low_S2 s10: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scenes/study_v1/M2_I2_low_S1/study1_M2_I2_low_S1_s10.yaml
+- M2_I4_low_S2 s2: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scenes/study_v1/M2_I4_low_S1/study1_M2_I4_low_S1_s2.yaml
+- M2_I4_low_S2 s3: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scenes/study_v1/M2_I4_low_S1/study1_M2_I4_low_S1_s3.yaml
+- M2_I4_low_S2 s6: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scenes/study_v1/M2_I4_low_S1/study1_M2_I4_low_S1_s6.yaml
+- M2_I4_low_S2 s9: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scenes/study_v1/M2_I4_low_S1/study1_M2_I4_low_S1_s9.yaml
 - M2_I4_low_S2 s10: S2: clutter: 20 layout draws failed; reasons ["layout: no layout for counts {'low': 2, 'mid': 1} after 20 attempts, rejections {'gap': 47", 'occlusion_level: recomputed 0.15, band [0.40, 1.40), designed 0.4; events_consistent: occl', 'occlusion_level: recomputed None, band [0.40, 1.40), designed 0.4
 - M2_I5_mid_S1 s1: timeout after 300s (attempts ["I5: 8 attempts failed; last: I5: no hidden source; counters {'walk:source_too_far_for_T': 10824, 'walk:no_source': 142, 'build_fail:I5: no hidden source': 2, 'route:sink_leg': 5046, 'walk:ok': 731, 'w", 'running'])
 - M2_I5_mid_S1 s3: timeout after 300s (attempts ["I5: 8 attempts failed; last: density 2 < 4; counters {'walk:source_too_far_for_T': 23489, 'route:sink_leg': 3065, 'walk:ok': 953, 'walk:line_not_free': 205, 'pair:gap_violation': 941, 'walk:source_vis", 'running'])
@@ -243,26 +243,26 @@
 - M2_I4_mid_S1 s4: attempt 0: I4: 8 attempts failed; last: I4 short: no occluded pass in band [0.4, 1.4) after 400 candidates; counters {'i4:proxy_leaves_free_space': 1328, 'i4:proxy_dur_0s': 65, 'i4:proxy_out_of_band': 55, 'i4:proxy_no_pattern': 167, 'walk:source_too_far_for_T': 5373, 'route:sink_leg': 2850, 'walk:ok
 - M2_I4_mid_S1 s10: attempt 0: I4: 8 attempts failed; last: density 2 < 4; counters {'i4:proxy_leaves_free_space': 80, 'i4:proxy_no_pattern': 3, 'i4:proxy_dur_0s': 8, 'route:sink_leg': 3043, 'walk:ok': 371, 'walk:source_too_far_for_T': 8660, 'walk:line_not_free': 562, 'walk:no_source': 157, 'walk:source_visible': 215, 
 - M2_I4_mid_S1 s7: timeout after 300s (attempts ['running'])
-- M2_I2_mid_S2 s3: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scot/scenes/study_v1/M2_I2_mid_S1/study1_M2_I2_mid_S1_s3.yaml
-- M2_I2_mid_S2 s1: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scot/scenes/study_v1/M2_I2_mid_S1/study1_M2_I2_mid_S1_s1.yaml
-- M2_I2_mid_S2 s2: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scot/scenes/study_v1/M2_I2_mid_S1/study1_M2_I2_mid_S1_s2.yaml
-- M2_I2_mid_S2 s4: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scot/scenes/study_v1/M2_I2_mid_S1/study1_M2_I2_mid_S1_s4.yaml
-- M2_I2_mid_S2 s6: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scot/scenes/study_v1/M2_I2_mid_S1/study1_M2_I2_mid_S1_s6.yaml
-- M2_I2_mid_S2 s7: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scot/scenes/study_v1/M2_I2_mid_S1/study1_M2_I2_mid_S1_s7.yaml
-- M2_I2_mid_S2 s5: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scot/scenes/study_v1/M2_I2_mid_S1/study1_M2_I2_mid_S1_s5.yaml
-- M2_I2_mid_S2 s8: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scot/scenes/study_v1/M2_I2_mid_S1/study1_M2_I2_mid_S1_s8.yaml
-- M2_I2_mid_S2 s10: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scot/scenes/study_v1/M2_I2_mid_S1/study1_M2_I2_mid_S1_s10.yaml
-- M2_I2_mid_S2 s9: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scot/scenes/study_v1/M2_I2_mid_S1/study1_M2_I2_mid_S1_s9.yaml
-- M2_I4_mid_S2 s3: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scot/scenes/study_v1/M2_I4_mid_S1/study1_M2_I4_mid_S1_s3.yaml
-- M2_I4_mid_S2 s1: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scot/scenes/study_v1/M2_I4_mid_S1/study1_M2_I4_mid_S1_s1.yaml
-- M2_I4_mid_S2 s4: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scot/scenes/study_v1/M2_I4_mid_S1/study1_M2_I4_mid_S1_s4.yaml
-- M2_I4_mid_S2 s5: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scot/scenes/study_v1/M2_I4_mid_S1/study1_M2_I4_mid_S1_s5.yaml
-- M2_I4_mid_S2 s6: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scot/scenes/study_v1/M2_I4_mid_S1/study1_M2_I4_mid_S1_s6.yaml
-- M2_I4_mid_S2 s2: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scot/scenes/study_v1/M2_I4_mid_S1/study1_M2_I4_mid_S1_s2.yaml
-- M2_I4_mid_S2 s10: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scot/scenes/study_v1/M2_I4_mid_S1/study1_M2_I4_mid_S1_s10.yaml
-- M2_I4_mid_S2 s7: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scot/scenes/study_v1/M2_I4_mid_S1/study1_M2_I4_mid_S1_s7.yaml
-- M2_I4_mid_S2 s9: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scot/scenes/study_v1/M2_I4_mid_S1/study1_M2_I4_mid_S1_s9.yaml
-- M2_I4_mid_S2 s8: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scot/scenes/study_v1/M2_I4_mid_S1/study1_M2_I4_mid_S1_s8.yaml
+- M2_I2_mid_S2 s3: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scenes/study_v1/M2_I2_mid_S1/study1_M2_I2_mid_S1_s3.yaml
+- M2_I2_mid_S2 s1: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scenes/study_v1/M2_I2_mid_S1/study1_M2_I2_mid_S1_s1.yaml
+- M2_I2_mid_S2 s2: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scenes/study_v1/M2_I2_mid_S1/study1_M2_I2_mid_S1_s2.yaml
+- M2_I2_mid_S2 s4: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scenes/study_v1/M2_I2_mid_S1/study1_M2_I2_mid_S1_s4.yaml
+- M2_I2_mid_S2 s6: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scenes/study_v1/M2_I2_mid_S1/study1_M2_I2_mid_S1_s6.yaml
+- M2_I2_mid_S2 s7: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scenes/study_v1/M2_I2_mid_S1/study1_M2_I2_mid_S1_s7.yaml
+- M2_I2_mid_S2 s5: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scenes/study_v1/M2_I2_mid_S1/study1_M2_I2_mid_S1_s5.yaml
+- M2_I2_mid_S2 s8: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scenes/study_v1/M2_I2_mid_S1/study1_M2_I2_mid_S1_s8.yaml
+- M2_I2_mid_S2 s10: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scenes/study_v1/M2_I2_mid_S1/study1_M2_I2_mid_S1_s10.yaml
+- M2_I2_mid_S2 s9: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scenes/study_v1/M2_I2_mid_S1/study1_M2_I2_mid_S1_s9.yaml
+- M2_I4_mid_S2 s3: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scenes/study_v1/M2_I4_mid_S1/study1_M2_I4_mid_S1_s3.yaml
+- M2_I4_mid_S2 s1: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scenes/study_v1/M2_I4_mid_S1/study1_M2_I4_mid_S1_s1.yaml
+- M2_I4_mid_S2 s4: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scenes/study_v1/M2_I4_mid_S1/study1_M2_I4_mid_S1_s4.yaml
+- M2_I4_mid_S2 s5: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scenes/study_v1/M2_I4_mid_S1/study1_M2_I4_mid_S1_s5.yaml
+- M2_I4_mid_S2 s6: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scenes/study_v1/M2_I4_mid_S1/study1_M2_I4_mid_S1_s6.yaml
+- M2_I4_mid_S2 s2: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scenes/study_v1/M2_I4_mid_S1/study1_M2_I4_mid_S1_s2.yaml
+- M2_I4_mid_S2 s10: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scenes/study_v1/M2_I4_mid_S1/study1_M2_I4_mid_S1_s10.yaml
+- M2_I4_mid_S2 s7: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scenes/study_v1/M2_I4_mid_S1/study1_M2_I4_mid_S1_s7.yaml
+- M2_I4_mid_S2 s9: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scenes/study_v1/M2_I4_mid_S1/study1_M2_I4_mid_S1_s9.yaml
+- M2_I4_mid_S2 s8: S1 partner scene missing: /home/tina-pat/SCOT_re/code/simulation_framework/harness/arena/scenes/study_v1/M2_I4_mid_S1/study1_M2_I4_mid_S1_s8.yaml
 - M2_I10cart_low_S1 s1: timeout after 300s (attempts ['clutter: 20 layout draws failed; reasons ["layout: no layout for counts {\'low\': 2, \'mid\': 1} after 20 attempts, rejections {\'gap\': 26", "layout: no layout for counts {\'low\': 2, \'mid\': 1} after 20 atte', 'running'])
 - M2_I10cart_low_S1 s3: timeout after 300s (attempts ['running'])
 - M2_I10cart_low_S1 s5: timeout after 300s (attempts ['clutter: 20 layout draws failed; reasons ["layout: no layout for counts {\'low\': 2, \'mid\': 1} after 20 attempts, rejections {\'gap\': 23", "layout: no layout for counts {\'low\': 2, \'mid\': 1} after 20 atte', 'running'])

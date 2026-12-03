@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Parametric generator of the four study maps M1-M4 of the large-scale Arena closed-loop study (scene_build_plan.md section 2).
 
-  make_study_maps.py [--out harness/arena/scot/worlds] [--maps scot_m1_corridor ...] [--check]
+  make_study_maps.py [--out harness/arena/worlds] [--maps scot_m1_corridor ...] [--check]
 
 One run writes, per map, three artefacts that cannot disagree because they come from the same constants:
   <out>/<name>/map/map.png + map.yaml   occupancy grid, 0.05 m, negate 0, free_thresh 0.196, occupied_thresh 0.65, origin (0,0,0)

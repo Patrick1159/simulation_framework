@@ -14,7 +14,7 @@ from scot_bench.trajectory import build_trajectories
 from scot_bench.validator import validate_scenario
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SCENES = os.path.join(HERE, "..", "..", "..", "harness", "arena", "scot", "scenes")
+SCENES = os.path.join(HERE, "..", "..", "..", "harness", "arena", "scenes")
 
 
 def mixed_scene():

@@ -11,8 +11,8 @@ import numpy as np
 import yaml
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SCOT = os.path.dirname(HERE)                                   # harness/arena/scot
-SF = os.path.abspath(os.path.join(SCOT, "..", "..", ".."))     # simulation_framework tree
+SCOT = os.path.dirname(HERE)                                   # harness/arena
+SF = os.path.abspath(os.path.join(SCOT, "..", ".."))    # simulation_framework tree
 for _p in (os.path.join(SF, "src", "scot_bench", "src"), SCOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)

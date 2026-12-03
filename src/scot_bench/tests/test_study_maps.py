@@ -1,5 +1,5 @@
 """Acceptance tests of the study maps M1-M4 (scene_build_plan.md section 2.3 a-f) and of install_worlds.sh.
-Laptop only: numpy, scipy, PIL, yaml, bash. Reads the committed files under harness/arena/scot/worlds and the generator harness/arena/scot/study."""
+Laptop only: numpy, scipy, PIL, yaml, bash. Reads the committed files under harness/arena/worlds and the generator harness/arena/study."""
 import json
 import os
 import shutil
@@ -14,7 +14,7 @@ import pytest
 HERE = os.path.dirname(os.path.abspath(__file__))
 SF = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 ARENA = os.path.join(SF, "harness", "arena")
-SCOT = os.path.join(ARENA, "scot")
+SCOT = ARENA
 WORLDS = os.path.join(SCOT, "worlds")
 sys.path.insert(0, os.path.join(SCOT, "study"))
 sys.path.insert(0, SCOT)

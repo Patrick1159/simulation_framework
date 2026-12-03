@@ -1,4 +1,4 @@
-# Static camera extrinsic per real-robot bag (2026-11-30), written by harness/arena/scot/analysis/baseline_failrate/realbag_floor_calib.py
+# Static camera extrinsic per real-robot bag (2026-11-30), written by harness/arena/analysis/baseline_failrate/realbag_floor_calib.py
 # on omen (scot-arena:noetic, snapshot ef2b3226). q_static/t_static = robust mean mocap camera pose levelled on the floor plane
 # (floor z = 0); used by scripts/pose_fix.py for DODT and FAPP. Other fields are diagnostics of the fit (see the tool's docstring).
 multi_3_occlusion: {q_static: [0.022116, -0.007764, -0.713839, 0.699917], t_static: [-1.5038, 0.3288, 0.7189], mocap_orient_inliers_3deg: 0.950, mocap_dev_deg_p50_p95_max: [0.91, 2.92, 20.96], mocap_pos_dev_max: 0.021, dz: -0.0162, tilt_deg: 4.38, n_frames: 25, resid_deg_p90: 0.41, floor_z_spread_p5_p95: [-0.014, 0.020]}

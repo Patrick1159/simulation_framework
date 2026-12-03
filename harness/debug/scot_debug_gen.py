@@ -27,7 +27,7 @@ def main():
     ap.add_argument("--retries", type=int, default=12)
     ap.add_argument("--timeout", type=int, default=600, help="wall-clock limit [s] of ONE build try (the generator default is 900)")
     a = ap.parse_args()
-    study = os.path.join(a.sf, "harness", "arena", "scot", "study")
+    study = os.path.join(a.sf, "harness", "arena", "study")
     sys.path.insert(0, study)
     import yaml
     import study_common as C

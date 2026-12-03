@@ -22,7 +22,7 @@ from scot_bench.survivability import load_map     # noqa: E402
 from scot_bench.validator import validate_scenario   # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
-MAP_EMPTY = os.path.join(ROOT, "harness", "arena", "scot", "maps", "map_empty")
+MAP_EMPTY = os.path.join(ROOT, "harness", "arena", "maps", "map_empty")
 
 
 # ------------------------------------------------------------------------------------------------ synthetic structures
@@ -154,7 +154,7 @@ def test_held_onset_is_opt_in():
 
 
 def test_library_g1_validates_unchanged():
-    files = sorted(glob.glob(os.path.join(ROOT, "harness", "arena", "scot", "scenes", "library_g1", "*.yaml")))[:6]
+    files = sorted(glob.glob(os.path.join(ROOT, "harness", "arena", "scenes", "library_g1", "*.yaml")))[:6]
     if not files:
         pytest.skip("no library_g1 scenes")
     for f in files:

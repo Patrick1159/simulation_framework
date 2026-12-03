@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# arena_scot_run.sh: one closed-loop episode in Arena-Rosnav (Gazebo + scot_disc RGB-D, harness/arena/scot/robots/scot_disc) with a scripted scene:
+# arena_scot_run.sh: one closed-loop episode in Arena-Rosnav (Gazebo + scot_disc RGB-D, harness/arena/robots/scot_disc) with a scripted scene:
 # perception front end -> scot_to_tmpc adapter -> T-MPC -> safety gate. Runs INSIDE the scot-arena:noetic container (workspaces /ws = Arena,
 # /scot_ws = SCOT overlay, /v11_ws = SCOT front-end overlay, scripts /scripts), under xvfb (arena_launch.sh `scot` mode, which appends --out-root).
 #
@@ -21,7 +21,7 @@
 #   Written to frontend.txt (the --frontend value), frontend_variant.txt (gt | dodt | dodt_l | fapp | scot_v11velrm | scot_v11velgeo), planning_metrics.json.
 # --v11-arg K:=V (repeatable): one extra roslaunch argument for arena_v11.launch; the whole argument list is recorded in v11_config.txt.
 # The reference path is A* (the only one): A* on the KNOWN static map (Arena occupancy map + the footprints of
-#   the scene's spawned static clutter; robot radius inflation + clearance cost, scot/arena_astar_path.py), computed ONCE before Arena is launched,
+#   the scene's spawned static clutter; robot radius inflation + clearance cost, arena_astar_path.py), computed ONCE before Arena is launched,
 #   identical for every front end, no replanning; arena_trigger.py publishes the stored path at GO. Run dir: ref_path_dense.csv, ref_path_points.csv
 #   (what T-MPC gets), ref_path_astar.json. No path = EXIT_REASON=astar_failed.
 # --map NAME: Arena map (worlds/<map>/map/map.yaml); also the Gazebo world. Default: scene yaml arena.map, else arena.world, else map_empty. The
@@ -36,10 +36,10 @@
 # --start-mode progress (default and only value; the `time` mode was retired 2026-12-02): each sync group of the scripted agents starts when the robot's route
 #   progress reaches the group's trigger point.
 # --inject SPEC (error-injection study; only with --frontend gt): "passthrough" | "p=SIGMA_P,v=SIGMA_V,c=VISIBLE_FRACTION" (missing keys 0 / 0 / 1):
-#   scot/perturb_tracks.py sits between the oracle (remapped to /frontend/tracks_raw, env GT_OUTPUT_TOPIC) and /frontend/tracks: per-track OU position /
+#   perturb_tracks.py sits between the oracle (remapped to /frontend/tracks_raw, env GT_OUTPUT_TOPIC) and /frontend/tracks: per-track OU position /
 #   velocity errors (tau 1 s) and Markov dropout (mean gap 0.5 s), common random numbers per (seed, scene, track, error type). Run dir: inject.json,
 #   inject_stats.json, roslaunch_perturb.log; the bag also gets /frontend/tracks_raw.
-# --videos: overview video (fixed oblique Gazebo camera `overview_cam`, scot/overview_cams.yaml, one pose per map) and robot-camera video, H.264 mp4 at
+# --videos: overview video (fixed oblique Gazebo camera `overview_cam`, overview_cams.yaml, one pose per map) and robot-camera video, H.264 mp4 at
 #   10 Hz of sim time (arena_video_rec.py), from just before GO to the end, into /videos/<launch id>/{overview,robot}.mp4 (+ .csv frame times); the
 #   run dir gets videos.txt, videos.json and overview_cam.json.
 # --rec-depth / --rec-rgb: record the raw depth (32FC1) / raw RGB image of every frame in the bag (offline replays of the front ends).
@@ -48,7 +48,7 @@
 # --duration S: sim seconds after GO; the run ends GOAL_SETTLE s after the robot first came within GOAL_TOL of the goal. --seed: labels the run dir
 #   (the scripted scene is deterministic, the sim is not bit-exact).
 #
-# Planner settings: scot/planner_params.py reads robot_radius, obstacle_radius, risk, max_obstacles, integrator_step (settings.yaml), v_max (T-MPC solver
+# Planner settings: planner_params.py reads robot_radius, obstacle_radius, risk, max_obstacles, integrator_step (settings.yaml), v_max (T-MPC solver
 # model), the largest scripted pedestrian speed (scene generator) and the scene's smallest pedestrian radius, and derives the adapter's margin delta;
 # it fails when a value cannot be found. They are passed to scot_arena.launch, which has no defaults for them.
 # Static channel (every front end): v2 umap_extract non-ground/ground clouds -> costmap_2d -> DecompUtil half-spaces in the planner. Robot: Arena entity
@@ -130,9 +130,9 @@ cp "$SCENE" "$RUN_DIR/scene.yaml"
 [[ -n "$INSTALL_WORLDS_OUT" ]] && echo "$INSTALL_WORLDS_OUT" > "$RUN_DIR/install_worlds.log"
 # SCOT pedestrian skins (skins/install_skins.sh, LICENSES_ASSETS.md): entity symlinks + ~/.gazebo/models mesh links. A scene that uses an arena_scot_* skin whose entity or
 # meshes are missing is fatal (the node would silently fall back to actor1 and the appearance dose would be void).
-if [[ -f $SD/install_skins.sh ]]; then
-  SCRIPTS=$SD bash $SD/install_skins.sh > "$RUN_DIR/install_skins.log" 2>&1 || log "WARNING: install_skins.sh failed (see install_skins.log)"
-  bash $SD/install_skins.sh --check "$SCENE" >> "$RUN_DIR/install_skins.log" 2>&1 || { cat "$RUN_DIR/install_skins.log" >&2; echo "EXIT_REASON=skin_missing" > "$RUN_DIR/events.txt"; exit 4; }
+if [[ -f $SD/skins/install_skins.sh ]]; then
+  SCRIPTS=$SD bash $SD/skins/install_skins.sh > "$RUN_DIR/install_skins.log" 2>&1 || log "WARNING: install_skins.sh failed (see install_skins.log)"
+  bash $SD/skins/install_skins.sh --check "$SCENE" >> "$RUN_DIR/install_skins.log" 2>&1 || { cat "$RUN_DIR/install_skins.log" >&2; echo "EXIT_REASON=skin_missing" > "$RUN_DIR/events.txt"; exit 4; }
 fi
 SCENE_NODE_ARGS=(_scenario:=$SCENE)
 if [[ $DRY_RUN == 1 ]]; then log "dry run: $RUN_DIR (map $MAP, world $WORLD); nothing launched"; exit 0; fi
@@ -141,11 +141,11 @@ SF=${SF:?SF not set (start via arena_launch.sh)}
 cat $SF/.planner_config > "$RUN_DIR/planner.txt" 2>/dev/null || echo unknown > "$RUN_DIR/planner.txt"
 cp /scot_ws/BUILT_FROM.txt "$RUN_DIR/overlay_built_from.txt" 2>/dev/null || echo MISSING > "$RUN_DIR/overlay_built_from.txt"
 { echo "sf $(git -C $SF rev-parse HEAD) doa $(git -C $SF/src/DOA rev-parse HEAD)"; echo "porcelain:"; git -C $SF status --porcelain; git -C $SF/src/DOA status --porcelain; } > "$RUN_DIR/tree_state.txt" 2>&1
-# planner settings the adapter mirrors (the planner reads CONFIG from settings.yaml, the adapter reads ROS params), from the same tree: scot/planner_params.py
+# planner settings the adapter mirrors (the planner reads CONFIG from settings.yaml, the adapter reads ROS params), from the same tree: planner_params.py
 # (fails when a value cannot be found). Margin delta [m] (scot_bridge.chord_margin, added by scot_to_tmpc.py to every exported obstacle radius):
 # R = robot_radius + smallest pedestrian radius of the scene, v_c = v_max + largest scripted pedestrian speed, dt = integrator_step. The adapter derives the
 # same number from the same launch args (r_ped, v_ped_max, dt); it is computed here only to record it (adapter_settings.txt, planning_metrics.json).
-PP=$($PY $SD/planner_params.py --sf "$SF" --scene "$SCENE") || { echo "$PP" >&2; echo "cannot derive the planner parameters (scot/planner_params.py)" >&2; exit 2; }
+PP=$($PY $SD/planner_params.py --sf "$SF" --scene "$SCENE") || { echo "$PP" >&2; echo "cannot derive the planner parameters (planner_params.py)" >&2; exit 2; }
 eval "$PP"   # YAML_VREF RISK MAXOBS VMAX ROBOT_R OBS_R DT V_PED_MAX R_PED MARGIN_DELTA
 echo "$PP" > "$RUN_DIR/planner_params.txt"
 if [[ -n "$VREF" ]]; then echo "$VREF" > "$RUN_DIR/vref.txt"; echo "override $VREF (yaml $YAML_VREF)" >> "$RUN_DIR/vref.txt"; else echo "$YAML_VREF" > "$RUN_DIR/vref.txt"; echo "yaml $YAML_VREF" >> "$RUN_DIR/vref.txt"; fi
@@ -421,7 +421,7 @@ TOPICS="$TOPICS /scot_arena/static_costmap_planner_3hz /scot/static_decay_stats"
 [[ $FRONTEND == v11 ]] && TOPICS="$TOPICS /v11/rematch/tracker_details /v11/umap/3D_bounding_boxes"   # v1.1 fine-tracker output (small), the input of the bridge; the detector's 3D boxes (small, debugging)
 TOPICS="$TOPICS /input/reference_path"   # the path T-MPC received (also in ref_path_points.csv)
 # (throttles are started right after the stack launch, see above)
-if [[ $REC_DEPTH == 1 ]]; then   # --rec-depth: raw depth (32FC1, every frame, ~15 Hz) for offline replays (scot/analysis/extract_depth.py, baseline
+if [[ $REC_DEPTH == 1 ]]; then   # --rec-depth: raw depth (32FC1, every frame, ~15 Hz) for offline replays (analysis/extract_depth.py, baseline
   # DODT/FAPP replays): ~60-100 MB per 30 s run with lz4 (Gazebo depth compresses to ~5 %). Until 2026-11-17 this went through
   # topic_tools throttle 15 -> /scot_arena/depth_15hz, which dropped ~30 % of the frames (370 of ~530 in q-imm-20261107-corridor-A).
   TOPICS="$TOPICS /scot_disc/rgbd/depth/image_raw"

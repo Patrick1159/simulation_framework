@@ -55,7 +55,7 @@ from scipy.ndimage import distance_transform_edt
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCOT = os.path.dirname(HERE)
-SF = os.path.abspath(os.path.join(SCOT, "..", "..", ".."))
+SF = os.path.abspath(os.path.join(SCOT, "..", ".."))
 for _p in (os.path.join(SF, "src", "scot_bench", "src"), SCOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)

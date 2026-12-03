@@ -2,7 +2,7 @@
 """Oracle (camera-limited) front end (closed-loop harness condition `--frontend gt`).
 
 Name in logs and reports: "oracle (camera-limited)" (node param ~frontend_name). It publishes the simulator's pedestrian states as
-umap/ScotTrackArray on /frontend/tracks, with the SAME interface as the live DODT / FAPP front ends (see harness/arena/scot/scot_arena.launch),
+umap/ScotTrackArray on /frontend/tracks, with the SAME interface as the live DODT / FAPP front ends (see harness/arena/scot_arena.launch),
 so that scot_to_tmpc.py (export_level det) turns it into the planner's obstacle message exactly as for every other front end. Exact identity and
 state where the camera can see the pedestrian; nothing the camera cannot see, except a short constant-velocity coast.
 
@@ -305,7 +305,7 @@ def load_known_static(map_dir, clutter_csv, harness_dir="/scripts", clutter_occl
     import csv
     import os
     import sys
-    for d in (harness_dir, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "harness", "arena", "scot")):
+    for d in (harness_dir, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "harness", "arena")):
         if d and os.path.exists(os.path.join(d, "known_static.py")):
             sys.path.insert(0, d)
             break

@@ -10,7 +10,7 @@ from scot_bench import study_primitives as sp
 from scot_bench.scenario import scenario_from_dict
 from scot_bench.trajectory import Trajectory
 
-SCENES = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "harness", "arena", "scot", "scenes", "study_v1"))
+SCENES = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "harness", "arena", "scenes", "study_v1"))
 
 
 def _runs(name):

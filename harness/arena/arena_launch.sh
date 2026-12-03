@@ -10,7 +10,7 @@
 #       (recorded in cmd.sh/cmd.txt and in the run dir: world_info.json, map_check.json, planning_metrics.json)
 # Host paths come from harness/scot.env (copy of harness/scot.env.example) or the file named by SCOT_ENV; it is REQUIRED (no built-in defaults), variables
 # already in the environment win. Inside the container: workspace /ws ($ARENA_WS), SCOT overlay workspace /scot_ws ($OVERLAY, extends /ws/devel), runs /runs
-# ($RUNS_DIR), these scripts /scripts (= $SF/harness/arena of the mounted tree, read-only; flat names are relative symlinks inside it; select_planner.sh -> ../docker/ =
+# ($RUNS_DIR), these scripts /scripts (= $SF/harness/arena of the mounted tree, read-only), harness/docker =
 # /docker, the tree's harness/docker mounted read-only), RUN_DIR=/runs/<run-id>.
 # The simulation_framework git tree is mounted at its HOST path ($SF; the overlay's src/* are symlinks into it, SYSTEM_CONFIG_PATH(__FILE__) resolves there):
 # read-only for `scot` runs, read-write for job/xjob/host (solver generation, overlay build) unless SF_MODE=ro|rw. Runs start only from the git tree ($SF/harness/arena).

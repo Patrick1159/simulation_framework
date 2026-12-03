@@ -2,7 +2,7 @@
 
 Perception-to-planner glue of the closed loop. No planner of its own: the planner is T-MPC (`src/mpc_planner`).
 
-Arena closed loop (`harness/arena/scot/scot_arena.launch`):
+Arena closed loop (`harness/arena/scot_arena.launch`):
 
 | Script | Role |
 |---|---|

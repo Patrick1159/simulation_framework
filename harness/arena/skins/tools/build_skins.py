@@ -30,7 +30,7 @@ import yaml
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKINS = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.abspath(os.path.join(SKINS, "..", "..", "..", "..", "src", "scot_bench", "src")))
+sys.path.insert(0, os.path.abspath(os.path.join(SKINS, "..", "..", "..", "src", "scot_bench", "src")))
 import dae_gait  # noqa: E402
 import make_hc_textures as hc  # noqa: E402
 from scot_bench import skin_variants as sv  # noqa: E402

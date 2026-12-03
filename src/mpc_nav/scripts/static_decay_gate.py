@@ -26,7 +26,7 @@ Output /static_costmap/decayed_costmap (same grid, cells forgotten set to 0) = t
 [stamp, n_lethal_in, n_dropped, T_decay, n_known_added].
 
 Known static map (2026-11-24, pilot decision): what T-MPC reads is /static_costmap/planner_costmap = max(decayed perceived grid, the KNOWN static map rasterised into the same
-rolling window). Known = walls and racks of the Arena map plus the footprints of the episode's spawned static clutter (scot/known_static.py; the same set the A* reference path
+rolling window). Known = walls and racks of the Arena map plus the footprints of the episode's spawned static clutter (known_static.py; the same set the A* reference path
 is planned on). It is NOT inflated: this grid goes to the planner's DecompUtil module, which shifts every half-space by robot radius + margin + half a cell itself (decomp_constraints.cpp;
 arena_static_costmap.yaml "no inflation"), so inflating here would count the robot radius twice. Reason: the time decay above forgets real static cells beside or behind a stopped
 robot after T_decay, and T-MPC has no other memory of them; the building is known to every front end, dynamic-obstacle perception is the only perception variable. Params:

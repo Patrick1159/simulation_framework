@@ -1,1 +1,100 @@
-scot/scot_arena.launch
+<?xml version="1.0"?>
+<!-- Closed loop on top of a running Arena (Gazebo + scot_disc + RGB-D): U-depth detection (umap_extract, every front end) ->
+     perception FRONT END -> scot_to_tmpc -> T-MPC -> safety_gate -> /scot_disc/cmd_vel. Started by arena_scot_run.sh after Arena is up.
+     frontend:=gt|dodt|dodtl|fapp|v11 (required) selects frontends/frontend_<frontend>.launch (/scripts/frontends/ = harness/arena/frontends/):
+       gt    gt_frontend.py (simulator pedestrian states, FOV/depth gate)
+       dodt, dodtl, fapp  live baselines (src/bf_baselines)
+       v11   SCOT: only the bridge v11_to_scotarray.py is included here (/v11/rematch/tracker_details -> /frontend/tracks); the SCOT nodes
+             (umap/arena_v11.launch of the overlay /v11_ws, namespace /v11) are started by arena_scot_run.sh in their own roslaunch.
+     Every front end publishes umap/ScotTrackArray on /frontend/tracks; the adapter exports them with export_level det. Contract of every
+     frontend_<name>.launch: declares the arg floor_z (z of the floor in odom; arena_scot_run.sh takes it from the odom z at the start).
+     Common part (all front ends): umap_extract (detector + static cloud), adapter, static channel, safety gate, planner.
+     The planner settings the adapter mirrors (risk ... v_ped_max) have NO defaults: arena_scot_run.sh passes them from planner_params.py
+     (settings.yaml, solver model, scene generator, scene), and roslaunch fails when one is missing. -->
+<launch>
+  <arg name="frontend"/>
+  <arg name="floor_z" default="0.0"/>
+  <arg name="depth_topic" default="/scot_disc/rgbd/depth/image_raw"/>
+  <arg name="rgb_topic" default="/scot_disc/rgbd/rgb/image_raw"/>
+  <arg name="odom_topic" default="/scot_disc/odom"/>
+  <arg name="cmd_topic" default="/scot_disc/cmd_vel"/>
+  <!-- planner slot / risk settings the adapter must mirror (no defaults: arena_scot_run.sh passes the values of planner_params.py) -->
+  <arg name="risk"/>
+  <arg name="max_obstacles"/>
+  <arg name="v_max"/>
+  <arg name="r_robot"/>      <!-- THE robot disc radius = settings.yaml robot_radius -->
+  <arg name="r_obstacle"/>   <!-- planner obstacle_radius (settings.yaml): used only for an exported obstacle without its own radius (<= 0) -->
+  <arg name="dt"/>           <!-- planner stage step (settings.yaml integrator_step); with r_ped, v_ped_max it fixes the adapter's stage margin delta (scot_bridge.chord_margin) -->
+  <arg name="r_ped"/>        <!-- pedestrian radius of the collision criterion (smallest of the scene yaml) -->
+  <arg name="v_ped_max"/>    <!-- largest scripted pedestrian speed (scene generator SPEED_PERSON / SPEED_RANGE) -->
+  <arg name="scene" default=""/>   <!-- scene yaml path (arena_scot_run.sh passes $RUN_DIR/scene.yaml): the GT front end reads the agent sizes/radii from it (/scot_arena/scene_yaml) -->
+  <arg name="vref" default=""/>   <!-- planner reference velocity override [m/s]; empty = settings.yaml value -->
+
+  <rosparam command="load" file="$(find umap)/config/simulation.yaml"/>
+  <rosparam command="load" file="/scripts/arena_perception.yaml"/>
+  <param name="/scot_arena/scene_yaml" value="$(arg scene)"/>
+  <node pkg="umap" type="umap_extract" name="umap_node" output="screen">
+    <remap from="/camera/aligned_depth_to_color/image_raw" to="$(arg depth_topic)"/>
+    <remap from="/camera/color/image_raw" to="$(arg rgb_topic)"/>
+  </node>
+
+  <!-- perception front end (see the header) -->
+  <include file="/scripts/frontends/frontend_$(arg frontend).launch">
+    <arg name="floor_z" value="$(arg floor_z)"/>
+  </include>
+
+  <node pkg="mpc_nav" type="scot_to_tmpc.py" name="scot_to_tmpc" output="screen">
+    <param name="tracks_topic" value="/frontend/tracks"/>
+    <param name="output_topic" value="/doa_obstacles_tmpc"/>
+    <param name="target_frame" value="odom"/>
+    <param name="N" value="30"/>
+    <param name="dt" value="$(arg dt)"/>
+    <param name="r_ped" value="$(arg r_ped)"/>
+    <param name="v_ped_max" value="$(arg v_ped_max)"/>
+    <param name="rate" value="20.0"/>
+    <param name="t_dead" value="0.5"/>
+    <param name="export_level" value="det"/>          <!-- every front end publishes its own state without uncertainty -->
+    <param name="export_variant" value="existence"/>  <!-- fixed: the value every run passed (former export-variant / sigma-a flags) -->
+    <param name="sigma_a" value="0.15"/>              <!-- fixed: the value every run passed (former export-variant / sigma-a flags) -->
+    <param name="risk" value="$(arg risk)"/>
+    <param name="max_obstacles" value="$(arg max_obstacles)"/>
+    <param name="selection" value="topk_nearest"/>    <!-- slot rule when the tracks need more than max_obstacles slots -->
+    <param name="v_max" value="$(arg v_max)"/>
+    <param name="r_robot" value="$(arg r_robot)"/>
+    <param name="r_obstacle" value="$(arg r_obstacle)"/>
+    <param name="odom_topic" value="$(arg odom_topic)"/>
+    <param name="diag_gtfilter" value="false"/>   <!-- fixed: the value every run passed (former diag-gtfilter flag) -->
+  </node>
+  <!-- Static channel, perception only: umap publishes non-ground/ground depth points (arena_perception.yaml static_cloud);
+       the filter removes the footprints of every obstacle the adapter exports (/doa_obstacles_tmpc) from the non-ground cloud
+       (no point is avoided twice); costmap_2d_node (obstacle layer, ray-trace clearing from the camera) turns both clouds into
+       a rolling grid, the planner turns it into DecompUtil half-spaces. -->
+  <arg name="static_map_dir" default=""/>   <!-- run dir static_map/ (export_static_map.py): the known static map merged into the planner grid (static_decay_gate.py); "" = none -->
+  <arg name="clutter_csv" default=""/>      <!-- run dir clutter.csv: footprints of the spawned static clutter (part of the known static map) -->
+    <node pkg="mpc_nav" type="static_points_filter.py" name="static_points_filter" output="screen">
+      <param name="obstacles_topic" value="/doa_obstacles_tmpc"/>
+      <param name="exclusion_radius_m" value="$(eval float(arg('r_obstacle')) + 0.1)"/>   <!-- planner obstacle_radius + 0.1 -->
+    </node>
+    <group ns="static_costmap">
+      <node pkg="costmap_2d" type="costmap_2d_node" name="costmap_node" output="screen">
+        <rosparam command="load" file="/scripts/arena_static_costmap.yaml" ns="costmap"/>
+      </node>
+    </group>
+    <!-- time decay of cells nobody re-observes (agent K) + the KNOWN static map (walls, racks, spawned clutter; uninflated) merged in: /static_costmap/planner_costmap is what T-MPC reads -->
+    <include file="/scripts/scot_static_decay.launch"><arg name="r_robot" value="$(arg r_robot)"/><arg name="static_map_dir" value="$(arg static_map_dir)"/><arg name="clutter_csv" value="$(arg clutter_csv)"/></include>
+  <node pkg="mpc_nav" type="safety_gate.py" name="safety_gate" output="screen">
+    <param name="input_topic" value="/mpc/cmd_vel_raw"/>
+    <param name="output_topic" value="$(arg cmd_topic)"/>
+    <param name="t_dead" value="0.5"/>
+  </node>
+
+  <rosparam command="load" file="$(find mpc_planner_jackalsimulator)/config/guidance_planner.yaml"/>
+  <node pkg="mpc_planner_jackalsimulator" type="jackalsimulator_planner" name="mpc_planner" output="screen" required="true">
+    <remap from="/input/state" to="$(arg odom_topic)"/>
+    <remap from="/input/goal" to="/scot_arena/goal"/>
+    <remap from="/input/obstacles" to="/doa_obstacles_tmpc"/>
+    <remap from="/input/costmap" to="/static_costmap/planner_costmap"/>
+    <remap from="/output/command" to="/mpc/cmd_vel_raw"/>
+    <param name="reference_velocity" type="double" value="$(arg vref)" unless="$(eval arg('vref') == '')"/>
+  </node>
+</launch>

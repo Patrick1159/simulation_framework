@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 SF = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
-STUDY = os.path.join(SF, "harness", "arena", "scot", "study")
+STUDY = os.path.join(SF, "harness", "arena", "study")
 sys.path.insert(0, STUDY)
 
 import study_common as C   # noqa: E402

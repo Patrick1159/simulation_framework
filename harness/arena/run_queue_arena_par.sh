@@ -11,7 +11,7 @@
 #   CLEAN_RUN=1             per-run storage rule (needs POST=inline): when a run has ended with EXIT=0 and a planning_metrics.json, delete its roslog/ and
 #                           ros_home/, and its raw.bag unless the run belongs to the first KEEP_BAG_SCENES (default 0) scenes of the queue (scene = run suffix
 #                           without its last `-token`; all runs of a kept scene keep their bag). A run with inject.json (--inject) first gets inj_check.json
-#                           (scot/analysis/inj_check.py, from the bag, in a job container). Failed runs keep everything. Every action is logged to the queue
+#                           (analysis/inj_check.py, from the bag, in a job container). Failed runs keep everything. Every action is logged to the queue
 #                           progress file (`clean <id> ...`). The metrics and csv/ stay. MIN_ROOT_GB=<n> (default 0 = off): stop launching when / has less than n GB.
 # Queue file: one run per line, `<run-suffix> <arena_scot_run.sh args...>` ('#' comments), e.g.
 #   gt-s3  --frontend gt --scene /scripts/scenes/fb/base-M2I10boxlowS1/study1_M2_I10box_low_S1_s3.yaml --map scot_m2_rackhall --floor-z 0.0 --duration 29.95 --seed 3 --start-mode progress --vref 1.2 --lighting lit

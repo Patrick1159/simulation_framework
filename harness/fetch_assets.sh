@@ -24,7 +24,7 @@ while read -r sum dest src; do
              curl -fsSL -o "$tmp" "$url" && [ "$(sha256sum "$tmp" | cut -d' ' -f1)" = "$sum" ] || { echo "BAD  skin archive $url (download or sha256)"; BAD=1; rm -f "$tmp"; continue; }
              tar -xzmf "$tmp" -C "$path" && rm -f "$tmp"
              # meshes derived from gazebo_models: rebuilt from the user's Arena checkout (not redistributed)
-             MAN=$ARENA_WS/src/arena/simulation-setup/gazebo_models/actor/meshes; T=$SF/harness/arena/scot/skins/tools/build_man_skins.py
+             MAN=$ARENA_WS/src/arena/simulation-setup/gazebo_models/actor/meshes; T=$SF/harness/arena/skins/tools/build_man_skins.py
              if python3 -c "import numpy, yaml, PIL" 2>/dev/null; then python3 "$T" --man "$MAN" --skins "$path"
              else docker run --rm --user "$(id -u):$(id -g)" -v "$SF:$SF:ro" -v "$MAN:$MAN:ro" -v "$path:$path" "${IMG:-scot-arena:noetic}" bash -c "\$SCOT_PY $T --man $MAN --skins $path"; fi
            fi

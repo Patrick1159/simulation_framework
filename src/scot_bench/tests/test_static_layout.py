@@ -13,7 +13,7 @@ import yaml
 from scot_bench import static_layout as sl
 from scot_bench import survivability as sv
 
-HARNESS = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "harness", "arena", "scot"))
+HARNESS = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "harness", "arena"))
 if HARNESS not in sys.path:
     sys.path.insert(0, HARNESS)
 node = importlib.import_module("arena_scene_node")

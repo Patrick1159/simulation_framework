@@ -237,7 +237,7 @@ def test_robot_keep_out_and_visible_timed_start():
 # ------------------------------------------------------------------------------------------------ backward compatibility
 def test_backward_compatibility_existing_scenes_and_serialisation():
     here = os.path.dirname(os.path.abspath(__file__))
-    root = os.path.normpath(os.path.join(here, "..", "..", "..", "harness", "arena", "scot", "scenes"))
+    root = os.path.normpath(os.path.join(here, "..", "..", "..", "harness", "arena", "scenes"))
     files = sorted(glob.glob(os.path.join(root, "*.yaml")) + glob.glob(os.path.join(root, "sampled", "*.yaml")))
     if not files:
         pytest.skip("scene directory not found")
