@@ -10,7 +10,7 @@ Arena closed loop (`harness/arena/scot_arena.launch`):
 | `v11_to_scotarray.py` | SCOT front end bridge: `/v11/rematch/tracker_details` to `/frontend/tracks` |
 | `scot_to_tmpc.py` + `scot_bridge.py` | adapter `/frontend/tracks` to `/doa_obstacles_tmpc` (`mpc_planner_msgs/ObstacleArray`): best mode, constant velocity moved to now, probability 1, semi-axes 0 (deterministic export); latency compensation, stage margin, slot budget (`max_obstacles`), `/scot/perception_ok`. `scot_bridge.py` holds the ROS-free maths and is unit-tested |
 | `safety_gate.py` | forwards the planner's `cmd_vel` only while `/scot/perception_ok` is fresh |
-| `scot_static.py`, `static_decay_gate.py`, `static_points_filter.py`, `static_leak.py` | static channel (non-ground depth points to the planner's static obstacles) and its leak diagnostic |
+| `scot_static.py`, `static_decay_gate.py`, `static_points_filter.py` | static channel (non-ground depth points to the planner's static obstacles) |
 
 Real robot (kept, not part of the Arena path): `launch/real_world_tmpc.launch` with `scripts/doa_to_tmpc.py` (UMAP tracker details to
 T-MPC obstacles) and `launch/rviz/mpc.rviz`; see `docs/real_world_handbook.md`.

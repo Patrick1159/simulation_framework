@@ -1,6 +1,6 @@
 # scot_bench
 
-Scene, evaluation and metric modules of the closed-loop harness (ROS-free core, Python 3.8+; numpy, scipy, pyyaml; motmetrics optional).
+Scene, evaluation and metric modules of the closed-loop harness (ROS-free core, Python 3.8+; numpy, scipy, pyyaml).
 Run from `src/scot_bench/src` (or `pip install -e .`); pytest: `python -m pytest tests`.
 The tracker calibration and replay-evaluation stack (`calibrate*`, `episodes`, `cli`, `detmatch`, `stats`, `plots`, `motion_review`) and the
 old debug renderer (`debug_*`, `render_run.py`) were removed on 2026-12-02; they are in git history (866384e and earlier).
@@ -9,7 +9,7 @@ old debug renderer (`debug_*`, `render_run.py`) were removed on 2026-12-02; they
 |---|---|
 | `scenario`, `trajectory`, `validator` | scenario YAML, scripted pedestrians, validity checks |
 | `labeler`, `difficulty`, `survivability` | crossing events, occlusion/FOV intervals, survivability, association difficulty |
-| `evaluation`, `mot` | MOTA/IDF1/IDSW vs GT |
+| `evaluation`, `mot` | MOTA/IDF1/IDSW vs GT (one implementation; the test cross-checks it against py-motmetrics when installed) |
 | `latency`, `collision_attribution`, `static_layout`, `geometry`, `io_csv` | latency chain, collision attribution, static layer, geometry, CSV readers |
 | `scripts/bag_to_csv.py` | bag -> CSV files below (needs ROS) |
 

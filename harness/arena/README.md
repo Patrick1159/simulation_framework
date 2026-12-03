@@ -1,289 +1,112 @@
-# Arena-Rosnav (master, Arena 3.0) in Docker on omen
+# Arena harness: closed-loop SCOT episodes in Arena-Rosnav
 
-> **Round 3 (2026-12-02): this file is partly outdated** (Jackal-era; a rewrite is pending). Where it disagrees with the code, the code wins. Changes since it was written:
-> `arena_scot_run.sh` accepts only `--start-mode progress` (the `time` mode and the pre-roll protocol are gone; `--export-level det` and `--ref-path astar` are still accepted
-> and ignored), requires `--floor-z`, and applies the fixed SCOT front-end arguments (`V11_DEFAULT_ARGS`) itself (no `--v11-arg` list needed); the
-> task generator must already carry the event-start patch (`install_tg_patch.sh`, once per workspace). `arena_metrics.py` no longer writes `predictive_*`, `mot_visible_gt`,
-> `mot_confirmed_only`, `encounter_designed*`, `trigger_*`, `view_count_*` (the csv stays), `static_detection_by_*`, the planner-view clearances, `static_occluders*`, `export_level`, `ref_path`, `start_mode`, `global_path_length_m`, `planner_margin_delta_m`, `planner_obstacle_radius_m`;
-> `events.json` holds `t_go_sim` only; a failing metrics block makes the run `valid = false` with an `invalid_reasons` entry `metrics_error:<block>: <exception>` and leaves that block's keys out.
-> `CLEAN=batch` and `batch/inj_follow.sh` were replaced by `CLEAN_RUN=1` of `run_queue_arena_par.sh`. Every script needs `harness/scot.env` (no built-in omen paths; `SCRIPTS` is always `$SF/harness/arena`).
-> Deleted: `equiv_stats.py`, `extract_frames.py`, `arena_ref_path.py`, `static_val_table.py`, `vref_table.py`, `reproc_metrics.sh`, `check_planner_grid.py`, `audit_run_outputs.py`, `arena_status.sh`,
-> `arena_world_probe.*`, the skin probe tools and `skin_table_hc*.yaml`, `jackal_rgbd.urdf`, `scenarios/`, `uv.lock`, `poetry.lock`, `pyproject.toml`, `arena_scot_tracker.yaml`.
+One episode = one container of `scot-arena:noetic` that starts Arena-Rosnav (Gazebo 11, pedsim), drives the robot `scot_disc` (disc,
+radius 0.25 m, RGB-D camera at x 0.18 m / z 0.55 m) from the scene's start to its goal through scripted pedestrians and static clutter,
+records a bag and computes the metrics. The data path is the same for every perception front end:
 
-
-Feasibility setup of Arena-Rosnav as dynamic-obstacle benchmark for SCOT. Image `scot-arena:noetic` derives from `scot:noetic` (not modified). Since 2026-11-07 the master copies are in git: `simulation_framework/harness/arena/` (branch `scot-v2`; the laptop `SCOT_re/docker/arena/` holds symlinks into it plus smoke/evidence files that are not in git); on omen `~/SCOT/arena/docker` is a symlink to `~/SCOT/simulation_framework/harness/arena` (the snapshot tree; old dir: `docker.pre_git_20261107`), the catkin workspace in `~/SCOT/arena/ws/` (5.8 GB, bind-mounted at `/ws`). Evidence of the first smoke runs: `smoke/` (frames, rates, bag info). Runs: `~/SCOT/runs/arena-*-20261106*`.
-
-## State (2026-11-06)
-- arena-rosnav `master` @ `5de9d380d94e01963dc48f7a3f62c1b99c9c9556` (2025-07-14). Third-party repos pinned in `arena_pinned.repos`: arena-simulation-setup 55fb308, pedsim_ros f3bbae97, flatland 862fb2d5, crowdsim deb6dfb, move_base_flex 7bd11528, navigation 6172aaf0, jackal 85e16bd7, ford_msgs b01f3ff4 (bitbucket still alive), rosnav-rl d9004d3, mpc_local_planner 5b4e465.
-- `catkin build`: 92 packages, 0 failed, 0 skipped, 2.5 min (24 cores).
-- Smoke test works (hospital world + 10 pedsim actors + Jackal with RGB-D, headless under xvfb/llvmpipe). See "Smoke test results".
-
-## Files
-| File | Use |
-|---|---|
-| `Dockerfile.arena` | `FROM scot:noetic`; apt deps (install2.sh list + `rosdep install --simulate` result), poetry 1.8.5 venv `/opt/arena_venv` (main group only), `rosnav_rl` stub `.pth`, extra pip pkgs |
-| `pyproject.arena.toml`, `poetry.lock` | upstream pyproject trimmed (see Skipped); lock is upstream's, re-locked with `--no-update` in the build (it is stale upstream too) |
-| `arena_pinned.repos` | the one repo list of the Arena workspace (14 repos, exact commits; filtered from upstream's 25) |
-| `arena_launch.sh host\|job\|xjob <run-id> <cmd>` | one tmux window per run in session `scot`, `cmd.txt` + `run.log` in `~/SCOT/runs/<run-id>/`; `job` = in container, `xjob` = in container under xvfb |
-| `arena_status.sh <run-id>` | one-line status for Monitor loops |
-| `fetch_ws.sh`, `apply_skips.sh`, `build_ws.sh` | in container: `vcs import`, CATKIN_IGNORE + rosdep list, `catkin build` |
-| `jackal_rgbd.urdf` | RGB-D camera for Arena's Jackal (via `JACKAL_URDF_EXTRAS`) |
-| `extract_frames.py` | saves RGB / depth frames from a bag where pedestrians are in the camera FOV |
-| `scenarios/` | scenario JSON copies (see Pedestrians) |
-
-## Build (all steps in tmux, session `scot`)
-```bash
-# 0. clone (host, no sudo): ~/SCOT/arena/ws/src/arena/arena-rosnav (layout of install2.sh: src/arena/arena-rosnav)
-git -c http.proxy= -c https.proxy= clone https://github.com/Arena-Rosnav/arena-rosnav.git ~/SCOT/arena/ws/src/arena/arena-rosnav
-cd ~/SCOT/arena/docker   # contains the files above (scp from laptop)
-./arena_launch.sh host arena-build-20261106 "set -o pipefail; docker build -f Dockerfile.arena -t scot-arena:noetic . 2>&1 | tee build.log"
-./arena_launch.sh job arena-fetch-20261106 "set -o pipefail; bash /scripts/fetch_ws.sh"   # vcs import arena_pinned.repos into ws/src (+ rosdep list)
-./arena_launch.sh job arena-skips-20261106 "bash /scripts/apply_skips.sh"                  # CATKIN_IGNORE on unused parts
-./arena_launch.sh job arena-catkin-20261106 "set -o pipefail; bash /scripts/build_ws.sh"
 ```
-Always wrap commands in `set -o pipefail`, otherwise `EXIT=0` comes from `tee`. The build ran 4 times before it was right (see Pitfalls); on a clean machine it is one pass (image ~10 min, import ~5 min incl. the 1.6 GB rosnav-rl repo, catkin 2.5 min). Image size 17.3 GB (shares the 16.1 GB `scot:noetic` layers); `/` has ~15 GB free afterwards.
-
-## Skipped (and why)
-- All learned/DRL planners (all_in_one, applr, arena-ros, cadrl, cohan, crowdnav, dragon, lflh, rlca, sarl-star, trail), Unity (`ros_tcp_endpoint`), `unitree_ros`: not needed for Gazebo + pedsim + Jackal. `planners/mpc` (mpc_local_planner) is kept because `arena_bringup` depends on it; `planners/rosnav` is kept because `task_generator` imports `rosnav_rl.states.simulation` at start-up.
-- `src/arena/utils/3rd-party-robot-packages` (tiago, youbot, cob4, ridgeback): `CATKIN_IGNORE`, unresolved rosdep keys (`pal_*`, `urdf_test`, `orocos_kdl`), not needed (Jackal comes from `extern/jackal`).
-- `spencer_tracking_rviz_plugin` (pedsim): `CATKIN_IGNORE` as in Arena's own Dockerfile; headless.
-- Poetry groups `planner` (torch 2.4.1 + DRL), `training` (path dependency outside the repo, breaks `poetry lock`), `social` (crowdsim sfm: `socialforce` pulls torch 1.13 + CUDA libs, +11 GB image). Only `main` is installed (+ matplotlib, pillow, sismic, ruamel.yaml, pyinstrument via pip). The `crowdsim` entity manager with `sfm:=pysocial` therefore does not work; `entity_manager:=pedsim` is what we use.
-- `rosnav_rl` is NOT installed as a package: its `__init__` eagerly imports torch, stable-baselines3, dreamerv3 -> wandb -> gym. A `.pth` file registers an empty `rosnav_rl` package pointing at the source dir, so only `rosnav_rl.states.simulation` (dataclasses + rospy) is importable. Anything using Arena's DRL planner (`local_planner:=rosnav`) is out.
-
-## Smoke test results (2026-11-06)
-Run `arena-smoke-20261106` (run 2/3 for scenario variants), hospital world, Jackal, MBF + TEB (the first bring-up of Arena; the smoke script itself is no longer in the repo).
-| Item | Result |
-|---|---|
-| World | `arena_hospital_small` (Arena sim-setup), 177 static Gazebo models (beds, chairs, seated people, desks) |
-| Actors | 10 pedsim agents (`Doctor_1,2 Nurse_1,2 Visitor_1,2 visitor6-9`), all appear in `/gazebo/model_states` (177 -> 187 models) as skinned, walking Gazebo actors (`actor1`), visible in RGB and depth |
-| Robot | Jackal (Arena `jackal` model, MBF + TEB local planner); drives autonomously from scenario start to goal. Arena's Jackal has only 2D laser/IMU/GPS and flea3/bumblebee RGB accessories, **no depth camera**; I added `jackal_rgbd.urdf` (libgazebo_ros_openni_kinect, 640x480, 15 Hz, hfov 69 deg, 0.1-10 m, at x=0.18 z=0.40 on `base_link`, frame `rgbd_camera_optical_frame`) |
-| RGB | `/jackal/rgbd/rgb/image_raw` sensor_msgs/Image 8-bit RGB 640x480 (encoding string not checked; `extract_frames.py` converts with `bgr8`), 14.8 Hz (sim time), `/jackal/rgbd/rgb/camera_info` |
-| Depth | `/jackal/rgbd/depth/image_raw` sensor_msgs/Image **32FC1 metres**, 14.8 Hz, `/jackal/rgbd/depth/camera_info`, also `/jackal/rgbd/depth/points` (PointCloud2) |
-| Pedestrian GT | `/pedsim_simulator/simulated_agents` pedsim_msgs/AgentStates, ~50-60 Hz (sim time): `id` (string, = scenario `name`), `type`, `social_state`, `pose`, `twist`, `acceleration`, `destination`, `forces` (incl. `vmax`, force factors). Also `/gazebo/model_states` (gazebo_msgs/ModelStates, ~1000 Hz, contains jackal + all actors by name) |
-| Other | `/jackal/odom` nav_msgs/Odometry 50 Hz, `/tf` ~100 Hz, `/clock`, `/jackal/cmd_vel` |
-| RTF | Gazebo `performance_metrics` real_time_factor 0.28-0.94 (median ~0.6); clock vs wall over the window 0.58 (run 2) / ~0.4 (run 1, includes 3 image-rate probes and bag of 1.1 GB) |
-| Load | gzserver ~340-370 % CPU (24 hardware threads, other jobs may have been present), `mbf_costmap_nav` 110-190 %, task_generator 30 %, RES gzserver 2.1 GB; GPU idle (llvmpipe; the 21-24 % / 429 MiB on `nvidia-smi` belong to other processes) |
-| Bag | 20 s, 1.1 GB uncompressed with 640x480 images (`bag/smoke.bag` in the run dir, not copied) |
-| Frames | `smoke/hospital_small_default/rgb_{0,1,2}.png`, `depth_{0,1,2}_preview.png` (jet, 0-10 m), `depth_{0,1,2}_mm.png` (16-bit mm). Frames were selected where >= 1 pedestrian is inside the camera FOV by ground truth; checked by eye: pedestrians visible in all 6 images (frame 0: 1 pedestrian, 1: 3, 2: 2) |
-| Rosnode check | 22 nodes up, no dead nodes after the fix of the pedsim crash (see Pitfalls) |
-
-### Pedestrians: scripting and reactivity
-- Scenario JSON (`arena-simulation-setup/worlds/<world>/scenarios/<name>.json`): `robots: [{start:[x,y,yaw], goal:[x,y,yaw]}]`, `obstacles.static/interactive/dynamic: [...]`. Each dynamic entry: `name`, `pos:[x,y,yaw]`, `model` (e.g. `actor1`, `actor2`), `waypoints:[[x,y,r],...]`, `waypoint_mode` (0 = loop, 1 = random order), and optional per-pedestrian pedsim keys read from the entry (`vmax`, `start_up_mode`, `wait_time`, `force_factor_desired|obstacle|social|robot`, chatting/talking probabilities, ...; defaults in `arena_bringup/configs/pedsim.yaml`). `hospital_small/default.json` has exactly the 10 pedestrians above.
-- Selecting a scenario: `arena_bringup/configs/task_generator.yaml` (`SCENARIO: file:`) is watched by `task_generator_filewatcher` and pushed into dynamic_reconfigure; the smoke script patched it and restored it on exit; the SCOT harness does not edit it (see Scenario selection below). Random mode instead uses `RANDOM: dynamic: min/max/models` in the same yaml (default 20 `actor1`), and a Parametrized XML mode exists.
-- Non-reactive to the robot: the robot repulsion in pedsim is `force_factor_robot * robotForce()`. Measured from `AgentState.forces.robot_ffactor`: in the default scenario it is already 0.0 for all 10 agents (pedestrians ignore the robot; `scenarios/hospital_small_reactive5.json` sets 5.0 and the field reads 5.0, so the JSON key is honoured). Ped-ped social force (factor 5) and wall/obstacle force (factor 1) stay active; `vmax` is drawn per run (0.3 or 0.6 m/s seen) unless set in the JSON. Not tested: a fully open-loop trajectory (Gazebo actor `<script>`), and whether the robot's footprint collides with actors (Gazebo actors have no collision shape unless the actor plugin adds one).
-
-## Pitfalls hit (in order)
-| Symptom | Cause | Fix |
-|---|---|---|
-| `EXIT=0` after a failed `docker build` | `bash -c "docker build \| tee"` without pipefail | `set -o pipefail;` in every command |
-| `poetry install`: `Path /planners/rosnav for rosnav_rl does not exist`, lock stale | `training` group path dependency, upstream lock out of date | trimmed `pyproject.arena.toml`, `poetry lock --no-update` in the build |
-| image +11 GB (27 GB) | `social` group: socialforce -> torch 1.13 + CUDA | drop group; deleted the image |
-| rosdep: `crowdsim: Cannot locate crowdnav_msgs`, tiago/youbot keys | stale package.xml keys, 3rd-party robots | ignore (catkin does not need it), `CATKIN_IGNORE` robots |
-| `task_generator` dies: `No module named rosnav_rl` / `matplotlib` / `PIL` | venv has no system site-packages; rosnav_rl is a path dependency | clone `planners/rosnav`, `.pth` stub, `include-system-site-packages = true`, pip extras |
-| `import cv_bridge` -> `SystemError: initialization of cv_bridge_boost` in the venv | venv lacks system `cv2` | `include-system-site-packages = true` (numpy version was not the cause) |
-| `rosnav_rl` real import needs wandb/gym/torch, wandb breaks on `pyOpenSSL` | DRL stack | stub package instead (see Skipped) |
-| `pedsim_simulator` dies with `free(): invalid pointer` (exit -6) as soon as `task_generator` calls `spawn_obstacles`, REQUIRED node -> everything shuts down | pedsim_ros f3bbae97 crashes when built with `-DCMAKE_BUILD_TYPE=Release` (I had set it); upstream builds with no build type | `build_ws.sh` leaves `CMAKE_BUILD_TYPE` unset (`BUILD_TYPE=` env to change); root cause in pedsim not analysed (undefined behaviour exposed by -O3) |
-| `Updating ModelState: model [Doctor_1] does not exist` at start | pedsim publishes before actors are spawned | harmless, resolves within seconds |
-| `Characters replaced when decoding message pedsim_msgs/AgentStates ... 0xff` | an uninitialised string field in `AgentState` | harmless for numeric use; use `rospy` anon decoding or ignore |
-| `torch` wheel download `ECONNRESET` in `docker build` | network | retry (loop in Dockerfile for torch; later removed with the stub) |
-| bare `ssh ... git clone` of the 1.6 GB rosnav-rl hit the tool timeout | repo size | run clones in tmux |
-
-## Next step: plugging in SCOT
-- Perception: subscribe U-depth to `/jackal/rgbd/depth/image_raw` (32FC1 metres, frame `rgbd_camera_optical_frame`, `camera_info` on `/jackal/rgbd/depth/camera_info`); the RGB-D is a Gazebo openni_kinect, no noise model, fx from hfov 69 deg (mind that D435 depth hfov is 87 deg; adjust `jackal_rgbd.urdf` `horizontal_fov` and noise to match the real camera). Ground truth for evaluation: `/pedsim_simulator/simulated_agents` (world frame).
-- Harness: simplest path (benchmark survey recommendation): use Arena only as world + pedestrian-scenario provider. Run `start_arena.launch` with `local_planner:=teb` (default, MBF) as is, take the world, scenario JSON and pedsim, and let our planner publish `/jackal/cmd_vel` (Arena's `cmd_vel_relay` forwards `/jackal/cmd_vel` to the velocity controller; stop `jackal/mbf_cmd_vel_relay` / the MBF local planner or goal publisher so they do not compete). T-MPC is not an MBF plugin, so wrapping it as a `mbf_costmap_core::CostmapController` is the alternative to get Arena's evaluation metrics.
-- Our `pedsim_original` has the same package names as Arena's `pedsim_ros` fork: keep them in separate workspaces/containers (this image has only Arena's).
-
-## SCOT v2 closed loop in Arena (2026-11-06)
-Detection (U-depth, `umap_extract`) -> perception front end (`--frontend`, see Front ends) -> `scot_to_tmpc` -> `safety_gate` -> T-MPC (tmpc solver) on Arena's `map_empty` world with the Arena Jackal + RGB-D (87 deg hfov, see `jackal_rgbd.urdf`), scripted mirrored crossing pair (A continue, B turn back, lateral offset 0.6 m, scot_bench scenario format).
-
-### Layout
-| Item | Where |
-|---|---|
-| Overlay workspace | `~/SCOT/arena/scot_overlay_ws` (mounted `/scot_ws`, `catkin config --extend /ws/devel`). Since 2026-11-06 `src/*` are SYMLINKS into the git tree `~/SCOT/simulation_framework` (`link_overlay.sh`; umap -> `src/DOA/src/umap`), the tree is mounted at its host path in the container (`-v $SF:$SF`, ro for `scot` runs, rw for job/xjob) so symlinks and `SYSTEM_CONFIG_PATH(__FILE__)` resolve. The old rsync copies are in `src_copies_20261106/` (delete after agreement). Packages: umap, mpc_nav, mpc_planner family, guidance_planner, ros_tools, roadmap(+msgs), decomp_util, asr_rapidxml, catkin_simple, scot_bench; NOT pedestrian_simulator / pedsim_original. Solver (git-ignored, generated): `WS=$SF BUILD=0 bash /docker/select_planner.sh tmpc` in a `job` container, THEN `cd /scot_ws && catkin clean -y && bash /scripts/build_overlay.sh` (the job container's cwd is `/ws`, the Arena base workspace: a bare `catkin clean -y` there deletes its build/devel/logs, 2026-11-07 incident, rebuilt with `build_ws.sh` in ~minutes) (1 min; writes `BUILT_FROM.txt` = sf/doa sha, dirty lines, planner, for information, and the build stamp). `arena_launch.sh` records sf/doa sha, tree status and `BUILT_FROM.txt` in `cmd.txt`, writes a `WORKTREE_DIRTY` marker file into the run dir if the tree is dirty, and refuses to start (STALE_OVERLAY, exit 2, no container) when the overlay stamp differs from the tree's. The stamp (`overlay_stamp.sh`) is a hash of the build inputs (C/C++/headers, CMakeLists, package.xml, msg/srv/action/cfg, setup.py, cmake, generated solver sources, `.planner_config`); Python and harness script edits never invalidate it. After a checkout that touches those files, or after switching planner, run `harness/build_overlays.sh`. Update flow: `docker/scot_snap.sh -m ...` (laptop) -> regenerate solver if solver code changed (the generator also rewrites the tracked `mpc_planner_modules/package.xml`: keep the laptop copy equal to the tmpc output, `<depend>guidance_planner</depend>`, so the tree stays clean) -> rebuild overlay |
-| Harness | `arena_scot_run.sh` (in container) via `arena_launch.sh scot <run-id> --frontend <fe> --scene ... --duration ...` |
-| Nodes/scripts | `scot_arena.launch` (SCOT stack), `arena_scene_node.py` (spawn crossers + boxes, publish scripted GT), `arena_trigger.py` (goal + go), `arena_ref_path.py`, `arena_wait.py`, `arena_metrics.py` |
-| Config | `arena_perception.yaml`, `arena_scot_tracker.yaml` (camera: fx 337.2, px/py 320.5/240.5, `jackal/rgbd_camera_optical_frame`, FOV half angle 43.5) |
-| Scenes | `scenes/fb/<cell>/*.yaml` (the 387 scenes of the paper's batch, 60 cells; `MANIFEST.md5` = md5 per file), generated by ONE CLI, `study/make_scenes.py` (see "Scenes" below). The smaller sets next to it are regression and smoke scenes (`i10_test`, `skins_test`) or older sets kept as built (`study_v1`, `pilot_v1`, `library_g1`, `lowobs_probe`). Local frame; `arena.offset` maps it to world |
-
-### How it works / facts verified on Arena
-- Frames: `/jackal/odom` has `frame_id=/jackal/odom`, child `/jackal/base_link`; TF `map -> odom` and `map -> jackal/odom` are identity (world = map = odom coordinates, odom pose is GT, no noise). Camera optical frame is `jackal/rgbd_camera_optical_frame`; `jackal/rgbd_camera_link` has x forward.
-- Depth is only published while subscribed (also `camera_info`); `umap` reads `camera/px,py` (the `cx,cy` keys of simulation.yaml are ignored by the code).
-- Arena's MBF drives the robot to the scenario goal as soon as the task generator publishes it. The harness gives Arena a DUMMY goal off the route (reaching the goal makes the task generator reset the world), and kills `/jackal/move_base_flex`, `/jackal/mbf_cmd_vel_relay`, `/jackal/move_base_legacy_relay` after start-up (`rostopic info /jackal/cmd_vel`: no publisher left). T-MPC output goes through `safety_gate` to `/jackal/cmd_vel`.
-- `AgentState.id` is a STRING = Gazebo actor model name; `PedsimGazeboActorPlugin` moves the actor whose name equals the id (queue size 1, only its own id is read). The scripted crossers are Gazebo actors `ped<id>` (Arena `actor1` skin for both, collision plugin dropped) spawned by `arena_scene_node.py`, NOT pedsim agents; the node publishes them on `/pedsim_simulator/simulated_agents` (ids cannot clash with pedsim's). The commanded GT is that topic; `scot_bench.ros_mapping.agent_id_to_int` maps `ped101 -> 101` (any other name -> stable id >= 1000000).
-- Scenario selection: `task_generator.yaml` is NOT edited. The harness waits for `/task_generator_server`, kills `/task_generator_filewatcher` (its start-up push of the yaml would override us) and sets `SCENARIO_file` with `dynparam` BEFORE the first reset (~10 s sim later), then checks the robot is at the scenario start (abort otherwise). Reason: any config change after the first reset makes the task generator respawn the default scenario's obstacles (and reset the robot). Parallel runs are safe (no shared file edit); the per-run scenario json in `worlds/map_empty/scenarios/` is deleted at exit.
-- Arena resets the world every 60 s (`timeout` of the task generator, default 60 s) and when the robot is within 1.5 m of the Arena goal: the harness passes `timeout:=-1` and a DUMMY goal inside the map wall (0.2, 0.2) so MBF finds no plan even in the seconds before it is killed (MBF is killed as soon as it appears).
-- T-MPC (contouring) starts driving as soon as it has a reference path and obstacles, with no goal: `arena_trigger.py` publishes goal, reference path and the pedestrian clock (`/scot_arena/go`) at one sim time.
-- Python: the image's `/usr/bin/python3` has no scipy; use `/opt/arena_venv/bin/python3` (numpy, scipy, rospy, rosbag). rospy logs go to stderr, block-buffered when redirected: `PYTHONUNBUFFERED=1` (the harness greps those logs). `tf2_ros.Buffer` needs a master even offline: the harness starts a throw-away roscore for the metrics step.
-- Reference velocity (2026-11-06): `settings.yaml weights.reference_velocity` = 1.2 (pilot value; was 0.3); the tmpc solver's state bound v <= 1.5 (was 1.0 -> 2.0 -> 1.5, user 2026-11-07; both unicycle models). Per run: `arena_scot_run.sh --vref V` sets the private ROS param `/mpc_planner/reference_velocity`, which `ros1_jackalsimulator.cpp` writes into `CONFIG["weights"]["reference_velocity"]` right after `Configuration::initialize` (all readers, mpc_base weights, guidance_constraints, contouring, see it; the dynamic_reconfigure first callback copies CONFIG, so it is not overwritten). Without `--vref` the yaml value is used. `vref.txt` in the run dir, `reference_velocity` + `reference_velocity_source` in `planning_metrics.json`; scene timing needs the matching `make_scenes.py --vref`. Measured start-up lag t_lag = 0.74 s, cruise speed 1.19 m/s at vref 1.2. Speed bursts to ~2.0 m/s occur when the pedestrians first enter the planner (evasive acceleration against the new 2.0 bound).
-- T-MPC `objectiveReached` is `x > 25` (reset); its timeout timer resets the solver every 60 s of wall time.
-
-### Run (omen, tmux session `scot`)
-```bash
-cd ~/SCOT/arena/docker
-./arena_launch.sh scot arena-scot-<YYYYMMDD>-<tag> --frontend gt \
-   --scene /scripts/scenes/fb/base-M2I10boxlowS1/study1_M2_I10box_low_S1_s3.yaml --map scot_m2_rackhall --floor-z 0.0 --duration 29.95 --seed 3 --start-mode progress --vref 1.2 --lighting lit
-# output: ~/SCOT/runs/<run-id>/data/<scene_id>/scot_v2/run_<seed>/  (raw.bag, planning_metrics.json, tracking_metrics.json, scene_check.json, csv/)
-python3 ~/SCOT/docker/check_runs.py ~/SCOT/runs/<run-id>/data      # verdict table (reads `valid`)
+front end -> /frontend/tracks (umap/ScotTrackArray) -> scot_to_tmpc.py adapter -> /doa_obstacles_tmpc -> T-MPC -> safety_gate.py -> cmd_vel
+depth -> v2 umap non-ground / ground clouds -> static_points_filter.py -> costmap_2d -> DecompUtil half-spaces in T-MPC   (static channel)
 ```
-`--duration` is SIM seconds after GO; the run ends early when the robot has stayed within 0.5 m of the goal for 3 s. One run takes ~2.5 min wall (RTF ~1, Gazebo under xvfb/llvmpipe), 38-110 MB bag. `arena_launch.sh scot` runs one container per run; Arena instances do not share a ROS master, so parallel launching (`run_queue_arena_par.sh`) works (CPU contention changes RTF; not measured here).
-`planning_metrics.json` `success` = goal reached and no pedestrian collision (`goal_success == 1 and collision_events_ped == 0`), written next to `valid`. `valid` = robot moved > 0.5 m AND the front end's tracks non-empty AND planner obstacles non-empty; `evidence/` holds the metrics of the acceptance runs.
 
-`python3 ~/SCOT/arena/docker/vref_table.py <run_dir>...` prints the acceptance line per run (valid, cruise/fit speed, goal, labeler events, tracking, clearance, solve time). tmux window names containing a dot (`...v1.2-A1`) cannot be targeted by name (`tmux kill-window -t scot:<name>` fails): use the window id (`@NNN`, printed by `arena_launch.sh`).
+The reference for every flag and output is the header of the script named below; this file says how the pieces fit together.
+Building the image, the Arena workspace and the overlays: `harness/REPRODUCE.md`. The history of this harness is in git (the README up to
+commit 866384e was a dated log of every change since 2026-11-06).
 
-## Perception interfaces update (2026-11-07, Part B of `.planning/2026-11-06-n1-impl/spec_perception.md`)
-- Tentative tracks are exported (`STATUS_TENTATIVE`, existence r); `scot_to_tmpc` has no existence gate (param `r_min_planner` removed). The planner weighs every mode by p_h = w_h r (eps_h = eps / (M_kept p_h)); r <= eps is not avoided, chi = -2 ln eps_h goes to 0 continuously there. The mover gate stays, so a track is only exported once the GLRT mover test fired (>= glrt_min_span 0.5 s of detections + t_on 0.3 s, i.e. ~0.8 s after the first detection at the earliest); non-movers never reach the adapter (also: a pedestrian who stops is dropped from the export after n_off = 10 frames).
-- Slot budget: the adapter keeps the most urgent tracks if their pseudo-obstacles exceed `max_obstacles` (`scot_bridge.select_by_risk`), reports the dropped track count on `/scot/export_dropped` (recorded). `risk`, `max_obstacles`, `v_max` and the other planner values are read by `planner_params.py` from the checked-out planner config (`settings.yaml`, `solver_model.py`), passed to `scot_arena.launch` (which has no defaults for them; a value that cannot be found is exit 2) and written to `planner_params.txt` and `adapter_settings.txt`.
-- v_max: T-MPC state bound v <= 1.5 (was 2.0); needs a solver regeneration.
-- Goal rule: success = min distance to goal <= 0.6 m at any time; the run ends 1 s (sim) after the first entry (`arena_wait.py DURATION GX GY TOL SETTLE`). `planning_metrics.json`: `min_goal_distance_m`, `t_goal_reached_s`, `t_after_goal_s` (+ kept `final_goal_distance_m`, `time_to_goal_s`).
-- `tracking_metrics.json`: `mot_all_published` / `mot_confirmed_only` (+ predictive), `latency_chain` per GT pedestrian (first visible frame -> detection -> published track -> confirmed -> planner obstacle). Export counters in `planning_metrics.json` (`export_dropped_*`, `scot_track_rows_tentative`).
+## Running
 
-## Measurement covariance, image-border truncation, sensing range (2026-11-07, `.planning/2026-11-06-n1-impl/spec_measurement.md`)
-Implementation details of the tracker; none of this is a contribution claim.
-- Centroid covariance (`cv_filter.h::measurementCovariance`): in camera axes lateral = (z sigma_px/fx)^2 + sigma_body^2 + w^2/12, depth = (depth_quad z^2)^2 + sigma_body^2 + t^2/12 (w, t = width / thickness of THIS detection; the w^2/12 term is the variance of a point uniform over the object's extent, because the centroid of the visible surface can sit anywhere in the object). Before, every object got a pedestrian-sized isotropic 0.10 m, so a static 1.2 m box whose visible centroid drifted 0.6 m in 2.7 s was declared a 0.4 m/s mover (r1-A1 ghost). The mover test (GLRT) uses the same per-sample R as the filter.
-- Image-border truncation: a detection whose 2D box touches the left/right image border (`trunc_margin_px` 3) gets lateral sigma `noise/sigma_trunc` (1.0 m), still updates the position, is left out of the GLRT window (the mover flag keeps its state on such frames) and cannot shrink the low-pass width. Top/bottom contact is counted only. The node pairs `/umap/2D_bounding_boxes` and `/umap/3D_bounding_boxes` by stamp and index (umap drops the same boxes from both lists); a stamp without 2D boxes or with different lists is an ERROR log + counter, summary at node shutdown (`roslaunch_scot.log`: "frames N (no 2D boxes, 2D/3D mismatch) ... truncated").
-- Sensing range = AXIAL depth z (distance along the optical axis), as the depth camera clips and as umap `max_dist` limits (before: Euclidean range in the tracker FOV / P_D table / labeler). A point at z 6.9 m, bearing 40 deg (Euclidean 9 m) is in range. `scot_tracker.yaml`: `fov_min_depth`, `fov_max_depth` (old `fov_*_range` read as aliases), `pd_table/range` is axial depth; scene yaml `camera.min_depth/max_depth` (old `min_range/max_range` read, both written); scot_bench labeler, calibrate (P_D bins, clutter area `tan(fov/2)(z_max^2-z_min^2)`), `arena_metrics.py` (pose of the optical frame from `camera_optical.csv`, base_link pose only as fallback) and the analysis scripts use it.
-- The detector cuts the depth of the FRONT face at `max_dist` but a track state is the centroid, up to ~half a thickness further: the state-space range test is `fov_max_depth + fov_centroid_margin` (0.3 m). Without the margin a detection at the sensor limit was outside the tracker's own FOV (P_D 0), and with the wider covariance its hit then lost against 'miss + birth' so a box was split into duplicate tracks (found in the offline replay, it delayed the first mover flag of a pedestrian by 2.5 s).
-- Bags now always record `/umap/2D_bounding_boxes`; `bag_to_csv.py` writes `u_min,u_max,v_min,v_max,img_w,img_h,box_from_2d` into `detections.csv` (2D boxes if present, else reconstructed from the 3D box, `ros_mapping.box_px_from_3d`).
-- Offline replay (laptop, g++ + Eigen): `code/DOA/src/umap/test/track_replay.cpp` runs the real `TrackStore` on `csv/detections.csv`. Depth-image occlusion P_D is not replayed.
+All host paths come from `harness/scot.env` (copy of `scot.env.example`); a missing value is fatal. Every run happens in a tmux window
+with `cmd.txt` (exact command, tree shas, dirty state) and `run.log` in its run dir.
 
-## Maps, worlds, lighting (2026-11-07, task B of `reviews/arena_eval_alignment.md`)
-Evidence: `results/arena_worlds/` (laptop; `summary.md`, `montage_rgb.png`, `worlds_list.md`, one dir per `<map>__<lighting>` with `probe.json`, `rgb_peds.png`, `depth.png`). Runs: `worldprobe-20261107-*` and `arena-scot-20261107-w-*` on omen (`~/SCOT/runs/`).
+| What | Command (host) | Reference |
+|---|---|---|
+| one episode | `arena_launch.sh scot <run-id> <arena_scot_run.sh args>` | `arena_launch.sh`, `arena_scot_run.sh` |
+| a queue of episodes | `run_queue_arena_par.sh <tag> <queue-file>` (`SLOTS`, `FORMAL=1`, `POST=queue`, `CLEAN_RUN=1`) | `run_queue_arena_par.sh` |
+| metrics later / again | `post_queue.sh --once <run-id>`; `FORCE=1` recomputes | `post_queue.sh`, `process_run.sh` |
+| a command in the container | `arena_launch.sh job|xjob <run-id> <command>` | `arena_launch.sh` |
+| mini batch (5 front ends, compared with the paper's values) | `batch/mini_batch.sh` | `REPRODUCE.md` section 7 |
+| interactive debugging (GUI, RViz) | `../debug/scot_debug.sh` | `../debug/COMMANDS.md` |
 
-### CLI (`arena_scot_run.sh`, via `arena_launch.sh scot <run-id> ...`)
-The full flag list is the header of `arena_scot_run.sh`; any other argument is exit 2. The pre-launch free-space check (radius = settings.yaml `robot_radius`, 0.25) always runs.
-| flag | meaning |
-|---|---|
-| `--map NAME` | Arena map = `worlds/<map>/map/map.yaml` (task generator, `map_check.py`, scenarios dir). Default: scene yaml `arena.map`, else `arena.world`, else `map_empty` |
-| `--lighting P` | `arena_default` (default: world as shipped), `dark`, `lit`, `lit_shadows`, `lit_bright` (see below). Non-default lighting appends `__<P>` to the scene-id directory of the run |
-| `--frontend FE` | required: `gt`, `dodt`, `dodtl`, `fapp`, `v11velrm`, `v11velgeo` (see Front ends below) |
+A queue line is `<run-suffix> <arena_scot_run.sh args>`; the run id becomes `q-<tag>-<suffix>`. The run arguments of a scene of the
+paper's set come from `study/make_scenes.py --args --cell <key>`, e.g.
 
-Recorded per run: `world_info.json` (map, world arg, world file, variant, lighting, ambient/shadows of source and used world, md5s), `map_world_lighting.txt`, `map_check.json` (start/goal/route/crossers clearance in the map, fatal if the robot disc does not fit), `rtf.json` (sim s / wall s between GO and the end of the wait), `map_traj_clearance.json` (clearance of the recorded odom path to the map's non-free cells; the Arena run metrics only know our boxes and pedestrians), and in `planning_metrics.json` the keys `map`, `world_file`, `lighting`, `world_info`, `rtf`, `map_check`, `map_traj_clearance`.
-
-### Scenes (`study/`, round 3 2026-12-02)
-`scenes/fb` is rebuilt by one command, run once in each of the two environments the set was built in. A scene's bytes depend on the numpy major
-version, so `fb_cells.yaml` names one per profile (`numpy_major`) and `make_scenes.py` skips (SKIPPED line, exit 3) the cells of the other one: the
-v2 cells (A, B, C) inside the image (`$SCOT_PY`, numpy 1.x), the v1 cells (base) in a python with numpy 2.x (built with python 3.12, numpy 2.5.4,
-scipy 1.18.1; measured 2026-12-02: 118/118 identical there, 106/118 in the image).
-```bash
-$SCOT_PY study/make_scenes.py --all --out /tmp/fb --jobs 8 --check     # in the image: the 269 v2 scenes; --check = md5 against scenes/fb/MANIFEST.md5
-python3  study/make_scenes.py --all --out /tmp/fb --jobs 8 --check     # numpy 2.x python: the 118 base scenes
-$SCOT_PY study/make_scenes.py --cell A4-M1I7c,base-M1I1lowS1 [--seeds 5,6] --out DIR [--check]
-$SCOT_PY study/make_scenes.py --all --args      # per scene: <cell>-s<seed> --scene ... --map ... --floor-z ... --duration ... --seed ... --start-mode progress
 ```
-- `study/fb_cells.yaml`: the 60 cells (key = fb dir, generator profile, matrix cell id, cell-key overrides, explicit test seeds) and the families: base (study_v1 cells), A crowd N = 4/8/12/16 (+ `*id` identical-skin copies of the I7c cells), B long static occlusion (I4 walk-dwell-walk), C crowd copies of base cells.
-- Profiles: `matrix.yaml` (base) and `matrix_v2.yaml` (A, B, C; the scenes round frozen 2026-11-27). A matrix holds every value that changes a scene; the matrix cell id seeds the rng, so it is never renamed.
-- Code: `make_study_scenes.py` (generator core: `build_job`, `identical_copy`), `study_common.py` (matrix, map bundles), `scot_bench.{study_primitives, crowd_sim, scene_stats, study_checks, static_layout, waypoint_graph, motion_library}`. `make_study_maps.py` builds the four study worlds.
-- Seeds are listed, not derived: the test seeds are every seed the scenes round built minus the two lowest per cell (dev seeds); which seeds built then depended on job timeouts under load. A timeout never changes a scene (no wall-clock value enters one), so `make_scenes.py` runs without one.
+gt-s3 --frontend gt --scene /scripts/scenes/fb/base-M2I10boxlowS1/study1_M2_I10box_low_S1_s3.yaml --map scot_m2_rackhall --floor-z 0.0 \
+      --duration 29.95 --seed 3 --start-mode progress --vref 1.2 --lighting lit
+```
 
-### Files (this task)
-| file | use |
+Front ends (`--frontend`): `gt` (camera-limited ground truth, `src/mpc_nav/scripts/gt_frontend.py`), `dodt`, `dodtl` (DODT with its YOLO
+module), `fapp` (`src/bf_baselines`), `v11velrm` (SCOT) and `v11velgeo` (SCOT without re-match). SCOT runs from its own overlay
+(`OVERLAY_V11`, the tree `scot_fe` of `harness/trees.lock`); its fixed arguments are `V11_DEFAULT_ARGS` in `arena_scot_run.sh`, and a
+`--v11-arg K:=V` overrides one (ablation rows). `--inject` (only with `gt`) adds controlled position / velocity / dropout errors
+(`perturb_tracks.py`). Removed flags (`--start-mode time`, pre-roll, the planner tuning flags) exit 2; `--export-level det` and
+`--ref-path astar` are still accepted because old queue files carry them.
+
+Parallel runs: several containers run side by side (`SLOTS=N`, own ROS / Gazebo masters per container). N-up is not equivalent to 1-up
+(MPC solve time rises), so paper numbers run with `FORMAL=1` (1-up) and every run dir records `slots.txt`. `RENDER=gpu` renders the cameras
+on the host GPU through X display `:1`; without it `arena_launch.sh` falls back to CPU rendering and says so in `render.txt`.
+
+## What one episode does (`arena_scot_run.sh`)
+
+1. Checks the scene: free start, goal and route on the known static map (`map_check.py`), and computes the reference path once with A* on
+   that map plus the clutter footprints (`arena_astar_path.py`); no path is fatal.
+2. Installs the study worlds, the robot entity and the pedestrian skins into the Arena workspace, makes the lighting copy of the world
+   (`make_world_variant.py`) and starts Arena with the scenario selected through dynamic_reconfigure. Arena's own move_base_flex is killed
+   as soon as it appears; GO asserts that no Arena publisher of `cmd_vel` is left. Arena's task generator must carry the event-start
+   patch (`install_tg_patch.sh`, applied once when the workspace is built).
+3. Starts the front end, the adapter, the planner and the static channel (`scot_arena.launch`, `frontends/frontend_<name>.launch`) and
+   waits until `/scot/perception_ok` is published; for SCOT also until its CLIP node is up.
+4. GO: the trigger publishes the goal and the stored path; the scripted pedestrians start per sync group when the robot's route progress
+   reaches the group's trigger point (`--start-mode progress`). The run ends `GOAL_SETTLE` s after the robot first reached the goal, or at
+   `--duration`.
+5. Closes the bag and computes the metrics (`process_run.sh` -> `arena_metrics.py`), unless `--no-process`.
+
+Every wait has a timeout; a timeout is fatal and names its reason (`EXIT_REASON=` in `events.txt`). A start-up failure before GO with
+`scene spawn failed` or a ROS transport error is retried once by the queue (`retry_rule.sh`), never after GO.
+
+Planner settings that the adapter mirrors (robot and obstacle radius, risk, slot count, integrator step, speed bound, largest pedestrian
+speed) come from `planner_params.py`, which reads them from the planner's `settings.yaml` and solver model; `scot_arena.launch` has no
+defaults for them. The one robot radius is `settings.yaml robot_radius`.
+
+## Outputs
+
+Run dir `<RUNS_DIR>/<run-id>/data/<scene_id>/scot_v2/run_<seed>/` (scripts find runs by `data/*/*/run_*`):
+
+| File | Contents |
 |---|---|
-| `make_world_variant.py` | lighting presets as COPIED world dirs `worlds/scot_<world>__<preset>/` (relative symlinks for meshes and `models`; the pinned originals are never edited; atomic + idempotent, safe for parallel runs); prints a json line; fixes arena_rooms1's dangling `models/models` link |
-| `map_check.py` | occupancy-map helpers: `check` (scene start/goal/route/crossers/occluders), `survey` (straight free runs), `route`, `bagtraj` (recorded path vs map) |
-| `arena_world_probe.sh`, `arena_world_probe.py` | no-SCOT bring-up of one map/world/lighting: RTF in 4 camera-subscription phases, RGB frame + two test pedestrians (crop luma), depth vs map ray-cast over 8 views |
+| `raw.bag` | the recorded topics (front-end tracks, adapter output, planner status, GT agents, odometry, ...); deleted by `CLEAN_RUN=1` |
+| `planning_metrics.json` | goal, path, clearance and collisions (per kind), message counts, MPC solve time, `valid`, `invalid_reasons`, `success` |
+| `tracking_metrics.json` | MOTA / IDF1 / IDSW on the visible GT, `detection_rate_by_kind`, `latency_chain` per pedestrian |
+| `encounter.json`, `difficulty.json`, `scene_check.json`, `events.json` | encounter flag, dynamic-scene difficulty, scenario validation, GO time |
+| `csv/` | `gt.csv`, `tracker.csv`, `camera.csv`, `detections.csv`, `mpc_status.csv`, `view_count.csv` (`src/scot_bench/README.md`) |
+| `cmd.txt`, `run.log`, `events.txt`, `slots.txt`, `phase_times.json`, `roslaunch_*.log` | provenance, exit reason, timing, logs |
 
-### Lighting presets (all are copies; measured 2026-11-07, probe, 1-up except that another agent's container sometimes ran next to it)
-`dark` = ambient 0 + shadows off, sun kept. `arena_default` = world as shipped (map_empty: ambient 0, no shadows, `model://sun`; hospital: 0.4 + shadows; corridor and rooms1: 0.8, no shadows). `lit` = ambient 0.4 + directional sun 0.8 + shadows OFF (**chosen standard**). `lit_shadows` = same with shadows. `lit_bright` = ambient 0.7.
-The Arena actor skin is dark; with ambient 0 the pedestrians are black silhouettes (crop luma 17-19 of 255, map_empty shipped), with `lit` shirt and trousers are readable (38-40). Crop luma = mean luma of the depth-foreground pixels in the GT box of two test pedestrians at 2.5 m and 4.5 m.
-Render cost: RTF stays 0.998 in all four camera phases (idle / depth / rgb / both) for every world and preset (probe without the SCOT stack). The cost shows up in the RGB rate: hospital with shadows (shipped, or `lit_shadows`) delivers 11.8-12.5 Hz against the nominal 15 Hz, without shadows 15.0 Hz; all other worlds 15.0 Hz. Hence shadows off. Closed loop (full stack): RTF 0.92-0.94 in every map and preset (table below), i.e. the world does not change it.
+The metric definitions are in the docstring of `arena_metrics.py`. A metrics block that raises (tracking, latency, encounter,
+difficulty) writes none of its keys and adds `metrics_error:<block>` to `invalid_reasons`; the run is then invalid and the other blocks
+are still written. `harness/docker/check_runs.py` prints the verdict of a run (VALID or the reasons).
 
-### Standard maps (one hand-picked route each; world coordinates; vref 1.2, export 0a, `lit`, one run each, seed 1 = bring-up, not results)
-| map (world frame) | route (start -> goal), crossing centre | crossing pedestrians | free-space suitability for the crossing primitive | clutter | run (`runs_summary.md`) |
-|---|---|---|---|---|---|
-| `map_empty` (x 0.5-30.8, y 0.5-23.5) | (14,2) -> (14,18), centre (15,12), 5 boxes | 1.2 m/s, start 8.4 m from the centre | open 30 x 23 m box: fits (free half-width 14 m) | none besides our boxes | VALID, goal, path 16.1 m, MPC success 0.99, solve 45 ms, RTF 0.92, no collision |
-| `arena_hospital_small` (map -25..25) | (-5.75,-4.5) -> (-5.75,10), centre (-4.75,5.5), 1 box | 1.2 m/s, 8.4 m | poor: the central hall is a furniture maze (blocks x -10..-6.5 and x -4..3); the route is a 1.6 m wide channel (clearance 0.7) and the crossing line y 5.2/5.8 sits in a 1.2-1.9 m band (pedestrian clearance 0.3 m, marginal) | high: seated people (static models), benches, bins, curved desk; furniture appears as `unknown` in the map | VALID, goal, 14.8 m, MPC success 0.66 (0.62 with the shipped shadows), solve 35 ms, RTF 0.94, no collision (min map clearance 0.30 = robot radius) |
-| `arena_corridor` (x -16.3..13.3, y -2.1..2.3: 29.6 x 4.4 m) | (-11,1.1) -> (0,1.1) along +x, centre (-6,0.1) | 0.55 m/s only (run-up 5 m, start 1.56 m from the centre) | does NOT fit: the primitive starts the pedestrians `speed * t_cross` from the centre, so a 4.4 m wide corridor allows a 5 m run-up only with slow pedestrians | none, plain walls | VALID (moved) but 1 pedestrian collision (clearance -0.01) and the robot swerved to 0.1 m from the wall (57 % of the path closer than 0.3 m); MPC success 0.79, RTF 0.94 |
-| `arena_rooms1` (two 16 x 16 m rooms, 8 m x 31 m corridor between) | (-1,12) -> (-1,28), centre (0,22) in the top room | 1.05 m/s (room half-width 7.5 m) | fits in a room (not in the corridor, 8 m wide) | low: bare rooms, 5 of our boxes | VALID, goal, 16.1 m, MPC success 0.99, solve 45 ms, RTF 0.92, no collision (min map clearance 3.0) |
+## Scenes
 
-Facts checked on all four maps (probe, 8 views, depth image centre rows against a ray cast in the occupancy map): world frame = map frame (no offset, also for maps with origin -20/-25/-65), median abs depth error 0.05-0.08 m, 86-100 % of columns within 0.3 m. The robot spawns at the scenario start on all maps (deviation < 0.01 m), odom is the Gazebo ground truth, `map -> odom` identity. None of the four world files contains an actor, pedsim agents appear only through the scenario json (we pass none): nothing to disable. No teleport or world reset seen (`timeout:=-1`). Per-map scene yamls: `make_map_scenes.py` (local frame, `arena.offset` = crossing centre in the world, `arena.map`, `arena.dummy_goal` = a free cell >= 8 m from the route; MBF is killed, the robot did not move before the start check).
-Other worlds in the checkout (36, with sizes, free-space bbox, ambient/shadows): `results/arena_worlds/worlds_list.md`. `evaluation_floor` (20 x 13 m free, furniture) is too small for a 10 m run-up; `arena_hospital_large`, `arena_hawker_centre`, `arena_nus_com*` not tried.
+`scenes/fb` holds the 387 scenes (60 cells) of the paper's batch; `study/fb_cells.yaml` lists the cells and seeds and
+`study/make_scenes.py` regenerates them (`--all` or `--cell`, `--check` against `scenes/fb/MANIFEST.md5`). Scene bytes depend on the numpy
+major version, so the base cells (profile v1) are built with numpy 2 and the crowd cells (profile v2) inside the image (numpy 1); cells of the
+other numpy are skipped with exit 3. A scene yaml gives the map, start and goal, the scripted agents (person or other kinds, skins, sync
+groups with trigger points) and the static clutter; its coordinates are local, world = local + `arena.offset`.
+`study_v1` and `pilot_v1` are the older sets the batch was built from (source records); `library_g1`, `lowobs_probe` and `i10_test` are
+test fixtures of `src/scot_bench/tests`.
 
-### Pitfalls found
-| Symptom | Cause | Fix |
-|---|---|---|
-| arena_rooms1: all frames black / uniform, depth empty, nothing to compare with the map | the shipped `worlds/arena_rooms1/models/models -> ../../gazebo_models` is a dangling link (resolves to `worlds/gazebo_models`); `gazebo.launch` sets `GAZEBO_MODEL_PATH=<world_file>/models` only, so `model://arena_rooms1` is not found and Gazebo renders an empty world | `make_world_variant.py` always makes a copy for this world with `models` -> `simulation-setup/gazebo_models` |
-| hospital: seated patients and waiting-room people are in the world | static models in `arena_hospital_small.world`, not pedsim agents | distractors for the person detector and CLIP; not removed |
-| T-MPC drives into walls of narrow maps | `linearized_constraints.add_halfspaces: 0`, the planner has no static map; only the straight reference path is free by construction (`map_check.py`) | corridor run: swerve to 0.1 m from the wall; keep routes wide or give the planner static constraints |
-| `valid` is true although a pedestrian was hit | `valid` = moved + tracks + planner obstacles | read `collision_events_ped` and `map_traj_clearance.json` |
-| `min_clearance_static_m` says 5.8 m in the hospital | the run metrics only know our spawned boxes | `map_traj_clearance.json` (map non-free incl. unknown) |
-| world sim time starts at hundreds/thousands of s | `<state><sim_time>` blocks in the shipped worlds | harmless, all clocks are relative |
+Maps and worlds: `worlds/scot_m1_corridor`, `scot_m2_rackhall`, `scot_m3_office`, `scot_m4_tjunction` (Gazebo world + occupancy map; the
+static occluders are part of the world). Lighting presets (`--lighting`): `arena_default`, `dark`, `lit`, `lit_shadows`; each is a copy of
+the world dir, the pinned Arena dirs are never edited.
 
-### Robot: `scot_disc` (since 2026-11-07; the Jackal runs of queues up to `static-20261107d` used `jackal`)
-Entity `robots/scot_disc/` (`/scripts/robots/scot_disc`; `install_robot.sh` symlinks it into `simulation-setup/entities/robots/` inside the container at every run, the pinned Arena checkout is not edited otherwise). A TurtleBot3-Burger-type cylindrical differential-drive robot scaled to OUR real robot (user, 2026-11-07), built from Arena's `burger` entity layout + the `jackal` control stack:
+## Other files
 
-| Item | Value |
+| Path | What |
 |---|---|
-| Body | cylinder R = 0.25 m, top at 0.50 m (bottom 0.04 m above the floor), 10 kg solid cylinder (Ixx 0.365, Izz 0.3125 kg m^2); primitive geometry only |
-| Drive | two wheels r 0.06 m, wheel separation 0.40 m, two passive low-friction casters at x = +-0.17 m; ros_control `diff_drive_controller` (`control.yaml`), velocity interface |
-| Limits (controller) | v +-1.5 m/s, a 3.0 m/s^2, w +-1.2 rad/s, alpha 10 rad/s^2. Planner bounds: v in [-0.01, 1.5], a in [-2, +1], w +-1.2 (`solver_model.py`), infeasible brake 3.0 m/s^2: the controller never clips a feasible plan; accel 3.0 is the smallest value consistent with the 3.0 m/s^2 infeasible brake |
-| Camera | RGB-D, optical centre x = 0.18 m (0.07 m behind the front tangent), z = 0.55 m (0.05 m above the top surface) in `base_link`, pitch 0; 640x480, hfov 87 deg (fx 337.2), 15 Hz, depth 0.1-10 m (unchanged model) |
-| Odometry | `/scot_disc/odom` from the Gazebo model state (ground truth, 50 Hz), TF `scot_disc/odom -> scot_disc/base_link`; `base_link` = model origin on the floor (z ~ 0; the Jackal's was 0.0635 m above it) |
-| Names | namespace/model `scot_disc`; topics `/scot_disc/{odom,cmd_vel,rgbd/rgb/image_raw,rgbd/depth/image_raw,rgbd/*/camera_info}`; frames `scot_disc/{odom,base_link,rgbd_camera_link,rgbd_camera_optical_frame}`; Gazebo model name `scot_disc` |
-| Not there | laser, IMU, GPS (a bare `front_laser` frame exists because Arena's costmap params name it); MBF is started by Arena and killed by the harness as before (`/scot_disc/move_base_flex`, `mbf_cmd_vel_relay`, `move_base_legacy_relay`) |
-
-Used-by list: `arena_scot_run.sh` / `arena_world_probe.sh` (`model:=scot_disc` + `install_robot.sh`), `scot_arena.launch`, `arena_perception.yaml`, `arena_scot_tracker.yaml`, `arena_static_costmap.yaml`, `arena_wait.py`, `arena_metrics.py`, `map_check.py`, `scot_bench` topic candidates (`/scot_disc/...` added, `/jackal/...` kept for old bags). `jackal_rgbd.urdf` is the Jackal-era camera description.
-
-**ONE robot radius = `robot_radius` in `mpc_planner_jackalsimulator/config/settings.yaml` (0.25 m).** Before 2026-11-07 there were five: ellipsoid/decomp/guidance-road constraints 0.18 (`robot_radius`), guidance planner + `robot_area` 0.14 (`robot.width / 2`), adapter `r_robot` 0.18, scene/metrics/map check 0.3, costmap footprint-clearing 0.25. Now `ros1_jackalsimulator.cpp` builds `robot_area = {Disc(0, robot_radius)}` (n_discs asserted 1) and derives `robot.length/width = 2 R`; `arena_scot_run.sh` reads `robot_radius` and `obstacle_radius` from the same settings.yaml and passes them to the adapter (`r_robot`, `r_obstacle`), the static-points filter (`exclusion_radius_m = obstacle_radius + 0.1`), `map_check.py` and `arena_metrics.py --robot-radius/--planner-obstacle-radius`; `radii.txt` in the run dir records them. The `--robot-radius` flag of `arena_scot_run.sh` is gone. Scene yaml `robot.radius` is 0.25 (generators/sampler default 0.25; sampled scenes regenerate bit-identically apart from that field) but metrics take the planner value. `arena_static_costmap.yaml robot_radius` (0.25, footprint clearing) is a separate costmap parameter and must equal the same value.
-Obstacle radius (since 2026-11-21, report.md 3b): every exported obstacle carries its OWN disc radius in `ObstacleGMM.radius` (the enclosing circle of its horizontal footprint; filled from `ScotTrack.radius`: SCOT its tracker's low-pass size radius, GT the scene yaml (person `PedSpec.radius`, non-person 0.5*hypot(size x, size y)), DODT 0.5*hypot(x_width, y_width) of its box, FAPP 0.5*hypot of the extent of the matched cluster (`third_party_state/FAPP_extent.patch`)); the planner wrapper uses it when > 0, else the config `obstacle_radius` 0.3 m (old publishers / bags, no solver change: the Ellipsoid module sets the radius per obstacle at run time). The static-points filter excludes r_i + 0.1 m per obstacle (0.4 m when r_i <= 0). `min_clearance_ped_planner_view_m` uses the radius of the exported obstacle matched to each GT agent (`..._cfg_m` = the old fixed-radius value, `planner_radius_by_kind` = matched radii per kind); `analysis/radius_check.py` prints the radius distribution and the alarm line. Stage margin (2026-11-24): `scot_to_tmpc.py` adds delta = `scot_bridge.chord_margin(r_robot + r_ped, v_max + v_ped_max, dt)` to every exported radius > 0 (0.0927 m for 0.5 m, 1.5 + 1.4 m/s, 0.2 s: the deepest dip of a chord between two stage nodes that both keep 0.5 m), so the planner keeps r_robot + r_i + delta at its nodes and the collision criterion stays r_robot + r_i. Radius <= 0 keeps the config value, the static channel never reads the radius. `arena_scot_run.sh` derives the same delta (launch args `dt`, `r_ped`, `v_ped_max`) and records it in `adapter_settings.txt`, `radii.txt` and `planning_metrics.json: planner_margin_delta_m`; `min_clearance_ped_planner_view_m` falls back to scene radius + delta where no exported obstacle matches. `/mpc/status` carries `exit_flag` / `exit_text` of the solver; `csv/mpc_status.csv` and `planning_metrics.json: mpc_exit_flag_hist` record them (needs the rebuilt planner). Before that: the planner gave EVERY exported obstacle `obstacle_radius` 0.3 m (the adapter sent none); the GT pedestrians are 0.25 m. Metrics: `collision_events_ped` = centre distance < robot_radius + GT pedestrian radius (0.5 m), `min_clearance_ped_m` accordingly; `min_clearance_ped_planner_view_m` is the same trajectory measured with the planner's 0.3 m (planner keeps >= 0 there; its safety distance is 0.55 m centre to centre).
-
-## Static channel: perception-only static obstacles (2026-11-07, `.planning/2026-11-06-n1-impl/spec_static_channel.md`)
-Why: after the measurement fix the planner saw only exported movers; static structure (pallet jack, walls) was invisible to it (taskA-val2 s1 B hit a pallet jack, arena_corridor hugged the wall). Two channels, as FAPP / DODT / C2U-MPPI / T-MPC do (`lit/static_dynamic_survey.md`): dynamic = tracks exported by the adapter (ellipsoids), static = costmap -> DecompUtil half-spaces. No Arena map layer: perception only.
-
-| Stage | What | Where |
-|---|---|---|
-| points | `umap_extract` publishes voxel-averaged camera-frame clouds from the depth image split by the ground mask: `/umap/nonground_points` (voxel 0.05 m, stride 2, axial depth 0.05..max_dist 7 m) and `/umap/ground_points` (voxel 0.10 m, clearing only) | `umap_core.h depthVoxelPoints`, `umapProcess::publishStaticCloud`, `arena_perception.yaml static_cloud:` |
-| no double counting | the adapter decides per tracked object (`scot_bridge.static_removal`) whether its points leave the static cloud: iff the object's static hypothesis is negligible under the T-MPC risk rule conditional on existence (no static mode in `kept_modes` of the conditional mode probabilities, i.e. `eps/(M_kept*mu_s) >= 1`); static modes are never sent to the planner. Footprint centres + velocities go on `/scot/static_removal` (Float64MultiArray `[t, x, y, vx, vy, ...]`); `static_points_filter.py` removes the points inside a disc (0.40 m = planner `obstacle_radius` 0.3 + 0.1) around them, centre moved to the cloud stamp with its velocity, and has no rule of its own. Walls, boxes, stopped pedestrians, tentative tracks and tracks dropped by the slot budget stay (exact costmap geometry). A missing TF drops the frame loudly. Output `/scot/static_points` (camera frame, same stamp), stats on `/scot/static_filter_stats` | `scot_static.py` (ROS-free, `test_scot_static.py`) |
-| costmap | `costmap_2d_node`, obstacle layer only: 14 x 14 m rolling window, 0.05 m cells, `observation_persistence 0`, no inflation, no unknown space. Source 1 = `/scot/static_points` (marking + clearing), source 2 = `/umap/ground_points` (clearing only: without it a cell marked by an object that has moved stays until a non-ground point happens to lie behind it; tested). 15 Hz | `arena_static_costmap.yaml`, `scot_arena.launch` |
-| half-spaces | planner subscribes `/input/costmap` (OccupancyGrid -> `costmap_2d::Costmap2D`, >= 50 = lethal). `DecompConstraints`: SFC around the reference path, `range` 3.0 m, `max_constraints` 12, shifted by robot_radius + `margin` 0.05 + half a cell (map not inflated), hard with ONE shared slack state (weight 10000) as in the rosnavigation config. No fresh costmap (> `costmap_timeout` 1 s) = no static data = the planner does not solve and brakes | `mpc_planner_modules/src/decomp_constraints.cpp`, `generate_jackalsimulator_solver.py` (`tmpc`; `tmpc_nostatic` = the old config for ablation) |
-
-Tests: `mpc_nav/test/test_scot_static.py` (filter), `umap_core_test.cpp` S1-S3 (clouds).
-Metrics: `map_check.static_clearance` is the one static clearance/collision function (robot disc to map non-free cells U GT occluder/clutter footprints; replaces `map_traj_clearance.json`); `planning_metrics.json` has `min_clearance_static_m`, `collision_events_static`, `static_clearance_sources_min_m`, `static_channel{decomp_rows_*, costmap_age_*, filter_*}`; collisions are printed next to VALID. Flags: `--no-static-channel` (only with a `tmpc_nostatic` solver). Pitfall: the flat `/scripts` layout is made of relative symlinks (`relink_flat.sh`); the solver generator rewrites the tracked `mpc_planner_modules/package.xml` (keep the laptop copy equal: `guidance_planner`, `decomp_util`, `costmap_2d`).
-
-## Parallel runs and GPU rendering (2026-11-07)
-- `run_queue_arena_par.sh <tag> <queue>` (host, own tmux window): up to `SLOTS` (default 3) containers at once, `FORMAL=1` forces 1. Queue lines `<suffix> <arena_scot_run.sh args>`; run id `q-<tag>-<suffix>`; each run dir gets `slots.txt` (slots, mode, render, concurrent count at start/end/max/mean, host load, GPU util); queue log `~/SCOT/runs/queue-<tag>.{progress,queue,summary}`. A run that fails before GO with `FATAL: scene spawn failed` or a ROS service transport error (`retry_rule.sh`; EXIT=3 alone is not retried) is repeated once as `<id>-retry1` (`retried_as` / `retry_of` files); never after GO. The progress and summary files and `mini_batch.sh` report `spawn_failures` and `retries`; `tests/test_b_retry_rule.sh <runs dir> <progress file>...` checks the rule against real run logs. VALID runs' windows are killed, other failures keep theirs.
-- Isolation per container: own network namespace (ROS master, Gazebo master, pedsim), own `/tmp` (xvfb display), own `~/.gazebo`. Shared mounts that raced: the scenario json in the Arena `scenarios/` dir (name had scene+seed+PID, PIDs are equal across containers; now includes the container hostname). `make_world_variant.py` is atomic; task_generator.yaml is never edited.
-- Driver defaults (2026-11-07, user decision): non-formal queues run `SLOTS=3 RENDER=gpu`; `FORMAL=1` forces `SLOTS=1` and defaults to `RENDER=cpu`; explicit `SLOTS=` / `RENDER=` still win. `arena_launch.sh` checks the host display (X socket, cookie, `xdpyinfo`) and falls back to CPU render if `:1` is unavailable; every run dir gets `render.txt` (`render=` effective, `render_requested=`, `fallback_reason=`), and `slots.txt` copies it.
-- `RENDER=gpu` (env of `arena_launch.sh scot` / the driver): Gazebo cameras render through the host X server (`GPU_DISPLAY`, default `:1`, NVIDIA GLX) instead of xvfb/llvmpipe; see the measured result below.
-- Measured 2026-11-07 on omen (map_empty s3 A, vref 1.2, lit; runs `q-eq{1c,1g,3c,6g}-r*`, `~/SCOT/runs/eq-20261107/stats.jsonl`, `equiv_stats.py`): GPU rendering via host X `:1` works (NVIDIA GLX, image depth identical to llvmpipe, RGB mean abs diff 0.6/255) and saves about 1 core per instance (camera phase 3.0 vs 3.95 cores); 3-up cpu: MPC solve mean 51 ms / p95 81 ms vs 43 / 45 ms 1-up; 6-up gpu: 70 / 117 ms, RTF 0.77, 3 of 12 runs ended with an empty bag (EXIT=0, no metrics). Parallel runs are preliminary only.
-
-## Pedestrians never wait in view: GT velocity, pre-roll (2026-11-08, `.planning/2026-11-06-n1-impl/spec_scene_motion.md` part 1)
-- Cause of the 3.3-3.5 s "standing pedestrians" of the scot_disc scenes: `arena_scene_node.py` held every pose at t=0 until `/scot_arena/go`, and published the PLANNED velocity in AgentStates, so `csv/gt.csv` vx,vy said ~1 m/s for a standing pedestrian. Now the node publishes pose AND twist of the scripted trajectory (`Trajectory.vel`: 0 while held, exact slope otherwise; after the horizon the pedestrian keeps walking, `pos_ext`). `bag_to_csv.py` runs `io_csv.gt_velocity_check` (|v column - dp/dt| > 0.2 m/s against both the backward and the forward position difference) and stores it in `meta.json` / warns; analyses must take GT speed from position differences (`io_csv.gt_speed_from_positions`, `latency.motion_onsets`); old gt.csv velocity columns are wrong for the scot_disc runs before 2026-11-08.
-- Rule: the pose a pedestrian holds before it moves must be invisible from the robot start pose (the ONE visibility definition `labeler.ped_visibility`: axial depth 0.3..7 m, |bearing| <= 43.5 deg, occluders / other pedestrian discs; map walls are not used, so the check is conservative). `validator.pre_go_visibility` + issue kind `visible_before_motion` enforce it (node, `arena_metrics` scene check, `sample_scenes.py`, `make_map_scenes.py`).
-- Mechanism (crossing primitives): `pre_roll` [s] in the pedestrian's trajectory spec = the smallest time such that P(-pre_roll), the pedestrian's own path extended backwards at its constant speed, is invisible (`validator.required_pre_rolls`, whole dt steps). GO stays the clock origin, so t_cross and the crossing geometry are unchanged: the pedestrian is held at P(-pre_roll), starts walking `pre_roll` s before GO and is at P(0) at GO. The node latches `/scot_arena/preroll`; `arena_trigger.py` publishes the latched `/scot_arena/pre_go`, waits `max pre_roll` sim seconds, then goal / reference path / go. Pedestrians with pre_roll 0 are held at their invisible P(0) until go. The extended path must lie on free map space (clearance 0.45 m) or the seed / route is rejected (`PreRollInfeasible`): `arena_corridor` (4.4 m wide, crossing starts at the wall) cannot satisfy the rule, `make_map_scenes.py` reports it and does not write it (the old corridor yamls are rejected by the validator).
-- Latency metric: `latency_chain(..., t_onset=motion_onsets(gt))` starts the chain at max(first visible frame after go, GT motion onset from position differences); `t_fov_entry`, `t_onset`, `n_det_before_onset`, `n_track_before_onset` per pedestrian (proof counters). `analysis/latency_chain.py` does the same.
-
-## Pedestrian motion library (2026-11-08, `.planning/2026-11-06-n1-impl/spec_motion_library.md`, part 2 of the continuous-motion work)
-- Why: scripted, non-reactive pedestrians must move continuously and cover more than crossings (survey `SCOT_re/lit/ped_motion_primitives_survey.md` sec. 3.2). Per pedestrian: route on a waypoint graph of the map's free space x speed program x absolute schedule (time origin GO). Code: `scot_bench/{waypoint_graph,motion,motion_library,motion_episode,motion_review,collision_attribution}.py`.
-- Scene format: new pedestrian trajectory type `timed` (`t0 <= 0`, `dt`, `xy` samples up to `duration`, descriptive `meta`) that `arena_scene_node.py` replays exactly through `build_trajectories` (no node change); optional top-level `pairs` (designated follow / group / ped-ped cross pairs). Scenes without them load and serialise as before.
-- Rules (validator): every pedestrian starts to move at or before GO from an invisible point (pre-roll <= 15 s), moves until the end, stands only in designed dwells, stays on free space, keeps 0.3 m between disc boundaries unless the pair is designated (near-miss gap = centre distance - 2 r > 0, never an overlap), keeps 1 m from the waiting robot.
-- Conventions (marginal parameters, no tuning; sources in the module docstrings of `motion.py` / `motion_library.py`): speed U(1.0,1.4), arcs 1-2 m else in-place turn at 1.46 rad/s, arc speed cap sqrt(1.0 R), smoothstep ramps at 1 m/s^2, dwell 0.5-2 s or 5/10 s, stop probability U(0.10,0.25) per goal.
-- Collisions: `planning_metrics.json` has `collisions_ped_induced` (robot at rest: |v| < 5 mm/s, the measured odometry noise level, and commanded zero) and `collisions_robot_moving`, total = `collision_events_ped`, per-event detail in `collision_events_ped_detail`; printed next to VALID. Definition: `scot_bench/collision_attribution.py`.
-- NOT yet run in the closed loop (laptop-only work): the parent must check one scene per map in Arena (scene node accepts `timed`, trigger waits the max pre-roll, map_check passes, no pedestrian detected before its motion onset).
-
-## Harness speed-up, perception front ends, metrics queue (2026-11-20, `.planning/2026-11-20-harness-speedup/`)
-
-**Front ends** (`arena_scot_run.sh --frontend gt|dodt|dodtl|fapp|v11velrm|v11velgeo`, required; `scot_arena.launch frontend:=`).
-- Common part for every front end: `umap_extract` (detector + static cloud), adapter `scot_to_tmpc.py`, static channel, safety gate, planner. The front end itself is `frontends/frontend_<name>.launch` (`/scripts/frontends/`): `gt` = `mpc_nav/scripts/gt_frontend.py`, `dodt` / `dodtl` / `fapp` = live baselines of `src/bf_baselines`, `v11velrm` / `v11velgeo` = SCOT (bridge launch `frontend_v11.launch`, nodes from the `/v11_ws` overlay).
-- Contract: a front end publishes `umap/ScotTrackArray` (`/frontend/tracks`, once per processed sensor frame, also when empty, `header.stamp` = sensor time, `frame_id` odom; per track id, status CONFIRMED, mover, existence 1, one mode with weight 1, state (x, y, vx, vy), zero covariance). Each `frontend_<name>.launch` declares the args `depth_topic rgb_topic odom_topic`.
-- Every front end runs the adapter with `export_level det` (the only level; recorded in `export_level.txt`): constant-velocity mean path from the state propagated to now, semi-axes exactly 0, probability 1. The planner treats an obstacle whose last major semi-axis is exactly 0 as DETERMINISTIC (`ros1_jackalsimulator.cpp`, `ellipsoid_constraints.cpp`: chi = 1, constraint circle of radius robot-disc + obstacle_radius, no division by a semi-axis, no log); `min_axis` is therefore NOT applied for `det`. GO waits for `/scot/perception_ok` (and, for `v11velrm` / `v11velgeo`, the CLIP node of the v1.1 roslaunch), `/frontend/tracks` is recorded, `frontend.txt` and `planning_metrics.json: frontend` say which front end ran. `arena_metrics.py --frontend` reads the tracks from `/frontend/tracks` (`tracks_topic` in the json); the `scot_tracks_*` keys then count that topic.
-- `gt_frontend.py`: simulator pedestrians (`/pedsim_simulator/simulated_agents`, pose and actual velocity) at the stamp of every depth `camera_info`, only pedestrians whose centre is inside the horizontal FOV (atan(W / 2 fx) = 43.5 deg) and 0.3-7.0 m axial depth (camera pose from TF at the stamp), no occlusion test, no memory. Ids = pedestrian ids.
-
-**Speed-up.**
-- Teardown: SIGINT the bag, wait for it, reindex if needed, then SIGKILL the process tree (the container is `--rm`).
-- Fixed sleeps replaced by condition waits (scenario selection, MBF kill, scene spawn, recorder start, roscore for the metrics).
-- `phase_times.json` per run: epoch seconds of docker_launch, container_start, arena_launched, scenario_set, arena_ready, scene_spawned, stack_launched, perception_ready, go, episode_end, bag_closed, torn_down, metrics_done, exit (`tools/phase_times.py` in the planning dir still works from run.log).
-
-**Metrics out of the slot.** `arena_scot_run.sh` writes `metrics_args.txt` (the `arena_metrics.py` arguments); `process_run.sh <run-dir|/runs/<id>>` (in the container) runs them and stamps map / world / lighting / rtf / map_check / frontend. A missing stamp file gives a WARNING line in `metrics.log`. Inline by default; `--no-process` leaves it. `post_queue.sh <tag>` (own tmux window) follows `queue-<tag>.post` (run ids), runs `process_run.sh` in a container pinned to `POST_CPUSET` (default: the E-cores = logical CPUs whose core has no SMT sibling) with `nice 10`, writes the verdict to `queue-<tag>.progress` and kills the window of a VALID run; `post_queue.sh --once <run-id>...` for finished runs. `POST=queue run_queue_arena_par.sh ...` runs the queue with `--no-process` and feeds the follower; the summary waits for it.
-**Post-batch cleanup (2026-11-21, opt-in).** `CLEAN=batch run_queue_arena_par.sh ...` (default off): after the summary (and after the metrics follower with `POST=queue`) deletes, per run dir that has a `planning_metrics.json`, `raw.bag`, `roslog/`, `ros_home/` and every other file above `CLEAN_MAX_KB` (default 2048); `CLEAN_CSV` (default `gzip`) gzips each `csv/*.csv` in place (about 5x smaller, 3.2 MB to 0.6 MB per run; the analysis scripts and `scot_bench.io_csv` read plain `.csv` only, `zcat`/`gunzip` first), `keep` leaves `csv/` as is, `drop` removes it. Kept: cmd.txt, run.log, phase_times.*, slots.txt, planning_metrics.json, tracking_metrics.json, metrics_args.txt and the small files. Every deleted path with its size goes to `~/SCOT/runs/CLEANUP_<tag>.txt`; the validity table is computed before and after (`queue-<tag>.table.before/.after`) and diffed. `arena_metrics.py` needs `raw.bag`: after cleaning only the table/summary step can be re-run, not the per-run metrics. `POST=queue` passes `SF/OVERLAY/SCRIPTS` on to the follower window.
-
-**Pinning and test trees.** `CPUSET=<list> arena_launch.sh ...` = `docker --cpuset-cpus` (`cpuset.txt`); `SLOT_CPUSETS="0-3;4-7" run_queue_arena_par.sh` gives slot k its set (`slot_index`, `cpuset` in `slots.txt`). `SF`, `OVERLAY` env of `arena_launch.sh` select another tree and overlay; `SCRIPTS` must be `$SF/harness/arena` (modes scot/job/xjob exit 2 otherwise: runs start only from the git tree); all are recorded in `cmd.txt`. `FG=1` runs the container in the foreground.
-
-## Pilot harness features (2026-11-24, H work package, `.planning/2026-11-23-arena-difficulty/pilot_spec.md` H2/H5/H6/H7)
-
-- **Reference path = A* on the known static map (`--ref-path astar`, the only reference path).** `arena_astar_path.py` (ROS-free, runs once before anything is launched, ~0.1 s): the map is the Arena occupancy map (every cell that is not free in the map_server sense: walls, racks) plus the footprints of the scene's spawned static clutter; no pedestrians, no perceived layer, no replanning. Inflation = the standard costmap rule with the numbers of the former global costmap: cell-centre distance d to the nearest non-free cell; d <= robot radius (0.25 m) lethal, 0.25 < d <= 0.65 m cost 252*exp(-10*(d-0.25)). 16-connected A*, step cost len*(1+0.06*cost), Euclidean heuristic, Gaussian smoothing (sigma 0.4 m, halved until no smoothed point is in a lethal cell), resampled to 0.5 m + 1 m extension. Run dir: `ref_path_dense.csv`, `ref_path_points.csv` (what `arena_trigger.py _path_file:=` publishes once at GO), `ref_path_astar.json`; length also in `planning_metrics.json` (`ref_path_astar`, `global_path_length_m`). No path / start or goal in a lethal cell farther than 0.5 m from a free one = `EXIT_REASON=astar_failed`. Tests: `python3 -m pytest -q test_astar_path.py`.
-- **Known static map in the grid T-MPC reads.** `static_decay_gate.py` (agent K's time decay of the perceived static grid, `scot_static_decay.launch`) now also writes `/static_costmap/planner_costmap` = max(decayed perceived grid, known static map rasterised into the same rolling window), and `scot_arena.launch` points the planner's `/input/costmap` at it. The known map is NOT inflated (the planner's DecompUtil module adds robot radius + margin + half a cell itself); it is the same cell set the A* path avoids (`known_static.py`: `static_map/` + `clutter.csv` of the run dir). Reason: the decay forgets static cells beside / behind a stopped robot after 4.2 s and T-MPC has no other memory. Bag: `/scot_arena/static_costmap_planner_3hz` (the final grid), `/scot_arena/static_costmap_3hz` (perceived, as before: the perception metrics `static_detection_by_class` keep their meaning), `/scot/static_decay_stats`. `check_planner_grid.py <run dir>` (container) checks that every known cell in the window is lethal in the planner grid in every frame, also while the robot stands still.
-- **Skins.** The pilot generator (round 3: only its variant helpers are left in `study/make_pilot_scenes.py`, for the debug launcher's `gen` mode) built the pilot scenes into `scenes/pilot_v1/` (P1 M2 I2 distinct, P2 = P1 with one identical skin for all persons, P3 M2 I4, P4 M1 I6 mid, P5 M1 I1; seeds 1001-1003 pilot, 1011-1013 sim-calibration dev; the 12-skin pool of `skin_table.yaml`). P1/P2 differ only in skin fields. Every scene has a `pilot:` block; every run dir gets `skins.csv` (ped id, kind, skin, sdf used, radius, height), `variant.csv`, `frontend_variant.txt`.
-- **Videos (`--videos`).** Overview camera (`overview_cams.yaml`, spawned by `arena_overview_cam.py`; initial_pose only, no `<pose>` in the sdf: Gazebo composes both) and robot RGB camera, written as H.264 by `arena_video_rec.py` at a 10 Hz sim-time grid, no frames on disk, to `/data/scot_pilot/videos/<run id>/{overview,robot}.mp4` (+ `.mp4.csv`, `overview_times.csv`, `robot_cam_times.csv`, `videos.json` in the run dir).
-- **Disk.** `RUNS_DIR=/data/scot_pilot/runs` (env of `arena_launch.sh`; also read by the queue scripts) puts the run dir on the data disk; then the container's /tmp, ~/.gazebo, ~/.ros are mounted from `/data/scot_pilot/tmp/<run id>/` and removed after the run. `CLEAN=batch` now keeps `csv/` (CLEAN_CSV default `keep`), `kf_log/`, `static_map/`, all json files.
-- **Front-end variants.** `--frontend v11velrm` = SCOT (config `umap/config/arena_v11_rematch.yaml`, `crop_mode:=maskfill_letterbox`), `--frontend v11velgeo` = SCOT without re-match (`arena_v11_geo.yaml`); `--v11-arg K:=V` passes extra arguments to `arena_v11.launch` (recorded in `v11_config.txt`). `frontend_variant.txt` and `planning_metrics.json: frontend_variant` = gt | dodt | dodt_l | fapp | scot_v11velrm | scot_v11velgeo.
-- **Audit.** `audit_run_outputs.py <run dir>`; inventory in `.planning/2026-11-23-arena-difficulty/run_outputs.md`.
+| `frontends/` | one launch per front end (contract: publish `umap/ScotTrackArray` on `/frontend/tracks`, accept `floor_z`) |
+| `robots/scot_disc` | the robot entity installed into Arena (`install_robot.sh`) |
+| `skins/` | pedestrian skins (`install_skins.sh`; meshes from `harness/fetch_assets.sh`, licences in `LICENSES_ASSETS.md`) |
+| `analysis/` | `inj_check.py` (error-injection check), `radius_check.py`, `extract_depth.py` |
+| `batch/` | the mini batch and its expected values |
+| `build_ws.sh`, `fetch_ws.sh`, `arena_pinned.repos`, `patches/`, `install_tg_patch.sh` | the Arena workspace (`REPRODUCE.md` section 4) |
+| `build_overlay.sh`, `link_overlay.sh`, `overlay_stamp.sh` | the two overlays and their build stamp (`../build_overlays.sh`) |
