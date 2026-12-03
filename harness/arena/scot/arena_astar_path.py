@@ -152,17 +152,7 @@ def clutter_polys(scene):
     """Footprint polygons (world frame) of the scene's spawned static clutter. Returns (polygons, list of {id, cls, h} for the record)."""
     arena = scene.get("arena") or {}
     off = arena.get("offset", [0.0, 0.0])
-    try:
-        from scot_bench.static_layout import clutter_entries, entry_polygon
-    except Exception as e:                    # no scot_bench: list-form entries only [cx, cy, sx, sy, h, yaw]
-        sys.stderr.write("scot_bench not importable (%r): list-form clutter only\n" % (e,))
-        out = []
-        for c in arena.get("clutter", []) or []:
-            if isinstance(c, (list, tuple)):
-                cx, cy, sx, sy, _h, yaw = c[:6]
-                co, si = math.cos(yaw), math.sin(yaw)
-                out.append(np.array([[cx + off[0] + co * x - si * y, cy + off[1] + si * x + co * y] for x, y in ((-sx / 2, -sy / 2), (sx / 2, -sy / 2), (sx / 2, sy / 2), (-sx / 2, sy / 2))]))
-        return out, []
+    from scot_bench.static_layout import clutter_entries, entry_polygon      # an import error must fail the run: a hand-made polygon would differ from the metrics' one
     ents = clutter_entries(arena)
     return [entry_polygon(e, off) for e in ents], [{"id": e.get("id"), "cls": e.get("cls"), "shape": e.get("shape"), "x": e["x"] + off[0], "y": e["y"] + off[1], "h": e.get("h")} for e in ents]
 

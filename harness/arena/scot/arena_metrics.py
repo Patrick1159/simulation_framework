@@ -52,9 +52,8 @@ import numpy as np
 import yaml
 
 from scot_bench import geometry as geo
-from scot_bench.evaluation import EvalConfig, build_frames, evaluate, event_mask, summarize_predictive
-from scot_bench.io_csv import (filter_tracker_frames, load_camera_csv, load_detections_csv, load_gt_csv,
-                               load_tracker_csv)
+from scot_bench.evaluation import EvalConfig, build_frames, evaluate
+from scot_bench.io_csv import load_camera_csv, load_detections_csv, load_gt_csv, load_tracker_csv
 from scot_bench.latency import STATUS_TENTATIVE, latency_chain, motion_onsets
 from scot_bench.labeler import FovParams, label_run, labels_to_dict
 from scot_bench.scenario import load_scenario
@@ -88,11 +87,14 @@ def episodes_below(t, v, thr):
     return int(np.sum(m[1:] & ~m[:-1]) + (1 if len(m) and m[0] else 0))
 
 
-def read_bag(bag_path, tracks_topic="/scot/tracks"):
+TRACKS_TOPIC = "/frontend/tracks"      # every front end (gt | dodt | dodtl | fapp | v11velrm | v11velgeo) publishes umap/ScotTrackArray here
+
+
+def read_bag(bag_path, tracks_topic=TRACKS_TOPIC):
     import rosbag      # lazy: the pure functions of this module are importable (and unit-tested) without ROS
-    d = {k: [] for k in ("odom", "goal", "tracks", "track_rows", "boxes", "obs", "obs_rows", "obs_rad", "status", "ok", "stop", "cmd_raw",
+    d = {k: [] for k in ("odom", "goal", "tracks", "track_rows", "boxes", "obs", "obs_rows", "status", "ok", "stop", "cmd_raw",
                          "cmd", "ms", "ms_model", "dropped",
-                         "filt", "decomp", "costmap", "triggers", "costgrid")}
+                         "filt", "decomp", "costmap")}
     models = {}
     with rosbag.Bag(bag_path) as bag:
         t_first = bag.get_start_time()
@@ -101,7 +103,7 @@ def read_bag(bag_path, tracks_topic="/scot/tracks"):
                 "/scot_disc/odom", "/scot_arena/goal", tracks_topic, "/umap/3D_bounding_boxes", "/doa_obstacles_tmpc",
                 "/mpc/status", "/scot/perception_ok", "/scot/safety_stop", "/mpc/cmd_vel_raw", "/scot_disc/cmd_vel",
                 "/scot/tracker_ms", "/scot_arena/model_states_20hz", "/scot/export_dropped",
-                "/scot/static_filter_stats", "/mpc/decomp_stats", "/mpc/costmap_stats", "/scot_arena/triggers", "/scot_arena/static_costmap_3hz"]):
+                "/scot/static_filter_stats", "/mpc/decomp_stats", "/mpc/costmap_stats"]):
             ts = t.to_sec()
             if topic == "/scot_disc/odom":
                 p, q = m.pose.pose.position, m.pose.pose.orientation
@@ -109,7 +111,7 @@ def read_bag(bag_path, tracks_topic="/scot/tracks"):
                 d["odom"].append((m.header.stamp.to_sec(), p.x, p.y, yaw, m.twist.twist.linear.x))
             elif topic == "/scot_arena/goal":
                 d["goal"].append((m.header.stamp.to_sec(), m.pose.position.x, m.pose.position.y))
-            elif topic == tracks_topic:          # /scot/tracks (SCOT) or /frontend/tracks (gt | dodt | fapp), same message type
+            elif topic == tracks_topic:
                 d["tracks"].append((m.header.stamp.to_sec(), len(m.tracks)))
                 for k in m.tracks:
                     x = k.modes[0].x if len(k.modes) else (float("nan"),) * 4
@@ -121,7 +123,6 @@ def read_bag(bag_path, tracks_topic="/scot/tracks"):
                 d["obs"].append((ts, len(m.obstacles)))
                 for o in m.obstacles:
                     d["obs_rows"].append((m.header.stamp.to_sec(), int(o.id), o.pose.position.x, o.pose.position.y))
-                    d["obs_rad"].append(float(getattr(o, "radius", 0.0)))   # ObstacleGMM.radius (bags before 2026-11-21 have none: 0 = planner config)
             elif topic == "/mpc/status":
                 # exit_flag / exit_text: solver exit code of the solve (mpc_nav/MPCStatus since 2026-11-24; bags before have none: None)
                 # T-MPC diagnostics (mpc_nav/MPCStatus since 2026-11-24, second extension): guidance classes found, selected solver / class, per-solver
@@ -146,11 +147,6 @@ def read_bag(bag_path, tracks_topic="/scot/tracks"):
                 d["decomp"].append(tuple(float(v) for v in m.data))
             elif topic == "/mpc/costmap_stats":             # [now, age_at_solve_s, receive_delay_s, n_lethal_cells]
                 d["costmap"].append(tuple(float(v) for v in m.data))
-            elif topic == "/scot_arena/triggers":          # std_msgs/String JSON, latched, republished at every fire (arena_scene_node.py)
-                d["triggers"].append((ts, json.loads(m.data)))
-            elif topic == "/scot_arena/static_costmap_3hz":  # nav_msgs/OccupancyGrid, FREE 0 / LETHAL 100: keep the lethal cell centres only
-                d["costgrid"].append((m.header.stamp.to_sec(), lethal_xy(m.data, m.info.width, (m.info.origin.position.x, m.info.origin.position.y),
-                                                                      m.info.resolution), float(m.info.resolution)))
             elif topic == "/scot/tracker_ms":
                 d["ms"].append((ts, float(m.data)))
             elif topic == "/scot_arena/model_states_20hz":
@@ -183,15 +179,9 @@ def detection_rate_by_kind(frames, matches, kind_of):
 
 
 # ======================================================================================================================================
-# 2026-11-21 (scene matrix, plan 4.4 / 6 / 3.3): static layer per class, start clocks, designed events, view count, encounter flag.
-# Everything below is pure numpy (no ROS) and unit-tested in scot_bench/tests/test_static_layout.py.
-# Scene yaml keys read here (written by the study generator):
-#   pedestrians[].start = {sync_group, s_trigger_m, tau_trigger_s}        (see arena_scene_node.py: start clocks)
-#   study.start_mode, study.events = [{t (script s, GO = 0), kind, ids, params}],
-#   study.interactions = [{name, type: I1|I2|I3|I4|I5|I6|I9|I10|I10_headon|I10_cross, ids: [core agent ids], designed_min_dist_m (I1/I5/I10),
-#                          junction_xy (I9), band_lo (I6)}]      (own schema, plan 6 leaves it open; see scene_B_report.md)
+# Static layer per height class, view count series (csv/view_count.csv), encounter flag. Pure numpy (no ROS), unit-tested in scot_bench/tests/test_static_layout.py.
 # ======================================================================================================================================
-VIEW_MAX_DEPTH = 7.0      # [m] depth limit of the nominal view wedge (density statistic, D11) and of the I2 "within 7 m axial depth" criterion
+VIEW_MAX_DEPTH = 7.0      # [m] depth limit of the nominal view wedge (csv/view_count.csv)
 VIEW_DT = 0.05            # [s] sampling of the view count
 
 
@@ -234,175 +224,11 @@ def view_count_series(gt, person_ids, cam_t, cam_xy, cam_yaw, occ_polys, t0, t1,
     return tt, n
 
 
-def peak_sustained(n, dt=VIEW_DT, window_s=1.0):
-    """Level statistic (D11): max over t of the minimum of n on [t, t + window_s] (the largest count held for window_s)."""
-    n = np.asarray(n)
-    w = int(round(window_s / dt)) + 1
-    if len(n) < w:
-        return int(n.min()) if len(n) else 0
-    m = np.lib.stride_tricks.sliding_window_view(n, w).min(axis=1)
-    return int(m.max())
-
-
-def posthoc_triggers(ot, oxy, t_go, start_xy, goal_xy, groups):
-    """T_f per group recomputed from the recorded odometry with the node's own clock class (works in both start modes): {g: {T_f, s_fire}}."""
-    from arena_scene_node import StartClocks
-    ck = StartClocks("progress", start_xy, goal_xy, groups)
-    ck.set_go(t_go)
-    for t, p in zip(ot, oxy):
-        ck.on_odom(float(t), p)
-    return ck.fired
-
-
-def event_sim_time(mode, t_go, T_f, tau_star, tau_event):
-    """Sim time of a designed event (script time tau_event, GO = 0 in the nominal clock): time mode t_go + tau; progress mode T_f(g) + (tau - tau*),
-    None when the group's trigger never fired."""
-    if mode == "time":
-        return float(t_go + tau_event)
-    return None if T_f is None else float(T_f + (tau_event - tau_star))
-
-
-def convert_events(events, of, groups, fired, mode, t_go):
-    """Designed events + realised sim times. `events` = study.events, `of`/`groups` from arena_scene_node.agent_groups, `fired` = {g: {T_f, s_fire}}."""
-    out = []
-    for ev in events or []:
-        g = (ev.get("params", {}) or {}).get("sync_group") or next((of[i] for i in ev.get("ids", []) if i in of), None)
-        tau_star = groups[g]["tau_trigger_s"] if g in groups else 0.0
-        T_f = fired.get(g, {}).get("T_f") if g is not None else None
-        if g is None and mode == "progress":
-            ts = None
-        else:
-            ts = event_sim_time(mode, t_go, T_f if g is not None else None, tau_star, float(ev["t"]))
-        out.append(dict(ev, sync_group=g, t_sim=ts, t_rel_go=None if ts is None else ts - t_go))
-    return out
-
-
-def trigger_lags(groups, fired, t_go):
-    """{g: {tau_trigger_s, s_trigger_m, T_f, trigger_lag_s}}; trigger_lag_s = T_f - t_go - tau* (robot lateness at the trigger), None if never fired."""
-    return {g: {"tau_trigger_s": v["tau_trigger_s"], "s_trigger_m": v["s_trigger_m"], "agents": v["agents"],
-                "fired": g in fired, "T_f": fired.get(g, {}).get("T_f"),
-                "trigger_lag_s": (fired[g]["T_f"] - t_go - v["tau_trigger_s"]) if g in fired else None} for g, v in groups.items()}
-
-
-def state_runs(state, t, dt):
-    """Contiguous runs of a state sequence: [(value, t0, t1)] with t1 = time of the last sample + dt."""
-    out, i, n = [], 0, len(state)
-    while i < n:
-        j = i
-        while j + 1 < n and state[j + 1] == state[i]:
-            j += 1
-        out.append((int(state[i]), float(t[i]), float(t[j] + dt)))
-        i = j + 1
-    return out
-
-
-def pattern_vbv(state, t, dt, min_visible=0.3):
-    """I4 pattern: a visible run (state 1) of >= min_visible s, directly followed by a blocked-in-view run (state 2), directly followed by a visible
-    run of >= min_visible s (state 0 = not in view). Returns {found, blocked_s, t_block0, t_block1} for the first such pattern."""
-    runs = state_runs(state, t, dt)
-    for k in range(1, len(runs) - 1):
-        (v0, a0, a1), (v1, b0, b1), (v2, c0, c1) = runs[k - 1], runs[k], runs[k + 1]
-        if v1 == 2 and v0 == 1 and v2 == 1 and a1 - a0 >= min_visible - 1e-9 and c1 - c0 >= min_visible - 1e-9:
-            return {"found": True, "blocked_s": b1 - b0, "t_block0": b0, "t_block1": b1}
-    return {"found": False, "blocked_s": None, "t_block0": None, "t_block1": None}
-
-
-def _crit(value, threshold, ok):
-    return {"value": value, "threshold": threshold, "ok": ok}
-
-
-def encounter_flags(interactions, mode, groups, of, fired, sim_events, t_go, ot, oxy, gt, vis_fn, cam, view_peak, dt=0.05):
-    """(encounter_happened, detail): one entry per designed interaction (plan 6 table, tolerances D18).
-    vis_fn(pid, tt) -> bool mask: agent in the camera view and not blocked (actual camera, labeler); cam = (cam_t, cam_xy, cam_yaw);
-    view_peak = realised 1-s sustained in-view count; sim_events = convert_events output. A criterion whose designed value is missing in the scene is
-    reported with ok None (skipped) and does not decide; the trigger criterion (progress mode) is required for every group of the interaction."""
-    detail = {}
-    t_end = float(ot[-1])
-    tt = np.arange(t_go, t_end, dt)
-    robot = np.stack([np.interp(tt, ot, oxy[:, 0]), np.interp(tt, ot, oxy[:, 1])], 1)
-
-    def agent_xy(pid):
-        t, xy = gt[pid]
-        return np.stack([np.interp(tt, t, xy[:, 0]), np.interp(tt, t, xy[:, 1])], 1)
-    for it in interactions or []:
-        name, typ, ids = str(it.get("name", it.get("type"))), str(it["type"]), [int(i) for i in it["ids"]]
-        crit = {}
-        gs = sorted(set(of[i] for i in ids if i in of))
-        if mode == "progress":
-            crit["trigger_fired"] = _crit([g for g in gs if g not in fired], "none missing", bool(gs) and all(g in fired for g in gs))
-        miss = [i for i in ids if i not in gt]
-        if miss or len(tt) < 2:
-            crit["gt_available"] = _crit(miss, "all core agents in the GT", False)
-        elif typ in ("I1", "I5", "I10", "I10_headon", "I10_cross"):
-            pid = ids[0]
-            d = np.linalg.norm(agent_xy(pid) - robot, axis=1)
-            k = int(np.argmin(d))
-            vis = vis_fn(pid, tt)
-            crit["in_view_before_pass_s"] = _crit(float(vis[:k + 1].sum() * dt), 1.0, bool(vis[:k + 1].sum() * dt >= 1.0))
-            dd = it.get("designed_min_dist_m")
-            crit["min_center_distance_m"] = _crit(float(d[k]), None if dd is None else float(dd) + 1.0, None if dd is None else bool(d[k] <= float(dd) + 1.0))
-            if typ == "I5":
-                evs = [e for e in sim_events if e.get("kind") in ("stop_start", "turn_back") and pid in e.get("ids", []) and e.get("t_sim") is not None]
-                inview = [bool(vis[min(max(int(round((e["t_sim"] - t_go) / dt)), 0), len(tt) - 1)]) for e in evs]
-                crit["stop_or_turn_back_in_view"] = _crit(inview, "any in view", bool(any(inview)) if evs else False)
-        elif typ == "I2":
-            a, b = ids[:2]
-            dab = np.linalg.norm(agent_xy(a) - agent_xy(b), axis=1)
-            k = int(np.argmin(dab))
-            both = bool(vis_fn(a, tt)[k] and vis_fn(b, tt)[k])
-            crit["both_in_view_at_crossing"] = _crit(float(tt[k] - t_go), "visible", both)
-            cxy, cyaw = cam_pose_at(cam[0], cam[1], cam[2], tt[k:k + 1])
-            pt = 0.5 * (agent_xy(a)[k] + agent_xy(b)[k])
-            depth = float((pt - cxy[0]) @ np.array([math.cos(cyaw[0]), math.sin(cyaw[0])]))
-            crit["crossing_axial_depth_m"] = _crit(depth, VIEW_MAX_DEPTH, bool(depth <= VIEW_MAX_DEPTH))
-        elif typ == "I3":
-            allv = np.all(np.stack([vis_fn(i, tt) for i in ids]), axis=0)
-            crit["all_in_view_s"] = _crit(float(allv.sum() * dt), 1.0, bool(allv.sum() * dt >= 1.0))
-        elif typ == "I4":
-            pid = ids[0]
-            vis = vis_fn(pid, tt)
-            # blocked in view = in view but not visible: vis_fn is "in view and not blocked"; the blocked state is supplied by vis_fn(pid, tt, True)
-            blk = vis_fn(pid, tt, True)
-            state = np.where(vis, 1, np.where(blk, 2, 0))
-            pat = pattern_vbv(state, tt, dt, 0.3)
-            crit["visible_blocked_visible"] = _crit(pat["blocked_s"], 0.3, bool(pat["found"]))
-            it_extra = {"occlusion_realised_s": pat["blocked_s"], "t_block_rel_go": None if not pat["found"] else pat["t_block0"] - t_go}
-            detail[name] = {"extra": it_extra}
-        elif typ == "I9":
-            pid = ids[0]
-            vis = vis_fn(pid, tt)
-            jx = it.get("junction_xy")
-            if not vis.any():
-                crit["first_visible_within_5m_of_junction"] = _crit(None, 5.0, False)
-            else:
-                k = int(np.argmax(vis))
-                dj = None if jx is None else float(np.linalg.norm(robot[k] - np.asarray(jx, float)))
-                crit["first_visible_within_5m_of_junction"] = _crit(dj, 5.0, None if dj is None else bool(dj <= 5.0))
-                dist = float(np.linalg.norm(agent_xy(pid)[k] - robot[k]))
-                closing = float(-np.dot((agent_xy(pid)[min(k + 1, len(tt) - 1)] - agent_xy(pid)[k] - (robot[min(k + 1, len(tt) - 1)] - robot[k])) / dt,
-                                        (agent_xy(pid)[k] - robot[k]) / max(dist, 1e-9)))
-                detail.setdefault(name, {})["extra"] = {"emergence_distance_m": dist, "emergence_t_rel_go": float(tt[k] - t_go),
-                                                        "ttc_at_emergence_s": (dist / closing) if closing > 0.05 else None}
-        elif typ == "I6":
-            lo = it.get("band_lo")
-            crit["view_count_peak1s"] = _crit(int(view_peak), lo, None if lo is None else bool(view_peak >= lo))
-        else:
-            crit["known_type"] = _crit(typ, "I1|I2|I3|I4|I5|I6|I9|I10*", False)
-        decided = [c["ok"] for c in crit.values() if c["ok"] is not None]
-        e = detail.setdefault(name, {})
-        e.update({"type": typ, "ids": ids, "sync_groups": gs, "criteria": crit, "ok": bool(decided) and all(decided),
-                  "skipped": [k for k, c in crit.items() if c["ok"] is None]})
-    happened = bool(detail) and all(v["ok"] for v in detail.values()) if detail else None
-    return happened, detail
-
-
-
 # ---- encounter flag from the GT frame values (2026-11-24, user decision): no scene metadata, no front end involved.
 ENC_DIST_M = 2.0         # minimum horizontal robot-pedestrian CENTRE distance below which the episode counts as an encounter [m]. Provenance: approved pilot spec
                          # (.planning/2026-11-23-arena-difficulty/pilot_spec.md H3, coordinator 2026-11-24); replaces the first draft 1.2 m + r_robot + r_ped.
 ENC_WINDOW_S = 5.0       # the pedestrian must have been in view in the window before its closest approach
 ENC_MIN_VIEW_S = 1.0     # ... for at least this long
-CAM_FWD_M = 0.18         # camera optical centre ahead of base_link (scot_disc.urdf.xacro cam_x): robot centre = camera.csv xy - CAM_FWD_M * heading
 ENC_DEFINITION = ("True iff a GT agent has min horizontal centre distance to the robot over the episode < 2.0 m and was in the "
                   "camera view (fov_mask, not occluded) for >= 1.0 s within the 5.0 s up to its closest approach")
 
@@ -451,115 +277,30 @@ def encounter_from_frames(gt, ot, oxy, vis_fn, t_go, robot_r, ped_r, dt=0.05):
     return any(v["encounter"] for v in detail.values()), detail
 
 
-def encounter_from_run_dir(R, scene_path=None):
-    """Post-run entry: the encounter flag from csv/gt.csv, csv/camera_optical.csv (view), csv/camera.csv (robot), scene.yaml (occluders, radii,
-    camera) and planning_metrics.json (t_go, robot_radius_m) of a run dir; no bag, no ROS. Writes encounter_happened / encounter_detail into
-    planning_metrics.json and encounter.json (keeps the designed-interaction result as `encounter_designed`). Returns (happened, detail)."""
-    csv_dir = os.path.join(R, "csv")
-    scene_path = scene_path or os.path.join(R, "scene.yaml")
-    scn = load_scenario(scene_path)
-    raw = yaml.safe_load(open(scene_path))
-    off = np.array((raw.get("arena", {}) or {}).get("offset", [0.0, 0.0]), float)
-    pm_path = os.path.join(R, "planning_metrics.json")
-    pm = json.load(open(pm_path))
-    t_go, robot_r = float(pm["t_go"]), float(pm.get("robot_radius_m", scn.robot.radius))
-    ped_r = {p.id: p.radius for p in scn.pedestrians}
-    gt = {k: v for k, v in load_gt_csv(os.path.join(csv_dir, "gt.csv")).items() if k in ped_r}
-    opt = os.path.join(csv_dir, "camera_optical.csv")
-    cam_t, cam_xy, cam_yaw = load_camera_csv(opt if os.path.exists(opt) else os.path.join(csv_dir, "camera.csv"))
-    fov = FovParams(scn.camera.h_fov_deg, scn.camera.min_depth, scn.camera.max_depth)
-    occ = [(o.id, np.array(o.polygon, float) + off) for o in scn.occluders]
-    ot, oc_xy, oc_yaw = load_camera_csv(os.path.join(csv_dir, "camera.csv"))
-    oxy = oc_xy - CAM_FWD_M * np.stack([np.cos(oc_yaw), np.sin(oc_yaw)], 1)
-    lab = label_run(gt, cam_t, cam_xy, cam_yaw, occ, fov, ped_r, robot_pose=(ot, oxy), occluding_ids=occluding_ids(scn))
-    happened, detail = encounter_from_frames(gt, ot, oxy, make_vis_fn(lab), t_go, robot_r, ped_r)
-    pm["encounter_happened"], pm["encounter_detail"] = happened, detail
-    json.dump(jsonable(pm), open(pm_path, "w"), indent=1)
-    ep = os.path.join(R, "encounter.json")
-    old = json.load(open(ep)) if os.path.exists(ep) else {}
-    json.dump(jsonable({"encounter_happened": happened, "encounter_designed": old.get("encounter_designed", old.get("encounter_happened")),
-                        "start_mode": old.get("start_mode"), "definition": ENC_DEFINITION, "detail": detail,
-                        "designed_detail": old.get("designed_detail", old.get("detail", {}))}), open(ep, "w"), indent=1)
-    return happened, detail
-
-
-def lethal_xy(data, width, origin_xy, res):
-    """World xy of the occupied cells (value > 0: the static costmap has only FREE 0 / LETHAL 254 -> 100) of a row-major OccupancyGrid."""
-    idx = np.nonzero(np.asarray(data) > 0)[0]
-    r, c = np.divmod(idx, width)
-    return np.stack([origin_xy[0] + (c + 0.5) * res, origin_xy[1] + (r + 0.5) * res], 1)
-
-
-def static_detection_by_class(entries, off, grids, cam_t, cam_xy, cam_yaw, occ_polys, fov, t_go):
-    """Per height class: over the 3 Hz costmap frames after GO, the frames in which an object is in view (centre in the view wedge `fov`, not behind an
-    occluder polygon other than its own id) and the frames among them in which >= 1 lethal cell lies in its footprint (polygon distance <= the cell
-    size). grids = [(stamp, lethal_xy (n,2), res)]. Own metric. Returns {cls: {n_obj, n_frames_in_view, n_detected, rate}} and per object."""
-    from scot_bench import geometry as geo
-    from scot_bench.labeler import fov_mask
-    from scot_bench.static_layout import entry_polygon
-    polys = {e["id"]: entry_polygon(e, off) for e in entries}
-    cls_of = {e["id"]: e["cls"] for e in entries}
-    cen = {i: p.mean(0) for i, p in polys.items()}
-    per = {i: [0, 0] for i in polys}
-    for stamp, xy, res in grids:
-        if stamp < t_go:
-            continue
-        cxy, cyaw = cam_pose_at(cam_t, cam_xy, cam_yaw, np.array([stamp]))
-        for i, p in polys.items():
-            if not fov_mask(cxy[0], cyaw[0], cen[i], fov):
-                continue
-            blocked = any(geo.segments_hit_polygon(cxy, cen[i][None, :], q)[0] for oid, q in occ_polys if oid != i)
-            if blocked:
-                continue
-            per[i][0] += 1
-            lo, hi = p.min(0) - res, p.max(0) + res
-            sel = xy[(xy[:, 0] >= lo[0]) & (xy[:, 0] <= hi[0]) & (xy[:, 1] >= lo[1]) & (xy[:, 1] <= hi[1])] if len(xy) else xy
-            per[i][1] += int(len(sel) > 0 and bool((geo.points_polygon_distance(sel, p) <= res).any()))
-    out = {}
-    for c in sorted(set(cls_of.values())):
-        ids = [i for i in polys if cls_of[i] == c]
-        nf, nd = sum(per[i][0] for i in ids), sum(per[i][1] for i in ids)
-        out[c] = {"n_obj": len(ids), "n_frames_in_view": nf, "n_detected": nd, "rate": (nd / nf) if nf else None}
-    return out, {i: {"cls": cls_of[i], "frames_in_view": v[0], "detected": v[1]} for i, v in per.items()}
-
-
 def difficulty_block(scene_path, scn, off, gt, t_go, start_xy, goal_xy, omap, polys, robot_r, ped_r, csv_dir, odom_t, odom_xy,
                      t_max=12.0, d_sample=0.5):
     """Dynamic-scene difficulty of this run (survivability, Shi/Chen et al. IROS 2024, arXiv 2404.14848 Eq. 6, with our static-free-space and
     operating-region extensions, see scot_bench/survivability.py) + our association-difficulty measures.  Post-run S uses the recorded GT with
-    the time origin at t_go; pre-run S (scenario script, same cells) is reported next to it as a consistency check.  Never raises: errors
-    are returned in the dict (key 'error')."""
+    the time origin at t_go; pre-run S (scenario script, same cells) is reported next to it as a consistency check.  Raises on any failure:
+    main() records it as `metrics_error:difficulty` (valid = false)."""
     from scot_bench import survivability as sv
     from scot_bench.difficulty import association_difficulty
-    out = {}
-    try:
-        clear = sv.static_clearance_fn(omap, [p for _, p in polys])
-        post = sv.score_run(gt, ped_r, start_xy, goal_xy, t_go, clear, robot_r, t_max, d_sample, None,
-                            getattr(omap, "dir", None) and os.path.basename(os.path.dirname(os.path.normpath(omap.dir))) or None,
-                            with_sensitivity=True)
-        out.update(post.to_dict())
-        try:
-            pre = sv.score_scenario(scene_path, occ_map=omap, robot_radius=robot_r, t_max=t_max, d_sample=d_sample)
-            out["pre_run_S"] = pre.S; out["pre_run_n_cells"] = pre.n_cells
-            out["pre_minus_post_S"] = pre.S - post.S
-        except Exception as e:
-            out["pre_run_error"] = repr(e)
-    except Exception:
-        import traceback
-        out["error"] = traceback.format_exc()
-        return out
-    try:   # association difficulty from the labelled run (labels recomputed here; same inputs as the tracking block)
-        opt = os.path.join(csv_dir, "camera_optical.csv")
-        ct, cxy, cyaw = load_camera_csv(opt if os.path.exists(opt) else os.path.join(csv_dir, "camera.csv"))
-        fov = FovParams(scn.camera.h_fov_deg, scn.camera.min_depth, scn.camera.max_depth)
-        occ = [(o.id, np.array(o.polygon, float) + off) for o in scn.occluders]
-        lab = label_run(gt, ct, cxy, cyaw, occ, fov, ped_r, robot_pose=(odom_t, odom_xy), occluding_ids=occluding_ids(scn))
-        ev = [e for e in lab.events if e.t >= t_go]
-        lab.events = ev
-        out["association"] = association_difficulty(lab, duration=float(odom_t[-1] - t_go))
-    except Exception:
-        import traceback
-        out["association_error"] = traceback.format_exc()
+    clear = sv.static_clearance_fn(omap, [p for _, p in polys])
+    post = sv.score_run(gt, ped_r, start_xy, goal_xy, t_go, clear, robot_r, t_max, d_sample, None,
+                        getattr(omap, "dir", None) and os.path.basename(os.path.dirname(os.path.normpath(omap.dir))) or None,
+                        with_sensitivity=True)
+    out = post.to_dict()
+    pre = sv.score_scenario(scene_path, occ_map=omap, robot_radius=robot_r, t_max=t_max, d_sample=d_sample)
+    out["pre_run_S"] = pre.S; out["pre_run_n_cells"] = pre.n_cells
+    out["pre_minus_post_S"] = pre.S - post.S
+    # association difficulty from the labelled run (labels recomputed here; same inputs as the tracking block)
+    opt = os.path.join(csv_dir, "camera_optical.csv")
+    ct, cxy, cyaw = load_camera_csv(opt if os.path.exists(opt) else os.path.join(csv_dir, "camera.csv"))
+    fov = FovParams(scn.camera.h_fov_deg, scn.camera.min_depth, scn.camera.max_depth)
+    occ = [(o.id, np.array(o.polygon, float) + off) for o in scn.occluders]
+    lab = label_run(gt, ct, cxy, cyaw, occ, fov, ped_r, robot_pose=(odom_t, odom_xy), occluding_ids=occluding_ids(scn))
+    lab.events = [e for e in lab.events if e.t >= t_go]
+    out["association"] = association_difficulty(lab, duration=float(odom_t[-1] - t_go))
     return out
 
 
@@ -569,35 +310,13 @@ def main():
     ap.add_argument("--scene", required=True)
     ap.add_argument("--goal-tol", type=float, default=0.6)
     ap.add_argument("--goal-settle", type=float, default=1.0, help="s the run continues after the first goal entry (as arena_wait.py)")
-    ap.add_argument("--sigma-a", type=float, default=0.15)
-    ap.add_argument("--eps", type=float, default=0.05)
-    ap.add_argument("--export-level", default="")
     ap.add_argument("--vref", type=float, default=None, help="planner reference velocity of this run [m/s]")
     ap.add_argument("--vref-source", default="", help="override|yaml")
     ap.add_argument("--robot-radius", type=float, default=None,
                     help="robot disc radius [m] = planner settings.yaml robot_radius (arena_scot_run.sh passes it); default: the scene yaml robot.radius")
-    ap.add_argument("--planner-obstacle-radius", type=float, default=None,
-                    help="settings.yaml obstacle_radius [m]: the radius the planner uses only for an exported obstacle WITHOUT its own radius (<= 0); "
-                         "adds the fixed-config-radius planner-view clearance min_clearance_ped_planner_view_cfg_m")
-    ap.add_argument("--planner-margin-delta", type=float, default=0.0,
-                    help="stage margin delta [m] scot_to_tmpc.py adds to every exported obstacle radius (scot_bridge.chord_margin); arena_scot_run.sh passes it. "
-                         "Planner view = scene pedestrian radius + delta (the radius of the exported obstacle) wherever no exported obstacle matches")
     ap.add_argument("--map", default="", help="Arena map name (or dir): its non-free cells enter the static clearance")
-    ap.add_argument("--maps-root", default="/ws/src/arena/simulation-setup/worlds")
-    ap.add_argument("--frontend", default="scot", help="perception front end of the run (scot|gt|dodt|fapp); non-SCOT front ends publish "
-                    "umap/ScotTrackArray on /frontend/tracks and there is no /scot/tracks")
-    ap.add_argument("--tracks-topic", default="", help="default: /scot/tracks for --frontend scot, else /frontend/tracks")
-    ap.add_argument("--camera-frame", default="scot_disc/rgbd_camera_link")
-    ap.add_argument("--world-frame", default="odom")
-    ap.add_argument("--camera-info-topic", default="/scot_disc/rgbd/depth/camera_info")
-    ap.add_argument("--encounter-only", action="store_true",
-                    help="post-run, no bag / ROS: recompute encounter_happened / encounter_detail from the run dir's csv/ + planning_metrics.json (+ --scene) and exit")
+    ap.add_argument("--frontend", required=True, help="perception front end of the run (gt|dodt|dodtl|fapp|v11velrm|v11velgeo); recorded in planning_metrics.json")
     a = ap.parse_args()
-    if a.encounter_only:
-        h, det = encounter_from_run_dir(a.run_dir, a.scene)
-        print(json.dumps({"encounter_happened": h, "detail": jsonable(det)}, indent=1))
-        return 0
-    tracks_topic = a.tracks_topic or ("/scot/tracks" if a.frontend == "scot" else "/frontend/tracks")
     R = a.run_dir
     bag_path = os.path.join(R, "raw.bag")
     scn = load_scenario(a.scene)
@@ -614,21 +333,21 @@ def main():
     csv_dir = os.path.join(R, "csv")
     if not os.path.isdir(csv_dir):
         subprocess.run([sys.executable, os.path.join(os.environ.get("SCOT_BENCH_SCRIPTS", "/scot_ws/src/scot_bench/scripts"), "bag_to_csv.py"),
-                        bag_path, "--out-dir", csv_dir, "--world-frame", a.world_frame,
-                        "--camera-frame", a.camera_frame, "--camera-info-topic", a.camera_info_topic,
-                        "--tracks-topic", tracks_topic],
+                        bag_path, "--out-dir", csv_dir, "--world-frame", "odom",
+                        "--camera-frame", "scot_disc/rgbd_camera_link", "--camera-info-topic", "/scot_disc/rgbd/depth/camera_info",
+                        "--tracks-topic", TRACKS_TOPIC],
                        check=True)
 
-    d, models, (b0, b1) = read_bag(bag_path, tracks_topic)
+    d, models, (b0, b1) = read_bag(bag_path)
     reasons = []
     if not d["goal"]:
         reasons.append("no-goal-msg")
     t_go = d["goal"][0][0] if d["goal"] else (d["odom"][0][0] if d["odom"] else b0)
     odom = np.array([o for o in d["odom"] if o[0] >= t_go - 1e-6]).reshape(-1, 5)
-    pm = {"scene_id": scn.scenario_id, "export_level": a.export_level, "t_go": t_go, "bag_start": b0, "bag_end": b1,
+    pm = {"scene_id": scn.scenario_id, "t_go": t_go, "bag_start": b0, "bag_end": b1,
           "sim_run_duration_s": float(odom[-1, 0] - t_go) if len(odom) else 0.0,
           "reference_velocity": a.vref, "reference_velocity_source": a.vref_source,
-          "frontend": a.frontend, "tracks_topic": tracks_topic}   # scot_tracks_* keys below count tracks_topic (the front end's own output)
+          "frontend": a.frontend, "tracks_topic": TRACKS_TOPIC}   # scot_tracks_* keys below count TRACKS_TOPIC (the front end's own output)
     if len(odom) < 2:
         pm.update(valid=False, invalid_reasons=reasons + ["no-odom"])
         json.dump(jsonable(pm), open(os.path.join(R, "planning_metrics.json"), "w"), indent=1)
@@ -677,57 +396,8 @@ def main():
         ped_min[pid] = float(dist.min())
     allc = np.min(np.stack(list(clear.values())), axis=0) if clear else np.full(len(ot), np.inf)
     pm["min_clearance_ped_m"] = float(allc.min()) if clear else None
-    # collision = centre distance < robot_r + GT pedestrian radius (0.25 + 0.25 = 0.5 m for scot_disc, physical sizes). The planner itself keeps
-    # robot_r + (radius of the exported obstacle) = robot_r + scene pedestrian radius + delta at its stage nodes (delta = stage margin added by
-    # scot_to_tmpc.py, about 0.09 m, so 0.59 m for a person; before 2026-11-24 delta was 0 and the planner kept exactly the 0.5 m of the collision
-    # criterion). Its own view of the same trajectory, first with that radius for every agent; the per-obstacle refinement follows below:
-    delta = float(a.planner_margin_delta)
-    pm["planner_margin_delta_m"] = delta
-    if ped_min:
-        pm["min_clearance_ped_planner_view_m"] = float(min(v - robot_r - ped_r[pid] - delta for pid, v in ped_min.items()))
-    if a.planner_obstacle_radius is not None and ped_min:
-        pm["planner_obstacle_radius_m"] = float(a.planner_obstacle_radius)
-        pm["min_clearance_ped_planner_view_cfg_m"] = float(min(v - robot_r - a.planner_obstacle_radius for v in ped_min.values()))   # fixed config radius, no delta
+    # collision = centre distance < robot_r + GT pedestrian radius (0.25 + 0.25 = 0.5 m for scot_disc, physical sizes)
     pm["min_center_distance_ped_m"] = min(ped_min.values()) if ped_min else None
-    # planner view with the PER-OBSTACLE radius (2026-11-21): for each GT agent the radius of the exported obstacle that matches it
-    # (nearest to the agent's GT position within 0.5 m, on every /doa_obstacles_tmpc message after GO; <= 0 = config radius, which only an old
-    # publisher produces); between matches the last matched radius is held for 0.3 s. Where an agent is not in the input (left the field of
-    # view, not exported) the planner has no constraint for it; the view then uses the scene radius + delta, the radius the planner would give it
-    # (2026-11-24; before it fell back to the config 0.3 m, which is not the radius of any exported pedestrian). min_clearance_ped_planner_view_m
-    # becomes this value; the fixed-config-radius value is min_clearance_ped_planner_view_cfg_m (above).
-    if clear:
-        r_cfg = float(a.planner_obstacle_radius) if a.planner_obstacle_radius is not None else 0.3
-        kind_pid = {p.id: p.kind for p in scn.pedestrians}
-        ob_a = np.array(d["obs_rows"], dtype=float).reshape(-1, 4)
-        ob_r = np.array(d["obs_rad"], dtype=float).reshape(-1)
-        ob_r = np.where(np.isfinite(ob_r) & (ob_r > 0), ob_r, r_cfg)   # exported without a radius (old publisher): the planner's config radius
-        keep = ob_a[:, 0] >= t_go - 1e-6
-        ob_a, ob_r = ob_a[keep], ob_r[keep]
-        by_kind, view = {}, []
-        for pid, (gt_t, gt_xy) in gt.items():
-            r_scene = ped_r[pid] + delta
-            r_t = np.full(len(ot), r_scene)
-            if len(ob_a):
-                tt = np.unique(ob_a[:, 0])
-                gx, gy = np.interp(tt, gt_t, gt_xy[:, 0]), np.interp(tt, gt_t, gt_xy[:, 1])
-                m_t, m_r = [], []
-                for k, t0 in enumerate(tt):
-                    sel = np.nonzero(ob_a[:, 0] == t0)[0]
-                    dd = np.hypot(ob_a[sel, 2] - gx[k], ob_a[sel, 3] - gy[k])
-                    j = int(np.argmin(dd))
-                    if dd[j] <= 0.5:
-                        m_t.append(t0); m_r.append(ob_r[sel[j]])
-                if m_t:
-                    m_t, m_r = np.array(m_t), np.array(m_r)
-                    idx = np.searchsorted(m_t, ot, side="right") - 1
-                    ok = (idx >= 0) & (ot - m_t[np.clip(idx, 0, None)] <= 0.3)
-                    r_t = np.where(ok, m_r[np.clip(idx, 0, None)], r_scene)
-                    by_kind.setdefault(kind_pid.get(pid, "person"), []).extend(m_r.tolist())
-            px, py = np.interp(ot, gt_t, gt_xy[:, 0]), np.interp(ot, gt_t, gt_xy[:, 1])
-            view.append(float((np.hypot(oxy[:, 0] - px, oxy[:, 1] - py) - robot_r - r_t).min()))
-        pm["min_clearance_ped_planner_view_m"] = float(min(view)) if view else None
-        pm["planner_radius_by_kind"] = {k: {"n": len(v), "median": float(np.median(v)), "p5": float(np.percentile(v, 5)),
-                                            "p95": float(np.percentile(v, 95))} for k, v in sorted(by_kind.items())}
     pm["collision_events_ped"] = sum(episodes_below(ot, c, 0.0) for c in clear.values())
     # per-kind split (scripted non-human agents); the keys above count ALL scripted agents. Clearance uses each agent's own radius (clear[pid] above)
     kind_of = {p.id: p.kind for p in scn.pedestrians}
@@ -840,11 +510,6 @@ def main():
         "decomp_update_ms_max": float(dc[:, 4].max()) if len(dc) else None,
         "costmap_lethal_cells_max": float(cm[:, 3].max()) if len(cm) else None,
     }
-    # reference path (ref_path.txt: astar; older runs: straight | global)
-    try:
-        pm["ref_path"] = open(os.path.join(a.run_dir, "ref_path.txt")).read().strip()
-    except OSError:
-        pm["ref_path"] = "straight"     # runs before 2026-11-21 had only the straight line
     # tracks exported / dropped by the slot budget, tentatives among the exported rows
     trr = [r for r in d["track_rows"] if r[0] >= t_go - 1e-6]
     pm["scot_track_rows"] = len(trr); pm["scot_track_rows_tentative"] = int(sum(1 for r in trr if r[2] == STATUS_TENTATIVE))
@@ -862,18 +527,26 @@ def main():
     pm["cmd_raw_mean_v"] = float(raw_cmd[:, 1].mean()) if len(raw_cmd) else None
     pm["cmd_gated_mean_v"] = float(cmd[:, 1].mean()) if len(cmd) else None
     pm["cmd_gated_max_v"] = float(np.abs(cmd[:, 1]).max()) if len(cmd) else None
-    # ---- validity
+    # ---- validity (reasons of the blocks below are added to the same list; `valid` is set after the last block)
     if pm["path_length_m"] <= 0.5: reasons.append("static")
-    if pm["scot_tracks_nonempty_msgs"] == 0: reasons.append("no-scot-tracks" if a.frontend == "scot" else "no-frontend-tracks")
+    if pm["scot_tracks_nonempty_msgs"] == 0: reasons.append("no-frontend-tracks")
     if pm["planner_obstacle_nonempty_msgs"] == 0: reasons.append("no-planner-obs")
-    pm["valid"] = not reasons
-    pm["invalid_reasons"] = reasons
     pm["success"] = bool(pm["goal_success"] == 1 and pm["collision_events_ped"] == 0)   # THE success definition of the paper (next to `valid`)
 
-    # ---- tracking evaluation on the visible GT
+    def block_error(name):
+        """A metrics block raised: the run becomes invalid (reason names the block and the exception), the block's keys stay absent, the other blocks
+        are still written (SCOT-exp decision 2026-12-02). Traceback to stderr (metrics.log)."""
+        import traceback
+        traceback.print_exc()
+        e = sys.exc_info()[1]
+        reasons.append("metrics_error:%s: %s: %s" % (name, type(e).__name__, str(e)[:300]))
+
+    # ---- tracking evaluation on the visible GT. Every block below is all-or-nothing: if it raises, none of its keys is written, the reason goes to
+    #      `invalid_reasons` (block_error) and the other blocks still run.
     tm = {}
     lab = cam_pose = None
     try:
+        t_new = {}
         # Sensing range = axial depth z measured from the DEPTH CAMERA (optical frame origin, heading of the optical axis):
         # camera_optical.csv (detection stamps) when present, else the base_link pose of camera.csv (0.18 m behind the camera).
         opt_csv = os.path.join(csv_dir, "camera_optical.csv")
@@ -883,10 +556,10 @@ def main():
             cam_t, cam_xy, cam_yaw = load_camera_csv(os.path.join(csv_dir, "camera.csv"))
         fov = FovParams(scn.camera.h_fov_deg, scn.camera.min_depth, scn.camera.max_depth)
         occ = [(o.id, np.array(o.polygon, float) + off) for o in scn.occluders]
-        lab = label_run(gt, cam_t, cam_xy, cam_yaw, occ, fov, ped_r,
-                        robot_pose=(ot, oxy), occluding_ids=occluding_ids(scn))
-        tm["labels"] = labels_to_dict(lab)
-        cam_pose = (cam_t, cam_xy, cam_yaw)
+        lab_ = label_run(gt, cam_t, cam_xy, cam_yaw, occ, fov, ped_r,
+                         robot_pose=(ot, oxy), occluding_ids=occluding_ids(scn))
+        t_new["labels"] = labels_to_dict(lab_)
+        lab, cam_pose = lab_, (cam_t, cam_xy, cam_yaw)       # (a precondition of the encounter block, not a key of this one)
         def covered(ivs, pid, tt):
             m = np.zeros(len(tt), bool)
             for iv in ivs:
@@ -894,142 +567,66 @@ def main():
             return m
         vis = {}
         for pid, (gt_t, gt_xy) in gt.items():
-            keep = covered(lab.in_fov, pid, gt_t) & ~covered(lab.occlusions, pid, gt_t) & (gt_t >= t_go)
+            keep = covered(lab_.in_fov, pid, gt_t) & ~covered(lab_.occlusions, pid, gt_t) & (gt_t >= t_go)
             if keep.sum() >= 2:
                 vis[pid] = (gt_t[keep], gt_xy[keep])
         trk = load_tracker_csv(os.path.join(csv_dir, "tracker.csv"))
-        cfg = EvalConfig(sigma_a=a.sigma_a, eps=a.eps)
-        # status per (stamp, track) from the bag: tracker.csv has none. "published" = every track in /scot/tracks (what the adapter
-        # sees, incl. TENTATIVE); "confirmed" = CONFIRMED + COASTING only (the set exported before 2026-11-07).
-        status = {(round(r[0], 6), r[1]): r[2] for r in d["track_rows"]}
-        n_miss = [0]
-        def is_confirmed(t, i):
-            st = status.get((round(t, 6), i))
-            if st is None:           # tracker.csv row without a bag message: counted, kept as confirmed
-                n_miss[0] += 1
-                return True
-            return st != STATUS_TENTATIVE
-        trk_conf = filter_tracker_frames(trk, is_confirmed)
-        tm["status_join_misses"] = n_miss[0]
-        res = evaluate(vis, trk, cfg)
-        res_c = evaluate(vis, trk_conf, cfg)
-        tm["mot_all_published"] = res.mot
-        tm["mot_confirmed_only"] = res_c.mot
-        tm["predictive_all_published"] = summarize_predictive(res.table, cfg)
-        tm["predictive_confirmed_only"] = summarize_predictive(res_c.table, cfg)
-        tm["mot_visible_gt"] = tm["mot_all_published"]                # legacy keys = all published
-        tm["predictive_visible_gt"] = tm["predictive_all_published"]
-        # latency chain per GT pedestrian (first visible frame at/after go AND at/after the GT motion onset -> det -> track -> confirmed -> planner obstacle)
+        cfg = EvalConfig()
+        res = evaluate(vis, trk, cfg)             # "published" = every track in /frontend/tracks (what the adapter sees, incl. TENTATIVE)
+        t_new["mot_all_published"] = res.mot
+        evs = [e for e in lab_.events if e.t >= t_go]
+        t_new["events"] = [dict(vars(e)) for e in evs]
+        t_new["n_visible_gt_samples"] = {int(k): int(len(v[0])) for k, v in vis.items()}
+        kind_of = {p.id: p.kind for p in scn.pedestrians}
+        t_new["visible_gt_by_kind"] = {k: {"n_agents": int(sum(1 for i in vis if kind_of.get(i) == k)),
+                                           "n_visible_gt_samples": int(sum(len(v[0]) for i, v in vis.items() if kind_of.get(i) == k))}
+                                       for k in sorted(set(kind_of.values()))}
+        t_new["detection_rate_by_kind"] = {"all_published": detection_rate_by_kind(build_frames(vis, trk, cfg)[0], res.mot["matches"], kind_of)}
+        ass = {}                                   # which GT ids got associated to which track ids
+        for fr_m in res.mot.get("matches", []):
+            for tid, g in fr_m.items():
+                ass.setdefault(int(g), {}).setdefault(int(tid), 0)
+                ass[int(g)][int(tid)] += 1
+        t_new["gt_to_track_frame_counts"] = ass
         try:
+            # latency chain per GT pedestrian (first visible frame at/after go AND at/after the GT motion onset -> det -> track -> confirmed -> planner obstacle)
             dets = load_detections_csv(os.path.join(csv_dir, "detections.csv"))
             det_t = np.array([fr.t for fr in dets for _ in range(len(fr))])
             det_xy = np.concatenate([fr.odom[:, :2] for fr in dets if len(fr)] or [np.zeros((0, 2))])
             tr_a = np.array(d["track_rows"], dtype=float).reshape(-1, 7)
             ob_a = np.array(d["obs_rows"], dtype=float).reshape(-1, 4)
-            tm["latency_chain"] = latency_chain(
+            t_new["latency_chain"] = latency_chain(
                 gt, (det_t, det_xy), [fr.t for fr in dets],
                 dict(t=tr_a[:, 0], xy=tr_a[:, 5:7], status=tr_a[:, 2].astype(int), mover=tr_a[:, 3] > 0.5),
                 (ob_a[:, 0], ob_a[:, 2:4]),
-                lambda pid, tt: covered(lab.in_fov, pid, tt) & ~covered(lab.occlusions, pid, tt), t_min=t_go,
+                lambda pid, tt: covered(lab_.in_fov, pid, tt) & ~covered(lab_.occlusions, pid, tt), t_min=t_go,
                 t_onset=motion_onsets(gt))      # chain starts at max(FOV entry, GT motion onset from POSITION differences)
         except Exception:
-            import traceback
-            tm["latency_chain_error"] = traceback.format_exc()
-
-        evs = [e for e in lab.events if e.t >= t_go]
-        tm["events"] = [dict(vars(e)) for e in evs]
-        if evs:
-            msk = event_mask(res.table, evs)
-            sub = res.table.select(msk)
-            tm["predictive_in_event_windows"] = summarize_predictive(sub, cfg)
-        tm["n_visible_gt_samples"] = {int(k): int(len(v[0])) for k, v in vis.items()}
-        kind_of = {p.id: p.kind for p in scn.pedestrians}
-        tm["visible_gt_by_kind"] = {k: {"n_agents": int(sum(1 for i in vis if kind_of.get(i) == k)),
-                                        "n_visible_gt_samples": int(sum(len(v[0]) for i, v in vis.items() if kind_of.get(i) == k))}
-                                    for k in sorted(set(kind_of.values()))}
-        tm["detection_rate_by_kind"] = {
-            "all_published": detection_rate_by_kind(build_frames(vis, trk, cfg)[0], res.mot["matches"], kind_of),
-            "confirmed_only": detection_rate_by_kind(build_frames(vis, trk_conf, cfg)[0], res_c.mot["matches"], kind_of)}
-        # which GT ids got associated to which track ids
-        ass = {}
-        for fr_m in res.mot.get("matches", []):
-            for tid, g in fr_m.items():
-                ass.setdefault(int(g), {}).setdefault(int(tid), 0)
-                ass[int(g)][int(tid)] += 1
-        tm["gt_to_track_frame_counts"] = ass
-    except Exception as e:  # keep the planning metrics even if the tracker evaluation fails
-        import traceback
-        tm["error"] = traceback.format_exc()
-    json.dump(jsonable(tm), open(os.path.join(R, "tracking_metrics.json"), "w"), indent=1)
-    # ---- scene matrix (2026-11-21): view count, start clocks / designed events, encounter flag, static detection per class
-    study = raw.get("study", {}) or {}
-    try:
-        from arena_scene_node import agent_groups
-        of, groups = agent_groups(raw, None)
-        mode = study.get("start_mode") or "time"
-        try:                       # the mode the run actually used: the node's latched /scot_arena/triggers, else start_mode.txt, else the scene's
-            mode = (d["triggers"][-1][1].get("mode") if d["triggers"] else open(os.path.join(R, "start_mode.txt")).read().strip().split()[0]) or mode
-        except (OSError, IndexError):
-            pass
-        start_w, goal_w = np.array(scn.robot.start[:2], float) + off, goal_xy
-        post = posthoc_triggers(ot, oxy, t_go, start_w, goal_w, groups) if groups else {}
-        node_fired = {}
-        if d["triggers"]:
-            node_fired = {g: {"T_f": v["T_f"], "s_fire": v["s_fire"]} for g, v in d["triggers"][-1][1].get("groups", {}).items() if v.get("fired")}
-        fired = node_fired if mode == "progress" else post
-        pm["start_mode"] = mode
-        if groups:
-            pm["trigger_lag_s"] = {g: v["trigger_lag_s"] for g, v in trigger_lags(groups, fired, t_go).items()}
-            pm["trigger_fired"] = {g: (g in fired) for g in groups}
-            if mode == "progress":
-                pm["trigger_node_minus_posthoc_s"] = {g: (node_fired[g]["T_f"] - post[g]["T_f"]) if g in node_fired and g in post else None for g in groups}
-        sim_events = convert_events(study.get("events"), of, groups, fired, mode, t_go)
-        view_peak = None
-        ev_out = {"t_go_sim": t_go, "start_mode": mode, "groups": trigger_lags(groups, fired, t_go), "events": sim_events}
-        if lab is not None and cam_pose is not None:
-            c_t, c_xy, c_yaw = cam_pose
-            kind_of_ = {p.id: p.kind for p in scn.pedestrians}
-            persons = [i for i in gt if kind_of_.get(i, "person") == "person"]
-            occ_w = [(o.id, np.array(o.polygon, float) + off) for o in scn.occluders]
-            fov7 = FovParams(scn.camera.h_fov_deg, scn.camera.min_depth, VIEW_MAX_DEPTH)
-            t_end = float(ot[-1])
-            tt, nview = view_count_series(gt, persons, c_t, c_xy, c_yaw, occ_w, t_go, t_end, fov7)
-            view_peak = peak_sustained(nview)
-            pm["view_count_peak1s_realised"] = view_peak
-            pm["view_count_max_realised"] = int(nview.max()) if len(nview) else 0
-            pm["view_count_mean_realised"] = float(nview.mean()) if len(nview) else None
-            os.makedirs(csv_dir, exist_ok=True)
-            with open(os.path.join(csv_dir, "view_count.csv"), "w") as f:
-                f.write("t_rel_go,n_view\n")
-                f.writelines("%.3f,%d\n" % (a_ - t_go, b_) for a_, b_ in zip(tt, nview))
-            ev_out["realised"] = {"occlusions": [{"ped_id": i.ped_id, "t0_rel_go": i.t0 - t_go, "t1_rel_go": i.t1 - t_go, "duration": i.duration, "by": i.by}
-                                                 for i in lab.occlusions if i.t1 >= t_go],
-                                  "crossings": tm.get("events", []), "view_count_peak1s": view_peak}
-
-            vis_fn = make_vis_fn(lab)
-            designed, designed_detail = encounter_flags(study.get("interactions"), mode, groups, of, fired, sim_events, t_go, ot, oxy, gt, vis_fn, cam_pose, view_peak)
-            for name, v in designed_detail.items():
-                ex = v.get("extra", {})
-                if ex.get("occlusion_realised_s") is not None:
-                    ev_out["realised"].setdefault("occlusion_realised_s", {})[name] = ex["occlusion_realised_s"]
-            # encounter_happened: from the GT frame values only (encounter_from_frames); the scene-metadata result stays as encounter_designed
-            happened, detail = encounter_from_frames(gt, ot, oxy, vis_fn, t_go, robot_r, ped_r)
-            pm["encounter_happened"] = happened
-            pm["encounter_detail"] = detail
-            pm["encounter_designed"] = designed
-            pm["encounter_designed_detail"] = designed_detail
-            json.dump(jsonable({"encounter_happened": happened, "encounter_designed": designed, "start_mode": mode, "definition": ENC_DEFINITION,
-                                "detail": detail, "designed_detail": designed_detail}), open(os.path.join(R, "encounter.json"), "w"), indent=1)
-            # static detection by height class (3 Hz perception costmap vs the object footprints)
-            if clutter_ents and d["costgrid"]:
-                sdet, sdet_obj = static_detection_by_class(clutter_ents, off, d["costgrid"], c_t, c_xy, c_yaw, occ_w, fov7, t_go)
-                tm["static_detection_by_class"] = sdet
-                tm["static_detection_by_object"] = sdet_obj
-                json.dump(jsonable(tm), open(os.path.join(R, "tracking_metrics.json"), "w"), indent=1)
-        json.dump(jsonable(ev_out), open(os.path.join(R, "events.json"), "w"), indent=1)
+            block_error("latency")
+        tm = t_new
     except Exception:
-        import traceback
-        pm["scene_matrix_error"] = traceback.format_exc()
+        block_error("tracking")
+    json.dump(jsonable(tm), open(os.path.join(R, "tracking_metrics.json"), "w"), indent=1)
+    # ---- encounter flag (GT frame values only), csv/view_count.csv, events.json (t_go_sim)
+    try:
+        if lab is None:
+            raise RuntimeError("no labels (the tracking block failed before the labeller finished)")
+        c_t, c_xy, c_yaw = cam_pose
+        vis_fn = make_vis_fn(lab)
+        happened, detail = encounter_from_frames(gt, ot, oxy, vis_fn, t_go, robot_r, ped_r)
+        kind_of_ = {p.id: p.kind for p in scn.pedestrians}
+        persons = [i for i in gt if kind_of_.get(i, "person") == "person"]
+        occ_w = [(o.id, np.array(o.polygon, float) + off) for o in scn.occluders]
+        fov7 = FovParams(scn.camera.h_fov_deg, scn.camera.min_depth, VIEW_MAX_DEPTH)
+        tt, nview = view_count_series(gt, persons, c_t, c_xy, c_yaw, occ_w, t_go, float(ot[-1]), fov7)
+        with open(os.path.join(csv_dir, "view_count.csv"), "w") as f:
+            f.write("t_rel_go,n_view\n")
+            f.writelines("%.3f,%d\n" % (a_ - t_go, b_) for a_, b_ in zip(tt, nview))
+        json.dump(jsonable({"encounter_happened": happened, "definition": ENC_DEFINITION, "detail": detail}), open(os.path.join(R, "encounter.json"), "w"), indent=1)
+        json.dump({"t_go_sim": t_go}, open(os.path.join(R, "events.json"), "w"), indent=1)
+        pm["encounter_happened"], pm["encounter_detail"] = happened, detail
+    except Exception:
+        block_error("encounter")
 
     # ---- scene check: validator + realised crossing from the recorded GT + Gazebo actors vs GT
     sc = {}
@@ -1061,27 +658,22 @@ def main():
                 rm[nm] = {"gazebo_vs_gt_rmse_m": float(np.sqrt((e ** 2).mean())), "max_m": float(e.max()), "n": int(mm.sum()),
                           "kind": next((p.kind for p in scn.pedestrians if p.id == pid), "person")}
     sc["gazebo_actor_vs_gt"] = rm
-    # static occluders spawned by Arena (Task A): Gazebo pose over the whole run vs the sampled scene pose (Arena must not move them)
-    oc = {}
-    for oid, nm in (arena.get("occluder_names", {}) or {}).items():
-        q = next((x for x in (raw.get("sampled", {}) or {}).get("occluders", []) if x["id"] == oid), None)
-        if nm in models and q is not None:
-            mt = np.array(models[nm]); ex, ey = q["x"] + off[0], q["y"] + off[1]
-            e = np.hypot(mt[:, 1] - ex, mt[:, 2] - ey)
-            oc[oid] = {"gazebo_name": nm, "model": q["model"], "expected_world_xy": [ex, ey], "gazebo_median_xy": [float(np.median(mt[:, 1])), float(np.median(mt[:, 2]))],
-                       "max_dev_m": float(e.max()), "n": int(len(mt)), "moved": bool(e.max() > 0.05)}
-        else:
-            oc[oid] = {"gazebo_name": nm, "missing_in_model_states": True}
-    sc["static_occluders"] = oc
-    sc["static_occluders_ok"] = all(("missing_in_model_states" not in v and not v["moved"]) for v in oc.values())
     # ---- dynamic-scene difficulty (survivability + association measures), post-run from GT with the pre-run script value alongside
-    dif = difficulty_block(a.scene, scn, off, gt, t_go, oxy[0], goal_xy, omap, polys, robot_r, ped_r, csv_dir, ot, oxy)
-    json.dump(jsonable(dif), open(os.path.join(R, "difficulty.json"), "w"), indent=1)
-    pm["difficulty"] = {k: dif.get(k) for k in ("S", "S_norm", "difficulty_0_10", "n_cells", "n_region", "frac_cells_hit", "half_width_W", "t_max",
-                                                "d_sample", "pre_run_S", "pre_minus_post_S", "error")}
-    pm["difficulty"]["association"] = dif.get("association")
+    dif = None
+    try:
+        dif = difficulty_block(a.scene, scn, off, gt, t_go, oxy[0], goal_xy, omap, polys, robot_r, ped_r, csv_dir, ot, oxy)
+        json.dump(jsonable(dif), open(os.path.join(R, "difficulty.json"), "w"), indent=1)
+        pm["difficulty"] = {k: dif.get(k) for k in ("S", "S_norm", "difficulty_0_10", "n_cells", "n_region", "frac_cells_hit", "half_width_W", "t_max",
+                                                    "d_sample", "pre_run_S", "pre_minus_post_S")}
+        pm["difficulty"]["association"] = dif.get("association")
+    except Exception:
+        dif = None
+        block_error("difficulty")
+    pm["valid"] = not reasons
+    pm["invalid_reasons"] = reasons
     json.dump(jsonable(sc), open(os.path.join(R, "scene_check.json"), "w"), indent=1)
     json.dump(jsonable(pm), open(os.path.join(R, "planning_metrics.json"), "w"), indent=1)
+    dif = dif or {}
     print("VALID" if pm["valid"] else "INVALID " + ",".join(reasons), "coll_ped=%s (ped-induced %s, robot-moving %s) coll_static=%s" % (
         pm["collision_events_ped"], pm["collisions_ped_induced"], pm["collisions_robot_moving"], pm["collision_events_static"]),
           "path %.2f m goal_dist %.2f min_clear_ped %s min_clear_static %s survivability S=%s (%s/10)" % (

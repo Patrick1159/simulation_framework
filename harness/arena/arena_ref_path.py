@@ -1,1 +1,0 @@
-scot/arena_ref_path.py

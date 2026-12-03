@@ -1,5 +1,16 @@
 # Arena-Rosnav (master, Arena 3.0) in Docker on omen
 
+> **Round 3 (2026-12-02): this file is partly outdated** (Jackal-era; a rewrite is pending). Where it disagrees with the code, the code wins. Changes since it was written:
+> `arena_scot_run.sh` accepts only `--start-mode progress` (the `time` mode and the pre-roll protocol are gone; `--export-level det` and `--ref-path astar` are still accepted
+> and ignored), requires `--floor-z`, and applies the fixed SCOT front-end arguments (`V11_DEFAULT_ARGS`) itself (no `--v11-arg` list needed); the
+> task generator must already carry the event-start patch (`install_tg_patch.sh`, once per workspace). `arena_metrics.py` no longer writes `predictive_*`, `mot_visible_gt`,
+> `mot_confirmed_only`, `encounter_designed*`, `trigger_*`, `view_count_*` (the csv stays), `static_detection_by_*`, the planner-view clearances, `static_occluders*`, `export_level`, `ref_path`, `start_mode`, `global_path_length_m`, `planner_margin_delta_m`, `planner_obstacle_radius_m`;
+> `events.json` holds `t_go_sim` only; a failing metrics block makes the run `valid = false` with an `invalid_reasons` entry `metrics_error:<block>: <exception>` and leaves that block's keys out.
+> `CLEAN=batch` and `batch/inj_follow.sh` were replaced by `CLEAN_RUN=1` of `run_queue_arena_par.sh`. Every script needs `harness/scot.env` (no built-in omen paths; `SCRIPTS` is always `$SF/harness/arena`).
+> Deleted: `equiv_stats.py`, `extract_frames.py`, `arena_ref_path.py`, `static_val_table.py`, `vref_table.py`, `reproc_metrics.sh`, `check_planner_grid.py`, `audit_run_outputs.py`, `arena_status.sh`,
+> `arena_world_probe.*`, the skin probe tools and `skin_table_hc*.yaml`, `jackal_rgbd.urdf`, `scenarios/`, `uv.lock`, `poetry.lock`, `pyproject.toml`, `scot/arena_scot_tracker.yaml`.
+
+
 Feasibility setup of Arena-Rosnav as dynamic-obstacle benchmark for SCOT. Image `scot-arena:noetic` derives from `scot:noetic` (not modified). Since 2026-11-07 the master copies are in git: `simulation_framework/harness/arena/` (branch `scot-v2`; the laptop `SCOT_re/docker/arena/` holds symlinks into it plus smoke/evidence files that are not in git); on omen `~/SCOT/arena/docker` is a symlink to `~/SCOT/simulation_framework/harness/arena` (the snapshot tree; old dir: `docker.pre_git_20261107`), the catkin workspace in `~/SCOT/arena/ws/` (5.8 GB, bind-mounted at `/ws`). Evidence of the first smoke runs: `smoke/` (frames, rates, bag info). Runs: `~/SCOT/runs/arena-*-20261106*`.
 
 ## State (2026-11-06)

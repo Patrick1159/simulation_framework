@@ -8,14 +8,11 @@
 #   SLOT_CPUSETS="0-3;4-7"  pin slot k's container to the k-th cpu list (default: no pinning, see below)
 #   POST=queue              metrics out of the slot: runs get --no-process, finished run ids are appended to queue-<tag>.post and post_queue.sh (own tmux
 #                           window post-<tag>, E-cores, nice 10) computes the metrics in a separate container; the summary waits for it. Default: inline (as before).
-#   CLEAN=batch             after the summary (and after the metrics follower with POST=queue) delete the batch's intermediate files to save disk
-#                           (opt-in, default off): raw.bag, roslog/, ros_home/ and every other file larger than CLEAN_MAX_KB (default 2048) except
-#                           cmd.txt run.log phase_times.* slots.txt planning_metrics.json tracking_metrics.json metrics_args.txt. Only run dirs that
-#                           have a planning_metrics.json are cleaned (failed runs keep everything for diagnosis). Every deleted path + size goes to
-#                           ~/SCOT/runs/CLEANUP_<tag>.txt. CLEAN_CSV=keep (default) leaves csv/ as is, gzip gzips each csv/*.csv in place, drop removes csv/ (the 2-run
-#                           test without gzip: csv/ was ~3.2 MB of the 4.3 MB kept per run). NOTE arena_metrics.py needs raw.bag, so per-run metrics cannot be recomputed after cleaning; only the
-#                           table/summary step (reads planning_metrics.json) can. The validity table (check_runs.py) is computed before and after and the two are diffed
-#                           (queue-<tag>.table.before / .after; the verdict line is in the CLEANUP file). Do not use the run ids again.
+#   CLEAN_RUN=1             per-run storage rule (needs POST=inline): when a run has ended with EXIT=0 and a planning_metrics.json, delete its roslog/ and
+#                           ros_home/, and its raw.bag unless the run belongs to the first KEEP_BAG_SCENES (default 0) scenes of the queue (scene = run suffix
+#                           without its last `-token`; all runs of a kept scene keep their bag). A run with inject.json (--inject) first gets inj_check.json
+#                           (scot/analysis/inj_check.py, from the bag, in a job container). Failed runs keep everything. Every action is logged to the queue
+#                           progress file (`clean <id> ...`). The metrics and csv/ stay. MIN_ROOT_GB=<n> (default 0 = off): stop launching when / has less than n GB.
 # Queue file: one run per line, `<run-suffix> <arena_scot_run.sh args...>` ('#' comments), e.g.
 #   gt-s3  --frontend gt --scene /scripts/scenes/fb/base-M2I10boxlowS1/study1_M2_I10box_low_S1_s3.yaml --map scot_m2_rackhall --floor-z 0.0 --duration 29.95 --seed 3 --start-mode progress --vref 1.2 --lighting lit
 # Run id = q-<tag>-<suffix>; every run is launched by arena_launch.sh scot (one container, one tmux window, own run dir, cmd.txt + run.log).
@@ -36,7 +33,7 @@
 #   error is repeated ONCE under the run id <id>-retry1 (new run dir; the old one stays as the record, `retried_as` / `retry_of` files + queue log). Never after GO.
 # Windows: a finished VALID run's window is killed; a retried run's window too (reason in the queue log); other failures keep their window until
 #   somebody has diagnosed them.
-# Outputs: ~/SCOT/runs/queue-<tag>.{progress,queue,summary}   (never reused)
+# Outputs: $RUNS_DIR/queue-<tag>.{progress,queue,summary}   (never reused)
 set -uo pipefail
 TAG=${1:?tag}; Q=${2:?queue file}; SLOTS=${SLOTS:-3}; [ "${FORMAL:-0}" = 1 ] && SLOTS=1
 RENDER=${RENDER:-$([ "${FORMAL:-0}" = 1 ] && echo cpu || echo gpu)}; export RENDER   # requested; the effective one per run is in <run>/render.txt
@@ -47,18 +44,18 @@ IFS=';' read -r -a CPUSETS <<< "${SLOT_CPUSETS:-}"
 [ -n "${SLOT_CPUSETS:-}" ] && [ "${#CPUSETS[@]}" -lt "$SLOTS" ] && { echo "SLOT_CPUSETS has ${#CPUSETS[@]} sets < SLOTS=$SLOTS" >&2; exit 2; }
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 . "$HERE/retry_rule.sh"; SPAWN_FAIL=0; RETRIES=0
-# host paths: harness/scot.env or SCOT_ENV (as arena_launch.sh); without it the lab layout under ~/SCOT
-CFG=${SCOT_ENV:-$(dirname "$HERE")/scot.env}; if [ -f "$CFG" ]; then . "$CFG"; fi
-RUNS=${RUNS_DIR:-$HOME/SCOT/runs}; SF=${SF:-$HOME/SCOT/simulation_framework}; TS=${TMUX_SESSION:-scot}
+# host paths: harness/scot.env or SCOT_ENV (as arena_launch.sh), required
+CFG=${SCOT_ENV:-$(dirname "$HERE")/scot.env}; [ -f "$CFG" ] || { echo "missing $CFG: copy harness/scot.env.example to harness/scot.env and edit (or set SCOT_ENV)" >&2; exit 2; }
+. "$CFG"
+RUNS=${RUNS_DIR:?RUNS_DIR (scot.env)}; SF=${SF:?SF (scot.env)}; TS=${TMUX_SESSION:?TMUX_SESSION (scot.env)}
 LAUNCH=${LAUNCH:-$HERE/arena_launch.sh}; CHECK=${CHECK:-$SF/harness/docker/check_runs.py}
 MODE=$([ "$SLOTS" = 1 ] && echo formal-eligible || echo preliminary)
 P=$RUNS/queue-$TAG.progress
-CLEAN=${CLEAN:-off}; CLEAN_MAX_KB=${CLEAN_MAX_KB:-2048}; CLEANLOG=$RUNS/CLEANUP_$TAG.txt
-CLEAN_CSV=${CLEAN_CSV:-keep}   # only used with CLEAN=batch: keep (default since 2026-11-24: Part D reads plain csv) | gzip | drop
-[ "$CLEAN_CSV" = gzip ] || [ "$CLEAN_CSV" = keep ] || [ "$CLEAN_CSV" = drop ] || { echo "CLEAN_CSV must be gzip|keep|drop" >&2; exit 2; }
-[ "$CLEAN" = off ] || [ "$CLEAN" = batch ] || { echo "CLEAN must be off|batch" >&2; exit 2; }
+CLEAN_RUN=${CLEAN_RUN:-0}; KEEP_BAG_SCENES=${KEEP_BAG_SCENES:-0}; MIN_ROOT_GB=${MIN_ROOT_GB:-0}
+[ "$CLEAN_RUN" = 0 ] || [ "$CLEAN_RUN" = 1 ] || { echo "CLEAN_RUN must be 0|1" >&2; exit 2; }
 POST=${POST:-inline}; POSTLIST=$RUNS/queue-$TAG.post; POSTLOG=$RUNS/queue-$TAG.post.log
 [ "$POST" = inline ] || [ "$POST" = queue ] || { echo "POST must be inline|queue" >&2; exit 2; }
+[ "$CLEAN_RUN" = 1 ] && [ "$POST" = queue ] && { echo "CLEAN_RUN=1 needs POST=inline (the cleanup follows the run's own metrics)" >&2; exit 2; }
 [ -e "$P" ] && { echo "queue $TAG already exists ($P); pick a new tag" >&2; exit 1; }
 cp "$Q" "$RUNS/queue-$TAG.queue"
 log() { echo "$(date -Is) $*" >> "$P"; echo "[queue $(date +%T)] $*"; }
@@ -70,16 +67,14 @@ if [ "$POST" = queue ]; then   # the metrics follower in its own tmux window
   tmux has-session -t "$TS" 2>/dev/null || tmux new-session -d -s "$TS" -n idle
   PW=$(tmux new-window -d -P -F '#{window_id}' -t "$TS:" -n "post-$TAG"); tmux set-option -t "$PW" remain-on-exit on
   # the new tmux window does not inherit this shell's env: pass the tree/overlay/scripts overrides explicitly (else post_queue.sh uses the main tree)
-  PENV=""; for v in SCOT_ENV SF OVERLAY SCRIPTS POST_CPUSET POST_NICE TMUX_SESSION; do [ -n "${!v:-}" ] && PENV="$PENV $v=$(printf '%q' "${!v}")"; done
+  PENV=""; for v in SCOT_ENV SF OVERLAY POST_CPUSET POST_NICE TMUX_SESSION; do [ -n "${!v:-}" ] && PENV="$PENV $v=$(printf '%q' "${!v}")"; done
   tmux send-keys -t "$PW" "$PENV bash $HERE/post_queue.sh $TAG --follow $POSTLIST" C-m
   log "metrics follower started (window $PW, list $POSTLIST)"
 fi
-declare -A WIN SUF ARGS ATT SUM_CONC N_TICK MAX_CONC SUM_LOAD CONC0 LOAD0 SLOT_OF
+declare -A WIN SUF ARGS ATT SUM_CONC N_TICK SLOT_OF
 running=()
 n_conc() { echo "${#running[@]}"; }
 finished() { grep -aq "^EXIT=" "$RUNS/$1/run.log" 2>/dev/null; }
-load1() { cut -d' ' -f1 /proc/loadavg; }
-gpu() { nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader,nounits 2>/dev/null | tr -d ' ' || echo na; }
 
 launch_job() {   # suffix args attempt  -> 0 when launched
   local suffix=$1 args=$2 att=$3 R out k=0 used r cs=""
@@ -93,34 +88,42 @@ launch_job() {   # suffix args attempt  -> 0 when launched
   if out=$(CPUSET="$cs" "$LAUNCH" scot "$R" $args 2>&1 </dev/null); then
     SLOT_OF[$R]=$k
     WIN[$R]=$(sed -n 's/.*(window \(@[0-9]*\)).*/\1/p' <<< "$out"); SUF[$R]=$suffix; ARGS[$R]=$args; ATT[$R]=$att
-    SUM_CONC[$R]=0; N_TICK[$R]=0; MAX_CONC[$R]=0; SUM_LOAD[$R]=0
-    running+=("$R"); CONC0[$R]=${#running[@]}; LOAD0[$R]=$(load1)
-    { echo "slots=$SLOTS"; echo "mode=$MODE"; echo "render_requested=$RENDER"; sed -n "s/^render=/render=/p;s/^fallback_reason=/render_fallback_reason=/p" "$RUNS/$R/render.txt" 2>/dev/null; echo "queue=$TAG"; echo "host=$(hostname)"; echo "attempt=$att"; echo "slot_index=$k"; echo "cpuset=${cs:-all}"
-      echo "conc_start=${CONC0[$R]}"; echo "host_load1_start=${LOAD0[$R]}"; echo "gpu_util_mem_start=$(gpu)"
-      echo "started=$(date -Is)"; } > "$RUNS/$R/slots.txt"
-    log "launched $R (window ${WIN[$R]}, conc=${CONC0[$R]}/$SLOTS${out:+, }$(grep -o 'STALE_OVERLAY' <<< "$out" | head -1))"
+    SUM_CONC[$R]=0; N_TICK[$R]=0
+    running+=("$R")
+    { echo "slots=$SLOTS"; echo "mode=$MODE"; sed -n "s/^render=/render=/p;s/^fallback_reason=/render_fallback_reason=/p" "$RUNS/$R/render.txt" 2>/dev/null; echo "queue=$TAG"; echo "attempt=$att"; } > "$RUNS/$R/slots.txt"
+    log "launched $R (window ${WIN[$R]}, conc=${#running[@]}/$SLOTS${out:+, }$(grep -o 'STALE_OVERLAY' <<< "$out" | head -1))"
     return 0
   fi
   log "LAUNCH_FAIL $R: $(tr '\n' ' ' <<< "$out" | cut -c1-200)"; return 1
 }
-tick() {   # sample concurrency + host load for every running job (called every poll)
-  local r c=${#running[@]} l; l=$(load1)
+tick() {   # sample the concurrency of every running job (called every poll); conc_mean < slots = the job overlapped fewer jobs than SLOTS (queue tail)
+  local r c=${#running[@]}
   for r in "${running[@]}"; do
     finished "$r" && continue
-    SUM_CONC[$r]=$(( ${SUM_CONC[$r]} + c )); N_TICK[$r]=$(( ${N_TICK[$r]} + 1 )); [ "$c" -gt "${MAX_CONC[$r]}" ] && MAX_CONC[$r]=$c
-    SUM_LOAD[$r]=$(awk -v a="${SUM_LOAD[$r]}" -v b="$l" 'BEGIN{print a+b}')
+    SUM_CONC[$r]=$(( ${SUM_CONC[$r]} + c )); N_TICK[$r]=$(( ${N_TICK[$r]} + 1 ))
   done
+}
+# CLEAN_RUN=1: the storage rule for one finished run (header). inj_check.py runs inside a job container (own run dir inj-<id>, cmd.txt + run.log) from the bag.
+KEEPBAG=()
+clean_run() {   # clean_run <run id> <suffix>
+  local id=$1 sfx=${2%-retry1} R=$RUNS/$1 d rel
+  d=$(ls -d "$R"/data/*/*/run_* 2>/dev/null | head -1)
+  { [ -n "$d" ] && [ -f "$d/planning_metrics.json" ]; } || { log "clean $id: no planning_metrics.json, KEEP everything"; return; }
+  rel=${d#$RUNS/}
+  if [ -f "$d/inject.json" ]; then
+    FG=1 "$LAUNCH" job "inj-$id" "source /opt/ros/noetic/setup.bash; /opt/arena_venv/bin/python3 /scripts/analysis/inj_check.py /runs/$rel /runs/$id/inj_check.json" >/dev/null 2>&1 \
+      || { log "clean $id: inj_check failed (see $RUNS/inj-$id/run.log), KEEP everything"; return; }
+  fi
+  rm -rf "$d/roslog" "$d/ros_home"
+  if [ -n "${KEEPSCENE[${sfx%-*}]:-}" ]; then log "clean $id: roslog removed, raw.bag kept"; else rm -f "$d/raw.bag"; log "clean $id: roslog and raw.bag removed"; fi
 }
 retryable() { retry_rule "$RUNS/$1/run.log" "$2"; }   # the rule itself: retry_rule.sh (shared with batch/mini_batch.sh)
 reap() {
   local keep=() r ec v c l n retry=()
   for r in "${running[@]}"; do
     if finished "$r"; then
-      c=${#running[@]}; n=${N_TICK[$r]:-0}; [ "$n" -eq 0 ] && n=1
-      { echo "ended=$(date -Is)"; echo "conc_end=$c"; echo "conc_max=${MAX_CONC[$r]}"
-        echo "conc_mean=$(awk -v s="${SUM_CONC[$r]}" -v n="$n" 'BEGIN{printf "%.2f", s/n}')"
-        echo "host_load1_end=$(load1)"; echo "host_load1_mean=$(awk -v s="${SUM_LOAD[$r]}" -v n="$n" 'BEGIN{printf "%.2f", s/n}')"
-        echo "gpu_util_mem_end=$(gpu)"; echo "ticks=${N_TICK[$r]}"; } >> "$RUNS/$r/slots.txt"
+      n=${N_TICK[$r]:-0}; [ "$n" -eq 0 ] && n=1
+      echo "conc_mean=$(awk -v s="${SUM_CONC[$r]}" -v n="$n" 'BEGIN{printf "%.2f", s/n}')" >> "$RUNS/$r/slots.txt"
       ec=$(grep -a "^EXIT=" "$RUNS/$r/run.log" | tail -1 | cut -d= -f2)
       [ "$ec" != 0 ] && spawn_failed "$RUNS/$r/run.log" && SPAWN_FAIL=$((SPAWN_FAIL + 1))
       if [ "${ATT[$r]}" = 1 ] && retryable "$r" "$ec"; then
@@ -137,6 +140,7 @@ reap() {
       fi
       v=$(python3 "$CHECK" "$RUNS/$r/data" 2>/dev/null | grep -a "VALID\|[a-z]" | tail -1 | awk '{print $NF}')
       log "done $r EXIT=$ec ${v:-no-metrics} conc_mean=$(sed -n 's/^conc_mean=//p' "$RUNS/$r/slots.txt") attempt=${ATT[$r]}"
+      [ "$CLEAN_RUN" = 1 ] && [ "$ec" = 0 ] && clean_run "$r" "${SUF[$r]}"
       [ "${v:-}" = "VALID" ] && tmux kill-window -t "${WIN[$r]}" 2>/dev/null
     else
       keep+=("$r")
@@ -147,11 +151,14 @@ reap() {
     launch_job "${SUF[$r]}" "${ARGS[$r]}" 2 && echo "$r" > "$RUNS/${r}-retry1/retry_of" || log "RETRY_LAUNCH_FAIL $r"
   done
 }
+declare -A KEEPSCENE; _n=0; _last=""
+while read -r _s _rest; do [ -z "${_s:-}" ] && continue; [[ $_s == \#* ]] && continue; _sc=${_s%-*}; [ "$_sc" != "$_last" ] && { _n=$((_n + 1)); _last=$_sc; }; [ $_n -le "$KEEP_BAG_SCENES" ] && KEEPSCENE[$_sc]=1; done < "$Q"
 trap 'log "INTERRUPTED (driver only; running containers/windows are left alone): ${running[*]:-none}"; exit 130' INT TERM
 
 while read -r suffix args; do
   [ -z "${suffix:-}" ] && continue; [[ $suffix == \#* ]] && continue
   while [ "${#running[@]}" -ge "$SLOTS" ]; do sleep 5; tick; reap; done
+  if [ "$MIN_ROOT_GB" -gt 0 ] && [ "$(df --output=avail -BG / | tail -1 | tr -dc 0-9)" -lt "$MIN_ROOT_GB" ]; then log "DISK_LOW: / has less than ${MIN_ROOT_GB} GB free, no further launch (runs in flight finish)"; break; fi
   if launch_job "$suffix" "$args" 1; then for ((i = 0; i < STAGGER; i += 5)); do sleep 5; tick; done; fi   # stagger, still sampling
 done < "$Q"
 while [ "${#running[@]}" -gt 0 ]; do sleep 5; tick; reap; done
@@ -166,28 +173,3 @@ fi
   done; } > "$RUNS/queue-$TAG.summary"
 echo "# spawn_failures=$SPAWN_FAIL retries=$RETRIES" >> "$RUNS/queue-$TAG.summary"
 log "QUEUE_DONE spawn_failures=$SPAWN_FAIL retries=$RETRIES (summary $RUNS/queue-$TAG.summary)"
-table() { for f in "$RUNS"/q-$TAG-*/slots.txt; do d=$(dirname "$f"); python3 "$CHECK" "$d/data" 2>/dev/null | tail -n +2 | sed "s#^#$(basename "$d") #"; done; }
-if [ "$CLEAN" = batch ]; then   # opt-in post-batch cleanup (see header): statistics stay, bags/logs go; the table must be identical afterwards
-  table > "$RUNS/queue-$TAG.table.before"
-  { echo "# CLEANUP tag=$TAG $(date -Is) CLEAN=batch max_kb=$CLEAN_MAX_KB csv=$CLEAN_CSV keep: cmd.txt run.log phase_times.* slots.txt planning_metrics.json tracking_metrics.json metrics_args.txt"; } > "$CLEANLOG"
-  tot_b=0; tot_a=0
-  for f in "$RUNS"/q-$TAG-*/slots.txt; do R=$(dirname "$f"); id=$(basename "$R")
-    ls "$R"/data/*/*/run_*/planning_metrics.json >/dev/null 2>&1 || { echo "SKIP $id: no planning_metrics.json (failed run, kept for diagnosis)" >> "$CLEANLOG"; continue; }
-    b=$(du -sk "$R" | cut -f1); tot_b=$((tot_b + b))
-    for M in "$R"/data/*/*/run_*/planning_metrics.json; do D=$(dirname "$M")
-      if [ "$CLEAN_CSV" = drop ] && [ -d "$D/csv" ]; then echo "DIR $(du -sk "$D/csv" | cut -f1)kB $D/csv" >> "$CLEANLOG"; rm -rf "$D/csv"
-      elif [ "$CLEAN_CSV" = gzip ] && [ -d "$D/csv" ]; then   # gzip each csv in place (before the size rule below, so a big csv is compressed, not deleted)
-        for c in "$D"/csv/*.csv; do [ -f "$c" ] || continue; s0=$(stat -c %s "$c"); gzip -9 -f "$c"; echo "GZIP $((s0 / 1024))kB -> $(($(stat -c %s "$c.gz") / 1024))kB $c" >> "$CLEANLOG"; done
-      fi
-      find "$D" \( -name roslog -o -name ros_home \) -type d -prune -print 2>/dev/null | while read -r x; do echo "DIR $(du -sk "$x" | cut -f1)kB $x" >> "$CLEANLOG"; rm -rf "$x"; done
-      find "$D" -type f \( -name '*.bag' -o -size +${CLEAN_MAX_KB}k \) ! \( -path '*/csv/*' ! -name static_lethal.csv \) ! -path '*/kf_log/*' ! -path '*/static_map/*' ! -name '*.json' ! -name 'videos.txt' ! -name cmd.txt ! -name run.log ! -name 'phase_times.*' ! -name slots.txt ! -name planning_metrics.json \
-        ! -name tracking_metrics.json ! -name metrics_args.txt -printf '%s %p\n' 2>/dev/null | while read -r sz x; do echo "FILE $((sz / 1024))kB $x" >> "$CLEANLOG"; rm -f "$x"; done
-    done
-    a=$(du -sk "$R" | cut -f1); tot_a=$((tot_a + a)); echo "RUNDIR $id ${b}kB -> ${a}kB" >> "$CLEANLOG"
-  done
-  table > "$RUNS/queue-$TAG.table.after"
-  if diff -q "$RUNS/queue-$TAG.table.before" "$RUNS/queue-$TAG.table.after" >/dev/null; then v=IDENTICAL; else v=DIFFERENT; fi
-  echo "TABLE_RECHECK $v (queue-$TAG.table.before vs .after, $(wc -l < "$RUNS/queue-$TAG.table.after") runs)" >> "$CLEANLOG"
-  echo "TOTAL ${tot_b}kB -> ${tot_a}kB" >> "$CLEANLOG"
-  log "CLEAN=batch done: ${tot_b}kB -> ${tot_a}kB, table recheck $v (log $CLEANLOG)"
-fi

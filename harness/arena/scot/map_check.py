@@ -9,7 +9,6 @@ Needs numpy, scipy, PIL, yaml (laptop python or /opt/arena_venv in the container
       (exit 1 if start/goal/route is not free for the robot radius).
   map_check.py survey --map MAP [--half-width 0.6] [--min-len 12]
       prints the longest straight axis-parallel free segments whose centre line keeps `half-width` clearance.
-  map_check.py bagtraj --map MAP --bag raw.bag [--robot-radius 0.25]   (clearance of the recorded /scot_disc/odom path to the map)
   map_check.py route  --map MAP --sx --sy --gx --gy [--robot-radius 0.25]
 """
 import argparse
@@ -137,22 +136,6 @@ def check_scene(m, scene, r_robot, start_world=None):
     return res
 
 
-def bag_traj_clearance(m, bag_path, r_robot, topic="/scot_disc/odom"):
-    """clearance of the robot's recorded path (odom position, GT) to the non-free cells of the occupancy map (occupied OR unknown, so furniture
-    drawn as unknown counts). The Arena run metrics only know our spawned boxes and the pedestrians, not the world's own geometry."""
-    import rosbag
-    pts = []
-    with rosbag.Bag(bag_path) as b:
-        for _, msg, _t in b.read_messages(topics=[topic]):
-            pts.append((msg.pose.pose.position.x, msg.pose.pose.position.y))
-    cl = np.array([m.clearance(x, y) for x, y in pts]) if pts else np.zeros(0)
-    if not len(cl):
-        return {"n": 0}
-    i = int(cl.argmin())
-    return {"n": int(len(cl)), "min_clearance_m": float(cl.min()), "min_at": [float(pts[i][0]), float(pts[i][1])],
-            "frac_below_robot_radius": float((cl < r_robot).mean()), "robot_radius": r_robot, "any_collision": bool((cl < r_robot).any())}
-
-
 def static_clearance(m, xy, polygons, robot_r):
     """THE static clearance/collision function of the Arena harness (spec_static_channel.md item 5): per odom sample, distance of the
     robot DISC (radius robot_r) to the union of (a) the occupancy map's non-free cells (occupied + unknown) and (b) the ground-truth
@@ -205,7 +188,7 @@ def survey(m, half_width, min_len, step=0.5):
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for n in ("check", "survey", "route", "bagtraj"):
+    for n in ("check", "survey", "route"):
         p = sub.add_parser(n)
         p.add_argument("--map", required=True)
         p.add_argument("--maps-root", default=DEFAULT_ROOT)
@@ -218,8 +201,6 @@ def main():
             p.add_argument("--half-width", type=float, default=0.6)
             p.add_argument("--min-len", type=float, default=12.0)
             p.add_argument("--top", type=int, default=12)
-        if n == "bagtraj":
-            p.add_argument("--bag", required=True)
         if n == "route":
             for k in ("sx", "sy", "gx", "gy"):
                 p.add_argument("--" + k, type=float, required=True)
@@ -234,9 +215,6 @@ def main():
             open(a.out, "w").write(txt)
         print(txt)
         sys.exit(0 if res["ok"] else 1)
-    if a.cmd == "bagtraj":
-        print(json.dumps(bag_traj_clearance(m, a.bag, a.robot_radius)))
-        return
     if a.cmd == "survey":
         for L, seg in survey(m, a.half_width, a.min_len)[:a.top]:
             print("len %.1f m  (%.1f,%.1f)->(%.1f,%.1f)" % ((L,) + seg))

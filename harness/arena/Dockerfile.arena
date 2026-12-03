@@ -1,5 +1,5 @@
 # Arena-Rosnav (master, Arena 3.0) on top of the SCOT image. Dependencies only; the workspace is bind-mounted at /ws.
-# Build context = ~/SCOT/arena/docker (needs pyproject.toml + poetry.lock copied from the pinned arena-rosnav commit).
+# Build context = this directory (needs pyproject.arena.toml and poetry.arena.lock, both in git here).
 # Pinned 2026-12-01 to the running image scot-arena:noetic (ID 428c8a7b87a0, built 2026-11-07); see harness/docker/IMAGES.md and lock/.
 FROM scot:noetic
 USER root

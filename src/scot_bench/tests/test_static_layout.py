@@ -199,8 +199,8 @@ def odom_profile(delay=0.0, stop_at=None, rate=50.0, T=20.0):
     return t, np.stack([s, np.zeros_like(s)], 1)
 
 
-def run_clock(mode, odom, t_go=100.0):
-    ck = node.StartClocks(mode, START, GOAL, GROUPS)
+def run_clock(odom, t_go=100.0):
+    ck = node.StartClocks(START, GOAL, GROUPS)
     ck.set_go(t_go)
     taus = []
     for t, xy in zip(*odom):
@@ -209,19 +209,18 @@ def run_clock(mode, odom, t_go=100.0):
     return ck, np.array(taus)
 
 
-def test_clock_nominal_odometry_identical_tau_in_both_modes():
+def test_clock_nominal_odometry_fires_at_tau_trigger():
     od = odom_profile()
-    ck_p, tau_p = run_clock("progress", od)
-    ck_t, tau_t = run_clock("time", od)
-    assert set(ck_p.fired) == {"g1", "g2"} and ck_t.fired == {}
+    ck_p, tau_p = run_clock(od)
+    assert set(ck_p.fired) == {"g1", "g2"}
     for g in GROUPS:
         assert ck_p.fired[g]["T_f"] - 100.0 == pytest.approx(GROUPS[g]["tau_trigger_s"], abs=1e-9)     # interpolated crossing: exact for a linear ramp
-    # from the moment g1 fires, progress tau == time tau (every agent of the group sees the same trajectory in both modes)
+    # from the moment g1 fires the agent runs on tau = tau* + (t - T_f) = t - t_go for the nominal robot
     after = tau_p[:, 0] >= ck_p.fired["g1"]["T_f"]
     assert after.sum() > 100
-    assert np.allclose(tau_p[after, 1], tau_t[after, 1], atol=1e-9)
+    assert np.allclose(tau_p[after, 1], tau_p[after, 0] - 100.0, atol=1e-9)
     after2 = tau_p[:, 0] >= ck_p.fired["g2"]["T_f"]
-    assert np.allclose(tau_p[after2, 2], tau_t[after2, 2], atol=1e-9)
+    assert np.allclose(tau_p[after2, 2], tau_p[after2, 0] - 100.0, atol=1e-9)
     # before the trigger the agent is held (script time very negative: trajectory first sample, velocity zero)
     assert (tau_p[~after, 1] == node.HELD).all()
 
@@ -229,23 +228,22 @@ def test_clock_nominal_odometry_identical_tau_in_both_modes():
 def test_clock_late_robot_shifts_tau():
     delay = 1.5
     od = odom_profile(delay=delay)
-    ck, tau = run_clock("progress", od)
+    ck, tau = run_clock(od)
     for g in GROUPS:
         assert ck.fired[g]["T_f"] - 100.0 - GROUPS[g]["tau_trigger_s"] == pytest.approx(delay, abs=1e-9)     # robot lateness at the trigger
     m = tau[:, 0] >= ck.fired["g1"]["T_f"]
     time_tau = tau[:, 0] - 100.0
     assert np.allclose(time_tau[m] - tau[m, 1], delay, atol=1e-9)                 # progress clock lags the GO clock by exactly the robot's lateness
-    lags = am.trigger_lags(GROUPS, ck.fired, 100.0)
-    assert lags["g1"]["trigger_lag_s"] == pytest.approx(delay, abs=1e-9) and lags["g2"]["fired"]
+    assert "g2" in ck.fired
 
 
 def test_clock_never_reached_trigger_stays_held_no_timeout():
     od = odom_profile(stop_at=6.0)                                                 # reaches g1 (4 m) but never g2 (8 m)
-    ck, tau = run_clock("progress", od)
+    ck, tau = run_clock(od)
     assert "g1" in ck.fired and "g2" not in ck.fired
     assert (tau[:, 2] == node.HELD).all()
     assert ck.tau(100.0 + 3600.0, "g2") == node.HELD and ck.tau(1e9, "g2") == node.HELD        # no time-out fallback, however late
-    stuck = node.StartClocks("progress", START, GOAL, GROUPS)
+    stuck = node.StartClocks(START, GOAL, GROUPS)
     stuck.set_go(100.0)
     for k in range(500):
         stuck.on_odom(100.0 + 0.02 * k, (0.0, 0.0))
@@ -255,7 +253,7 @@ def test_clock_never_reached_trigger_stays_held_no_timeout():
 
 
 def test_clock_progress_is_monotone_and_ignores_pre_go_and_lateral_motion():
-    ck = node.StartClocks("progress", START, GOAL, GROUPS)
+    ck = node.StartClocks(START, GOAL, GROUPS)
     assert ck.on_odom(50.0, (5.0, 0.0)) == []                                      # GO not yet: no firing
     ck.set_go(100.0)
     assert ck.on_odom(99.0, (5.0, 0.0)) == []                                      # sample before GO
@@ -267,17 +265,7 @@ def test_clock_progress_is_monotone_and_ignores_pre_go_and_lateral_motion():
     assert 102.0 < ck.fired["g1"]["T_f"] < 103.0
     assert node.route_progress((30.0, 1.0), START, GOAL) == pytest.approx(12.0)    # clipped to the segment
     with pytest.raises(ValueError):
-        node.StartClocks("progress", START, GOAL, {"g": {"s_trigger_m": 0.0, "tau_trigger_s": 1.0, "agents": [1]}})
-    with pytest.raises(ValueError):
-        node.StartClocks("sometimes", START, GOAL, GROUPS)
-
-
-def test_time_mode_is_the_old_clock():
-    ck = node.StartClocks("time", START, GOAL, GROUPS)
-    assert ck.tau(5.0, "g1") == node.HELD                                          # no GO yet
-    ck.set_go(100.0)
-    assert ck.tau(103.25, "g1") == pytest.approx(3.25) and node.time_clock(103.25, 100.0) == pytest.approx(3.25)
-    assert ck.on_odom(110.0, (5.0, 0.0)) == [] and ck.fired == {}
+        node.StartClocks(START, GOAL, {"g": {"s_trigger_m": 0.0, "tau_trigger_s": 1.0, "agents": [1]}})
 
 
 def test_agent_groups_and_progress_requirements():
@@ -311,7 +299,7 @@ def test_clutter_sdf_box_and_cylinder():
     md.parseString(node.clutter_sdf(es[0])[1])
 
 
-# ----------------------------------------------------------------------------------------------- metrics: static per class, events, encounter
+# ----------------------------------------------------------------------------------------------- metrics: static per class, view count, encounter
 def test_static_class_metrics_synthetic_dict_clutter():
     arena = {"clutter": [{"id": "l1", "shape": "box", "x": 5.0, "y": 0.0, "sx": 0.4, "sy": 0.4, "h": 0.4},
                          {"id": "p1", "shape": "cyl", "x": 8.0, "y": 0.7, "r": 0.05, "h": 2.0},
@@ -327,7 +315,7 @@ def test_static_class_metrics_synthetic_dict_clutter():
     assert "mid" not in out["min_clearance_static_by_class_m"]
 
 
-def test_view_count_and_peak_sustained():
+def test_view_count_series():
     from scot_bench.labeler import FovParams
     t = np.arange(0.0, 10.01, 0.05)
     gt = {1: (t, np.stack([np.full_like(t, 5.0), np.zeros_like(t)], 1)),                # in front of the camera, 5 m
@@ -341,122 +329,17 @@ def test_view_count_and_peak_sustained():
     wall = [("w", np.array([[3.0, -0.5], [3.2, -0.5], [3.2, 0.5], [3.0, 0.5]]))]        # hides agent 1 only; agent-agent occlusion is ignored
     tt, n = am.view_count_series(gt, [1, 2, 3, 4], cam_t, cam_xy, cam_yaw, wall, 0.0, 10.0, fov)
     assert (n == 1).all()
-    seq = np.array([1, 1, 3, 3, 3, 3, 1, 1])
-    assert am.peak_sustained(seq, dt=0.5, window_s=1.0) == 3 and am.peak_sustained(seq, dt=0.5, window_s=2.5) == 1
-    assert am.peak_sustained(np.array([]), dt=0.05) == 0
 
 
-def test_event_time_conversion_both_modes():
-    of, groups = {1: "g"}, {"g": {"s_trigger_m": 4.0, "tau_trigger_s": 5.0, "agents": [1]}}
-    evs = [{"t": 8.0, "kind": "crossing", "ids": [1], "params": {}}, {"t": 2.0, "kind": "x", "ids": [99], "params": {}}]
-    t = am.convert_events(evs, of, groups, {"g": {"T_f": 107.0}}, "progress", 100.0)
-    assert t[0]["t_sim"] == pytest.approx(107.0 + 3.0) and t[0]["sync_group"] == "g" and t[1]["t_sim"] is None
-    t = am.convert_events(evs, of, groups, {}, "progress", 100.0)
-    assert t[0]["t_sim"] is None                                                       # the group never started: the event never happened
-    t = am.convert_events(evs, of, groups, {}, "time", 100.0)
-    assert t[0]["t_sim"] == pytest.approx(108.0) and t[1]["t_sim"] == pytest.approx(102.0)
-    posthoc = am.posthoc_triggers(*odom_profile(delay=0.5), 100.0, START, GOAL, GROUPS)
-    assert posthoc["g1"]["T_f"] - 100.0 - GROUPS["g1"]["tau_trigger_s"] == pytest.approx(0.5, abs=1e-9)
-
-
-def test_pattern_vbv():
-    dt = 0.05
-    t = np.arange(0, 6, dt)
-    s = np.zeros(len(t), int)
-    s[(t >= 1.0) & (t < 2.0)] = 1
-    s[(t >= 2.0) & (t < 3.5)] = 2
-    s[(t >= 3.5) & (t < 4.0)] = 1
-    p = am.pattern_vbv(s, t, dt, 0.3)
-    assert p["found"] and p["blocked_s"] == pytest.approx(1.5, abs=1e-9)
-    s2 = s.copy()
-    s2[(t >= 3.5) & (t < 3.6)] = 1
-    s2[(t >= 3.6)] = 0
-    assert not am.pattern_vbv(s2, t, dt, 0.3)["found"]                                  # visible again for only 0.1 s
-    s3 = s.copy()
-    s3[(t >= 3.5)] = 0                                                                   # never visible again
-    assert not am.pattern_vbv(s3, t, dt, 0.3)["found"]
-
-
-def straight(ts, a, b, t0, t1):
-    f = np.clip((ts - t0) / (t1 - t0), 0, 1)[:, None]
-    return np.array(a, float) * (1 - f) + np.array(b, float) * f
-
-
-def test_encounter_flags_head_on_and_trigger():
-    t = np.arange(100.0, 120.0, 0.02)
-    ot, oxy = t, straight(t, (0, 0), (12, 0), 100.0, 110.0)
-    gt = {1: (t, straight(t, (12, 0.3), (0, 0.3), 100.0, 110.0)), 2: (t, np.tile([5.0, 4.0], (len(t), 1)))}
-    cam = (t, oxy, np.zeros(len(t)))
-    vis_all = lambda pid, tq, blk=False: np.zeros(len(tq), bool) if blk else np.ones(len(tq), bool)
-    it = [{"name": "A", "type": "I1", "ids": [1], "designed_min_dist_m": 0.3}]
-    ok, det = am.encounter_flags(it, "time", {}, {}, {}, [], 100.0, ot, oxy, gt, vis_all, cam, 0)
-    assert ok is True and det["A"]["criteria"]["min_center_distance_m"]["value"] == pytest.approx(0.3, abs=0.05)
-    vis_never = lambda pid, tq, blk=False: np.zeros(len(tq), bool)
-    ok, det = am.encounter_flags(it, "time", {}, {}, {}, [], 100.0, ot, oxy, gt, vis_never, cam, 0)
-    assert ok is False and det["A"]["criteria"]["in_view_before_pass_s"]["ok"] is False
-    # a pedestrian that stays at the far end (never released): distance criterion fails even if it were visible
-    gt_far = {1: (t, np.tile([12.0, 6.0], (len(t), 1)))}
-    ok, det = am.encounter_flags(it, "time", {}, {}, {}, [], 100.0, ot, oxy, gt_far, vis_all, cam, 0)
-    assert ok is False and det["A"]["criteria"]["min_center_distance_m"]["ok"] is False
-    # progress mode: an unfired group decides the flag
-    of, groups = {1: "g"}, {"g": {"s_trigger_m": 4.0, "tau_trigger_s": 4.0, "agents": [1]}}
-    ok, det = am.encounter_flags(it, "progress", groups, of, {}, [], 100.0, ot, oxy, gt, vis_all, cam, 0)
-    assert ok is False and det["A"]["criteria"]["trigger_fired"]["ok"] is False
-    ok, det = am.encounter_flags(it, "progress", groups, of, {"g": {"T_f": 104.0}}, [], 100.0, ot, oxy, gt, vis_all, cam, 0)
-    assert ok is True
-    # missing designed distance: criterion skipped and reported, others decide
-    ok, det = am.encounter_flags([{"type": "I1", "ids": [1]}], "time", {}, {}, {}, [], 100.0, ot, oxy, gt, vis_all, cam, 0)
-    assert ok is True and det["I1"]["skipped"] == ["min_center_distance_m"]
-    # no interactions in the scene: no flag
-    assert am.encounter_flags([], "time", {}, {}, {}, [], 100.0, ot, oxy, gt, vis_all, cam, 0)[0] is None
-    # I2, I3, I6, I9, I5
-    gt2 = {1: (t, straight(t, (6, -3), (6, 3), 100.0, 110.0)), 2: (t, straight(t, (6, 3), (6, -3), 100.0, 110.0))}
-    ok, det = am.encounter_flags([{"name": "X", "type": "I2", "ids": [1, 2]}, {"name": "G", "type": "I3", "ids": [1, 2]}], "time", {}, {}, {}, [], 100.0,
-                                 ot, oxy, gt2, vis_all, cam, 0)
-    assert ok is True and det["X"]["criteria"]["crossing_axial_depth_m"]["ok"]
-    ok, det = am.encounter_flags([{"name": "S", "type": "I6", "ids": [1], "band_lo": 4}], "time", {}, {}, {}, [], 100.0, ot, oxy, gt2, vis_all, cam, 3)
-    assert ok is False
-    ok, det = am.encounter_flags([{"name": "S", "type": "I6", "ids": [1], "band_lo": 4}], "time", {}, {}, {}, [], 100.0, ot, oxy, gt2, vis_all, cam, 5)
-    assert ok is True
-    vis_late = lambda pid, tq, blk=False: np.zeros(len(tq), bool) if blk else (tq > 106.0)
-    ok, det = am.encounter_flags([{"name": "J", "type": "I9", "ids": [1], "junction_xy": [6.0, 0.0]}], "time", {}, {}, {}, [], 100.0, ot, oxy, gt2, vis_late, cam, 0)
-    assert ok is True and det["J"]["extra"]["emergence_t_rel_go"] == pytest.approx(6.0, abs=0.06)
-    ev = [{"kind": "stop_start", "ids": [1], "t_sim": 104.0}]
-    ok, det = am.encounter_flags([{"name": "I", "type": "I5", "ids": [1], "designed_min_dist_m": 0.3}], "time", {}, {}, {}, ev, 100.0, ot, oxy, gt, vis_all, cam, 0)
-    assert ok is True and det["I"]["criteria"]["stop_or_turn_back_in_view"]["ok"] is True
-    ok, det = am.encounter_flags([{"name": "I", "type": "I5", "ids": [1], "designed_min_dist_m": 0.3}], "time", {}, {}, {}, [], 100.0, ot, oxy, gt, vis_all, cam, 0)
-    assert ok is False
-
-
-def test_encounter_i4_pattern():
-    t = np.arange(100.0, 120.0, 0.02)
-    ot, oxy = t, straight(t, (0, 0), (12, 0), 100.0, 110.0)
-    gt = {1: (t, np.tile([5.0, 1.0], (len(t), 1)))}
-    cam = (t, oxy, np.zeros(len(t)))
-
-    def vis(pid, tq, blk=False):
-        b = (tq >= 103.0) & (tq < 104.2)
-        return b if blk else (tq < 108.0) & ~b
-    ok, det = am.encounter_flags([{"name": "O", "type": "I4", "ids": [1]}], "time", {}, {}, {}, [], 100.0, ot, oxy, gt, vis, cam, 0)
-    assert ok is True and det["O"]["extra"]["occlusion_realised_s"] == pytest.approx(1.2, abs=0.05)
-
-
-def test_static_detection_by_class():
-    from scot_bench.labeler import FovParams
-    arena = {"clutter": [{"id": "lo", "shape": "box", "x": 4.0, "y": 0.0, "sx": 0.4, "sy": 0.4, "h": 0.4},
-                         {"id": "pl", "shape": "cyl", "x": 5.0, "y": 1.0, "r": 0.05, "h": 2.0},
-                         {"id": "bh", "shape": "box", "x": -4.0, "y": 0.0, "sx": 1.0, "sy": 1.0, "h": 2.0}]}
-    ents = sl.clutter_entries(arena)
-    # costmap sees the low box in 2 of 3 frames, never the pole; the third object is behind the camera
-    grids = [(1.0, np.array([[4.0, 0.0], [4.1, 0.1]]), 0.05), (1.3, np.array([[4.0, 0.0]]), 0.05), (1.6, np.array([[9.0, 9.0]]), 0.05)]
-    sdet, per = am.static_detection_by_class(ents, np.zeros(2), grids, np.array([0.0, 5.0]), np.zeros((2, 2)), np.zeros(2), [], FovParams(87.0, 0.3, 7.0), 0.0)
-    assert sdet["low"] == {"n_obj": 1, "n_frames_in_view": 3, "n_detected": 2, "rate": pytest.approx(2 / 3)}
-    assert sdet["pole"]["n_detected"] == 0 and sdet["pole"]["n_frames_in_view"] == 3
-    assert sdet["tall"]["n_frames_in_view"] == 0 and sdet["tall"]["rate"] is None
-    # an occluder in front of the low box hides it (own id excluded from the occluders)
-    wall = [("w", np.array([[2.0, -1.0], [2.2, -1.0], [2.2, 1.0], [2.0, 1.0]]))]
-    sdet, _ = am.static_detection_by_class(ents, np.zeros(2), grids, np.array([0.0, 5.0]), np.zeros((2, 2)), np.zeros(2), wall, FovParams(87.0, 0.3, 7.0), 0.0)
-    assert sdet["low"]["n_frames_in_view"] == 0
-    # OccupancyGrid conversion: 3 x 2 grid, origin (10, 20), 0.5 m cells, lethal at (col 2, row 0) and (col 0, row 1)
-    xy = am.lethal_xy([0, 0, 100, 254, 0, 0], 3, (10.0, 20.0), 0.5)
-    assert np.allclose(xy, [[11.25, 20.25], [10.25, 20.75]])
+def test_encounter_from_frames():
+    t = np.arange(0.0, 10.01, 0.05)
+    ot, oxy = t, np.stack([t * 1.0, np.zeros_like(t)], 1)                                # robot drives along x at 1 m/s
+    near = {1: (t, np.stack([5.0 * np.ones_like(t), 1.5 * np.ones_like(t)], 1))}         # passes 1.5 m from the robot at t = 5
+    far = {1: (t, np.stack([5.0 * np.ones_like(t), 4.0 * np.ones_like(t)], 1))}
+    seen = lambda pid, tt: np.ones(len(tt), bool)
+    hidden = lambda pid, tt: np.zeros(len(tt), bool)
+    ok, det = am.encounter_from_frames(near, ot, oxy, seen, 0.0, 0.25, {1: 0.25})
+    assert ok is True and det[1]["encounter"] and det[1]["min_dist_m"] == pytest.approx(1.5, abs=0.05) and det[1]["in_view_s_pre"] >= 1.0
+    assert am.encounter_from_frames(near, ot, oxy, hidden, 0.0, 0.25, {1: 0.25})[0] is False        # close but never seen
+    assert am.encounter_from_frames(far, ot, oxy, seen, 0.0, 0.25, {1: 0.25})[0] is False          # seen but not closer than 2 m
+    assert am.encounter_from_frames({}, ot, oxy, seen, 0.0, 0.25, {})[0] is None

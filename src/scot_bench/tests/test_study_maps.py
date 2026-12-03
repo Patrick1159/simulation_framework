@@ -301,7 +301,7 @@ def test_install_worlds_idempotent(tmp_path):
     assert info["variant"] and os.path.isfile(os.path.join(info["world_dir"], "worlds", info["world_file"] + ".world"))
 
 
-# arena_scot_run.sh --start-mode / --dry-run -----------------------------------------------------------------------------------------
+# arena_scot_run.sh flags / --dry-run -----------------------------------------------------------------------------------------
 def _run_copy(tmp_path):
     """a copy of arena_scot_run.sh with the container paths (/scripts, the venv python, Arena's worlds dir) pointed at the laptop tree"""
     arena_ws = tmp_path / "ws" / "worlds"
@@ -330,30 +330,29 @@ def _dry(tmp_path, scene, *flags):
     return r, out / scene["scenario_id"] / "scot_v2" / ("run_%s" % (flags[flags.index("--seed") + 1] if "--seed" in flags else "1"))
 
 
-def test_start_mode_flag_scene_default_and_record(tmp_path):
+def test_start_mode_flag_and_retired_flags(tmp_path):
     base = {"scenario_id": "t_m1", "arena": {"map": "scot_m1_corridor"}}
-    r, d = _dry(tmp_path, base)                                                       # no flag, no study block: time (as before)
+    req = ("--frontend", "gt", "--floor-z", "0.0")
+    r, d = _dry(tmp_path, base, *req)                                                  # no --start-mode: progress (the only mode)
     assert r.returncode == 0, r.stderr
-    assert (d / "start_mode.txt").read_text().split() == ["time", "source=default"]
-    assert "_start_mode:=time" in (d / "scene_node_args.txt").read_text() and "_scenario:=" in (d / "scene_node_args.txt").read_text()
+    assert (d / "scene.yaml").exists() and not (d / "start_mode.txt").exists() and not (d / "export_level.txt").exists()
     assert "4 study world(s)" in (d / "install_worlds.log").read_text()
-    r, d = _dry(tmp_path, dict(base, scenario_id="t_m1b"), "--start-mode", "progress", "--seed", "2")   # flag
-    assert r.returncode == 0 and (d / "start_mode.txt").read_text().split() == ["progress", "source=flag"]
-    r, d = _dry(tmp_path, dict(base, scenario_id="t_m1c", study={"start_mode": "progress"}), "--seed", "3")   # scene default
-    assert r.returncode == 0 and (d / "start_mode.txt").read_text().split() == ["progress", "source=scene"]
-    r, d = _dry(tmp_path, dict(base, scenario_id="t_m1d", study={"start_mode": "progress"}), "--start-mode", "time", "--seed", "4")   # flag wins
-    assert (d / "start_mode.txt").read_text().split() == ["time", "source=flag"] and "_start_mode:=time" in (d / "scene_node_args.txt").read_text()
-    r, d = _dry(tmp_path, dict(base, scenario_id="t_m1e"), "--start-mode", "bogus", "--seed", "5")
-    assert r.returncode == 2 and "--start-mode must be time|progress" in r.stderr and not d.exists()
-    r, d = _dry(tmp_path, dict(base, scenario_id="t_m1f", study={"start_mode": "weird"}), "--seed", "6")
-    assert r.returncode == 2 and "start mode must be time|progress" in r.stderr
+    r, d = _dry(tmp_path, dict(base, scenario_id="t_m1b", study={"start_mode": "time"}), *req, "--start-mode", "progress", "--seed", "2")   # the flag is still accepted
+    assert r.returncode == 0
+    r, d = _dry(tmp_path, dict(base, scenario_id="t_m1c"), *req, "--export-level", "det", "--ref-path", "astar", "--seed", "3")           # queue-file flags, ignored
+    assert r.returncode == 0
+    for k, bad in enumerate((("--start-mode", "time"), ("--export-level", "0a"), ("--ref-path", "straight"), ("--no-such-flag",))):
+        r, d = _dry(tmp_path, dict(base, scenario_id="t_m1x%d" % k), *req, *bad, "--seed", str(10 + k))
+        assert r.returncode == 2 and not d.exists(), (bad, r.stderr)
+    r, d = _dry(tmp_path, dict(base, scenario_id="t_m1y"), "--frontend", "gt", "--seed", "20")
+    assert r.returncode == 2 and "--floor-z is required" in r.stderr
 
 
 def test_run_script_wiring():
     txt = open(os.path.join(ARENA, "arena_scot_run.sh")).read()
-    assert '"${SCENE_NODE_ARGS[@]}"' in txt and "/scot_arena/triggers" in txt
+    assert '"${SCENE_NODE_ARGS[@]}"' in txt
     assert txt.index("install_worlds.sh") < txt.index('unknown map $MAP')       # installed before the map existence check
     pr = open(os.path.join(ARENA, "process_run.sh")).read()
-    assert "install_worlds.sh" in pr and 'pm["start_mode"]' in pr
+    assert "install_worlds.sh" in pr
     assert subprocess.run(["bash", "-n", os.path.join(ARENA, "arena_scot_run.sh")]).returncode == 0
     assert subprocess.run(["bash", "-n", os.path.join(ARENA, "process_run.sh")]).returncode == 0

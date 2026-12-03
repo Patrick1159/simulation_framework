@@ -4,13 +4,14 @@
 # /scot_ws = SCOT overlay, /v11_ws = SCOT front-end overlay, scripts /scripts), under xvfb (arena_launch.sh `scot` mode, which appends --out-root).
 #
 #   arena_scot_run.sh --frontend FE --scene /scripts/scenes/fb/<...>.yaml --map NAME --floor-z Z --duration S --seed N --start-mode progress \
-#       [--export-level det] [--ref-path astar] [--vref V] [--lighting lit] [--v11-arg K:=V ...] [--inject SPEC] [--videos] [--rec-depth] [--rec-rgb] \
-#       [--no-process] [--dry-run] --out-root /runs/<id>/data
+#       [--vref V] [--lighting lit] [--v11-arg K:=V ...] [--inject SPEC] [--videos] [--rec-depth] [--rec-rgb] [--no-process] [--dry-run] --out-root /runs/<id>/data
+# (--export-level det and --ref-path astar are still accepted, and ignored, because the queue files of the batch carry them; any other value is fatal)
 # Any other argument is fatal ("unknown arg", exit 2).
 #
 # --frontend gt|dodt|dodtl|fapp|v11velrm|v11velgeo (required): perception front end (scot_arena.launch frontend:=, frontends/frontend_<name>.launch).
 #   gt = camera-limited ground truth (gt_frontend.py); dodt / dodtl (DODT with its official YOLO learning module) / fapp = live baselines (src/bf_baselines);
-#   v11velrm = SCOT (umap/config/arena_v11_rematch.yaml + crop_mode:=maskfill_letterbox), v11velgeo = SCOT without re-match (arena_v11_geo.yaml).
+#   v11velrm = SCOT (umap/config/arena_v11_rematch.yaml + crop_mode:=maskfill_letterbox), v11velgeo = SCOT without re-match (arena_v11_geo.yaml); both with the
+#   fixed SCOT arguments of V11_DEFAULT_ARGS below (the one place of the SCOT front-end configuration; a `--v11-arg K:=V` after them overrides one).
 #   Every front end publishes umap/ScotTrackArray on /frontend/tracks (recorded); the adapter exports with export_level det.
 #   v11velrm / v11velgeo are the launch front end `v11`: frontend_v11.launch holds only the bridge v11_to_scotarray.py (/v11/rematch/tracker_details ->
 #   /frontend/tracks); the SCOT nodes (umap/launch/arena_v11.launch of the overlay /v11_ws, namespace /v11; its `umap` package has the same name as the
@@ -18,24 +19,22 @@
 #   before the teardown so the K6 logs (<run dir>/kf_log/) flush. Readiness: /scot/perception_ok AND the CLIP node's "ParaClipNode node is running"
 #   line in roslaunch_v11.log. Extra recorded topics: /v11/rematch/tracker_details, /v11/umap/3D_bounding_boxes.
 #   Written to frontend.txt (the --frontend value), frontend_variant.txt (gt | dodt | dodt_l | fapp | scot_v11velrm | scot_v11velgeo), planning_metrics.json.
-# --v11-arg K:=V (repeatable): one extra roslaunch argument for arena_v11.launch; recorded in v11_config.txt.
-# --export-level det: accepted for the queue files; det is the only level.
-# --ref-path astar: accepted for the queue files; A* is the only reference path: A* on the KNOWN static map (Arena occupancy map + the footprints of
+# --v11-arg K:=V (repeatable): one extra roslaunch argument for arena_v11.launch; the whole argument list is recorded in v11_config.txt.
+# The reference path is A* (the only one): A* on the KNOWN static map (Arena occupancy map + the footprints of
 #   the scene's spawned static clutter; robot radius inflation + clearance cost, scot/arena_astar_path.py), computed ONCE before Arena is launched,
 #   identical for every front end, no replanning; arena_trigger.py publishes the stored path at GO. Run dir: ref_path_dense.csv, ref_path_points.csv
-#   (what T-MPC gets), ref_path_astar.json. No path = EXIT_REASON=astar_failed. Written to ref_path.txt.
+#   (what T-MPC gets), ref_path_astar.json. No path = EXIT_REASON=astar_failed.
 # --map NAME: Arena map (worlds/<map>/map/map.yaml); also the Gazebo world. Default: scene yaml arena.map, else arena.world, else map_empty. The
 #   scene's coordinates are LOCAL, world = local + scene arena.offset. Free-space check of start, goal and route before launch (map_check.py, robot
 #   disc radius = settings.yaml robot_radius, the ONE robot radius: planner, adapter, static channel, map check, metrics): map_check.json, fatal when violated.
 # --lighting P: arena_default (default, world as shipped) | dark | lit | lit_shadows: a copied world dir `scot_<world>__<P>` made by make_world_variant.py
 #   (the pinned Arena dirs are never edited), passed to Arena as world_file:=. A non-default preset appends `__<P>` to the scene-id directory.
 #   Recorded in world_info.json and planning_metrics.json (`map`, `world_file`, `lighting`, `world_info`).
-# --floor-z Z: z of the floor in odom for the dodt / fapp ground removal (launch arg floor_z; default: the z of /scot_disc/odom at the start).
-#   Written to floor_z.txt.
+# --floor-z Z (required): z of the floor in odom for the dodt / fapp ground removal (launch arg floor_z).
 # --vref V: planner reference velocity (private param ~reference_velocity of the planner node); default: weights.reference_velocity of settings.yaml.
 #   Written to vref.txt and planning_metrics.json.
-# --start-mode time|progress: time = the scripted agents' clocks start at GO; progress = each sync group starts when the robot's route progress reaches
-#   the group's trigger point. Default: the scene's `study.start_mode`, else time. Written to start_mode.txt (mode, source=flag|scene|default).
+# --start-mode progress (default and only value; the `time` mode was retired 2026-12-02): each sync group of the scripted agents starts when the robot's route
+#   progress reaches the group's trigger point.
 # --inject SPEC (error-injection study; only with --frontend gt): "passthrough" | "p=SIGMA_P,v=SIGMA_V,c=VISIBLE_FRACTION" (missing keys 0 / 0 / 1):
 #   scot/perturb_tracks.py sits between the oracle (remapped to /frontend/tracks_raw, env GT_OUTPUT_TOPIC) and /frontend/tracks: per-track OU position /
 #   velocity errors (tau 1 s) and Markov dropout (mean gap 0.5 s), common random numbers per (seed, scene, track, error type). Run dir: inject.json,
@@ -44,9 +43,8 @@
 #   10 Hz of sim time (arena_video_rec.py), from just before GO to the end, into /videos/<launch id>/{overview,robot}.mp4 (+ .csv frame times); the
 #   run dir gets videos.txt, videos.json and overview_cam.json.
 # --rec-depth / --rec-rgb: record the raw depth (32FC1) / raw RGB image of every frame in the bag (offline replays of the front ends).
-# --no-process: leave the metrics to process_run.sh / post_queue.sh (marker post_pending.txt); default: process_run.sh runs at the end.
-# --dry-run: parse the arguments, install the study worlds, check the map, create the run dir with scene.yaml, start_mode.txt and scene_node_args.txt,
-#   then exit 0 before anything is launched.
+# --no-process: leave the metrics to process_run.sh / post_queue.sh; default: process_run.sh runs at the end.
+# --dry-run: parse the arguments, install the study worlds, check the map, create the run dir with scene.yaml, then exit 0 before anything is launched.
 # --duration S: sim seconds after GO; the run ends GOAL_SETTLE s after the robot first came within GOAL_TOL of the goal. --seed: labels the run dir
 #   (the scripted scene is deterministic, the sim is not bit-exact).
 #
@@ -55,36 +53,44 @@
 # it fails when a value cannot be found. They are passed to scot_arena.launch, which has no defaults for them.
 # Static channel (every front end): v2 umap_extract non-ground/ground clouds -> costmap_2d -> DecompUtil half-spaces in the planner. Robot: Arena entity
 # `scot_disc` (disc R 0.25 m, RGB-D at x 0.18 m / z 0.55 m), installed by install_robot.sh. Arena's task generator is the patched event-driven one
-# (install_tg_patch.sh, SCOT_TG_EVENT_START=1; tg_start.txt records the mode). Teardown: close the bag (SIGINT, wait), then SIGKILL the process tree.
+# (install_tg_patch.sh, applied once when the workspace is built, SCOT_TG_EVENT_START=1; a run on an unpatched workspace is fatal). Teardown: close the bag (SIGINT, wait), then SIGKILL the process tree.
 # Timing: phase_times.json (epoch seconds per phase) and metrics_args.txt (the arena_metrics.py arguments, for process_run.sh / post_queue.sh).
 #
 # Output: <out-root>/<scene_id>/scot_v2/run_<seed>/{raw.bag, planning_metrics.json, tracking_metrics.json, scene_check.json, csv/, roslaunch_*.log,
-#   events.txt, scene.yaml, export_level.txt, planner.txt, ...}. The `scot_v2` level is a constant (scripts find runs by data/*/*/run_*).
+#   events.txt, scene.yaml, planner.txt, ...}. The `scot_v2` level is a constant (scripts find runs by data/*/*/run_*).
 set -uo pipefail
 SD=/scripts
 LAUNCH_ID=$(basename "${RUN_DIR:-}")   # arena_launch.sh sets RUN_DIR=/runs/<launch id> in the container env (before the script's own RUN_DIR below)
 METHOD=scot_v2   # constant level of the run-dir path (scripts find runs by data/*/*/run_*)
-SCENE=""; FRONTEND=""; EXPORT=det; REF_PATH=astar; DURATION=40; SEED=1; OUT_ROOT=""; PROCESS=1; MAP=; LIGHTING=arena_default; VREF=""; REC_DEPTH=0; REC_RGB=0; VIDEOS=0; V11_LARGS=""; FLOOR_Z=""; START_MODE=""; START_MODE_SRC=default; DRY_RUN=0; INJECT=
+SCENE=""; FRONTEND=""; DURATION=40; SEED=1; OUT_ROOT=""; PROCESS=1; MAP=; LIGHTING=arena_default; VREF=""; REC_DEPTH=0; REC_RGB=0; VIDEOS=0; V11_USER_ARGS=""; FLOOR_Z=""; DRY_RUN=0; INJECT=
 GOAL_TOL=0.6; GOAL_SETTLE=1   # success = min distance to goal <= GOAL_TOL at any time; run ends GOAL_SETTLE s (sim) after the first entry
 READY_TIMEOUT=180             # [s wall] /scot/perception_ok (+ the v1.1 CLIP node for v11velrm / v11velgeo)
 while [[ $# -gt 0 ]]; do case "$1" in
   --scene) SCENE="$2"; shift 2;; --frontend) FRONTEND="$2"; shift 2;; --map) MAP="$2"; shift 2;; --floor-z) FLOOR_Z="$2"; shift 2;; --lighting) LIGHTING="$2"; shift 2;;
-  --duration) DURATION="$2"; shift 2;; --seed) SEED="$2"; shift 2;; --vref) VREF="$2"; shift 2;; --start-mode) START_MODE="$2"; START_MODE_SRC=flag; shift 2;;
+  --duration) DURATION="$2"; shift 2;; --seed) SEED="$2"; shift 2;; --vref) VREF="$2"; shift 2;;
+  --start-mode) [[ "$2" == progress ]] || { echo "--start-mode must be progress (the time mode was retired; got $2)" >&2; exit 2; }; shift 2;;
   --export-level) [[ "$2" == det ]] || { echo "--export-level must be det (got $2)" >&2; exit 2; }; shift 2;;
   --ref-path) [[ "$2" == astar ]] || { echo "--ref-path must be astar (got $2)" >&2; exit 2; }; shift 2;;
-  --v11-arg) V11_LARGS="$V11_LARGS $2"; shift 2;; --inject) INJECT="$2"; shift 2;; --videos) VIDEOS=1; shift;; --rec-depth) REC_DEPTH=1; shift;; --rec-rgb) REC_RGB=1; shift;;
+  --v11-arg) V11_USER_ARGS="$V11_USER_ARGS $2"; shift 2;; --inject) INJECT="$2"; shift 2;; --videos) VIDEOS=1; shift;; --rec-depth) REC_DEPTH=1; shift;; --rec-rgb) REC_RGB=1; shift;;
   --out-root) OUT_ROOT="$2"; shift 2;; --no-process) PROCESS=0; shift;; --dry-run) DRY_RUN=1; shift;;
   *) echo "unknown arg $1" >&2; exit 2;; esac; done
 case "$FRONTEND" in gt|dodt|dodtl|fapp|v11velrm|v11velgeo) ;; "") echo "--frontend is required (gt|dodt|dodtl|fapp|v11velrm|v11velgeo)" >&2; exit 2;;
   *) echo "--frontend must be gt|dodt|dodtl|fapp|v11velrm|v11velgeo (got $FRONTEND)" >&2; exit 2;; esac
 FRONTEND_NAME=$FRONTEND
-case "$FRONTEND" in v11velgeo) FRONTEND=v11; V11_CONFIG=arena_v11_geo.yaml;; v11velrm) FRONTEND=v11; V11_CONFIG=arena_v11_rematch.yaml; V11_LARGS="$V11_LARGS crop_mode:=maskfill_letterbox";; esac   # FRONTEND = the launch front end (frontends/frontend_<name>.launch); FRONTEND_NAME = what the user asked for
+# the fixed SCOT front-end arguments of arena_v11.launch (the paper's configuration): the ONE place; the whole list is written to v11_config.txt
+V11_DEFAULT_ARGS="frontend:=segfirst dyntest_confirm_m:=1 dyntest_confirm_n:=1 legacy_dyntest:=true appearance_backbone:=dinov2_vits14 legacy_udepth_thresh:=false umap_visualize:=false masktrack_diag_dump:=false"
+V11_LARGS=""
+case "$FRONTEND" in v11velgeo) FRONTEND=v11; V11_CONFIG=arena_v11_geo.yaml; V11_LARGS=" $V11_DEFAULT_ARGS$V11_USER_ARGS";; v11velrm) FRONTEND=v11; V11_CONFIG=arena_v11_rematch.yaml; V11_LARGS=" $V11_DEFAULT_ARGS$V11_USER_ARGS crop_mode:=maskfill_letterbox";; esac   # FRONTEND = the launch front end (frontends/frontend_<name>.launch); FRONTEND_NAME = what the user asked for
 case "$FRONTEND" in gt) FE_VARIANT=gt;; dodt) FE_VARIANT=dodt;; dodtl) FE_VARIANT=dodt_l;; fapp) FE_VARIANT=fapp;; v11) FE_VARIANT=scot_$FRONTEND_NAME;; esac   # scot_v11velrm | scot_v11velgeo
 [[ -z "$INJECT" || "$FRONTEND" == gt ]] || { echo "--inject needs --frontend gt (got $FRONTEND_NAME)" >&2; exit 2; }
 [[ -n "$INJECT" ]] && export GT_OUTPUT_TOPIC=/frontend/tracks_raw   # --inject: the oracle publishes on /frontend/tracks_raw, perturb_tracks.py on /frontend/tracks
-[[ -z "$START_MODE" || "$START_MODE" == time || "$START_MODE" == progress ]] || { echo "--start-mode must be time|progress" >&2; exit 2; }
 [[ -f "$SCENE" && -n "$OUT_ROOT" ]] || { echo "need --scene and --out-root" >&2; exit 2; }
+[[ -n "$FLOOR_Z" ]] || { echo "--floor-z is required" >&2; exit 2; }
 log() { printf '[arena_scot %s] %s\n' "$(date +%T)" "$*" >&2; }
+wait_until() {   # wait_until <timeout s> <poll s> <command...>: 0 as soon as the command succeeds, 1 on timeout (the caller decides: fatal or WARNING)
+  local t=$1 poll=$2 n i; shift 2; n=$(awk -v t="$t" -v p="$poll" 'BEGIN{printf "%d", t / p + 0.999}')
+  for ((i = 0; i < n; i++)); do "$@" >/dev/null 2>&1 && return 0; sleep "$poll"; done; return 1
+}
 T_START=$(date +%s.%N)
 mark() { [[ -n "${RUN_DIR:-}" && -d "$RUN_DIR" ]] && echo "$1 $(date +%s.%N)" >> "$RUN_DIR/phase_times.tsv"; true; }   # wall-clock epoch seconds, phase_times.json at exit
 descendants() { local c; for c in $(pgrep -P "$1" 2>/dev/null); do echo "$c"; descendants "$c"; done; }
@@ -114,28 +120,13 @@ SCEN_TAG=$SCEN_ID; [[ "$LIGHTING" == arena_default ]] || SCEN_TAG="${SCEN_ID}__$
 RUN_DIR="$OUT_ROOT/$SCEN_TAG/$METHOD/run_$SEED"
 [[ -e "$RUN_DIR" ]] && { echo "run dir exists: $RUN_DIR" >&2; exit 2; }
 mkdir -p "$RUN_DIR"; export ROS_LOG_DIR="$RUN_DIR/roslog"; mkdir -p "$ROS_LOG_DIR"
-dump_affinity() {   # <label>: affinity of every process (all threads of a process share it unless a library pinned them: `taskset -a` lists per thread, uniq'd per process here)
-  [[ -n "${RUN_DIR:-}" ]] || return 0
-  { echo "== $1 $(date +%s.%N)"; for pid in $(ps -eo pid=); do
-      [[ -r /proc/$pid/comm ]] || continue
-      echo "$pid $(cat /proc/$pid/comm) | $(taskset -a -pc $pid 2>/dev/null | sed 's/.*: //' | sort | uniq -c | tr '\n' ';') | $(tr '\0' ' ' < /proc/$pid/cmdline 2>/dev/null | cut -c1-110)"
-    done; } >> "$RUN_DIR/affinity.txt" 2>/dev/null; true
-}
 { [[ -f "$(dirname "$OUT_ROOT")/t_launch.txt" ]] && echo "docker_launch $(cat "$(dirname "$OUT_ROOT")/t_launch.txt")"; echo "container_start $T_START"; } > "$RUN_DIR/phase_times.tsv"
-echo "$FRONTEND_NAME" > "$RUN_DIR/frontend.txt"; echo "$FE_VARIANT" > "$RUN_DIR/frontend_variant.txt"; echo "$REF_PATH" > "$RUN_DIR/ref_path.txt"
+echo "$FRONTEND_NAME" > "$RUN_DIR/frontend.txt"; echo "$FE_VARIANT" > "$RUN_DIR/frontend_variant.txt"
 SCENE_KEY=$(basename "$SCENE" .yaml)
 if [[ -n "$INJECT" ]]; then   # --inject SPEC: levels + seeds of the error injection (perturb_tracks.py --describe validates SPEC)
   $PY $SD/perturb_tracks.py --describe "$INJECT" "$SEED" "$SCENE_KEY" > "$RUN_DIR/inject.json" || { echo "bad --inject $INJECT" >&2; exit 2; }
 fi
-cp "$SCENE" "$RUN_DIR/scene.yaml"; echo "$EXPORT" > "$RUN_DIR/export_level.txt"
-# run -> pilot variant mapping (scene.yaml `pilot:` block, written by make_pilot_scenes.py; empty fields for non-pilot scenes)
-$PY - <<PYEOF
-import csv, yaml
-d = yaml.safe_load(open("$RUN_DIR/scene.yaml")); pl = d.get("pilot") or {}; st = d.get("study") or {}
-with open("$RUN_DIR/variant.csv", "w", newline="") as f:
-    w = csv.writer(f); w.writerow(["launch_id", "scenario_id", "variant", "skin_mode", "seed", "seed_role", "cell_base", "frontend", "frontend_variant", "ref_path", "videos"])
-    w.writerow(["${LAUNCH_ID}", d.get("scenario_id"), pl.get("variant", ""), pl.get("skin_mode", ""), pl.get("seed", ""), pl.get("seed_role", ""), pl.get("cell_base", st.get("cell", "")), "$FRONTEND_NAME", "$FE_VARIANT", "$REF_PATH", $VIDEOS])
-PYEOF
+cp "$SCENE" "$RUN_DIR/scene.yaml"
 [[ -n "$INSTALL_WORLDS_OUT" ]] && echo "$INSTALL_WORLDS_OUT" > "$RUN_DIR/install_worlds.log"
 # SCOT pedestrian skins (skins/install_skins.sh, LICENSES_ASSETS.md): entity symlinks + ~/.gazebo/models mesh links. A scene that uses an arena_scot_* skin whose entity or
 # meshes are missing is fatal (the node would silently fall back to actor1 and the appearance dose would be void).
@@ -143,17 +134,8 @@ if [[ -f $SD/install_skins.sh ]]; then
   SCRIPTS=$SD bash $SD/install_skins.sh > "$RUN_DIR/install_skins.log" 2>&1 || log "WARNING: install_skins.sh failed (see install_skins.log)"
   bash $SD/install_skins.sh --check "$SCENE" >> "$RUN_DIR/install_skins.log" 2>&1 || { cat "$RUN_DIR/install_skins.log" >&2; echo "EXIT_REASON=skin_missing" > "$RUN_DIR/events.txt"; exit 4; }
 fi
-# start mode: --start-mode > scene `study.start_mode` > time; the node gets it as ~start_mode (a node that does not know the parameter ignores it)
-if [[ -z "$START_MODE" ]]; then
-  START_MODE=$($PY -c "import yaml;print(((yaml.safe_load(open('$SCENE')) or {}).get('study') or {}).get('start_mode') or '')")
-  if [[ -n "$START_MODE" ]]; then START_MODE_SRC=scene; else START_MODE=time; START_MODE_SRC=default; fi
-fi
-[[ "$START_MODE" == time || "$START_MODE" == progress ]] || { echo "start mode must be time|progress (got '$START_MODE', from $START_MODE_SRC)" >&2; exit 2; }
-printf '%s\nsource=%s\n' "$START_MODE" "$START_MODE_SRC" > "$RUN_DIR/start_mode.txt"
-SCENE_NODE_ARGS=(_scenario:=$SCENE _start_mode:=$START_MODE)
-printf '%s\n' "${SCENE_NODE_ARGS[@]}" > "$RUN_DIR/scene_node_args.txt"
-log "start mode: $START_MODE ($START_MODE_SRC)"
-if [[ $DRY_RUN == 1 ]]; then log "dry run: $RUN_DIR (map $MAP, world $WORLD, start mode $START_MODE); nothing launched"; exit 0; fi
+SCENE_NODE_ARGS=(_scenario:=$SCENE)
+if [[ $DRY_RUN == 1 ]]; then log "dry run: $RUN_DIR (map $MAP, world $WORLD); nothing launched"; exit 0; fi
 # what ran: the overlay is built from the simulation_framework tree mounted at $SF (symlinks), record both
 SF=${SF:?SF not set (start via arena_launch.sh)}
 cat $SF/.planner_config > "$RUN_DIR/planner.txt" 2>/dev/null || echo unknown > "$RUN_DIR/planner.txt"
@@ -168,20 +150,16 @@ eval "$PP"   # YAML_VREF RISK MAXOBS VMAX ROBOT_R OBS_R DT V_PED_MAX R_PED MARGI
 echo "$PP" > "$RUN_DIR/planner_params.txt"
 if [[ -n "$VREF" ]]; then echo "$VREF" > "$RUN_DIR/vref.txt"; echo "override $VREF (yaml $YAML_VREF)" >> "$RUN_DIR/vref.txt"; else echo "$YAML_VREF" > "$RUN_DIR/vref.txt"; echo "yaml $YAML_VREF" >> "$RUN_DIR/vref.txt"; fi
 echo "robot_radius=$ROBOT_R obstacle_radius_planner=$OBS_R (settings.yaml, used only for an exported obstacle without its own radius) margin_delta=$MARGIN_DELTA (added by scot_to_tmpc.py to every exported obstacle radius); metrics: robot_radius from here, GT pedestrian radius from the scene yaml" > "$RUN_DIR/radii.txt"
-echo "frontend=$FRONTEND risk=$RISK max_obstacles=$MAXOBS v_max=$VMAX r_robot=$ROBOT_R r_obstacle=$OBS_R margin_delta=$MARGIN_DELTA (r_ped=$R_PED v_ped_max=$V_PED_MAX dt=$DT) goal_tol=$GOAL_TOL goal_settle=$GOAL_SETTLE" > "$RUN_DIR/adapter_settings.txt"
-cp /scripts/arena_perception.yaml "$RUN_DIR/" 2>/dev/null
 if [[ $FRONTEND == v11 ]]; then   # the v1.1 overlay (OVERLAY_V11 of arena_launch.sh, mounted at /v11_ws, built from the v1.1 DOA tree)
   [[ -f /v11_ws/devel/setup.bash ]] || { echo "--frontend v11 needs the v1.1 overlay at /v11_ws (arena_launch.sh with OVERLAY_V11=<overlay>, built with OV=/v11_ws build_overlay.sh)" >&2; exit 2; }
   cp /v11_ws/BUILT_FROM.txt "$RUN_DIR/v11_overlay_built_from.txt" 2>/dev/null || echo MISSING > "$RUN_DIR/v11_overlay_built_from.txt"
   V11_UMAP=$(readlink -f /v11_ws/src/umap)
   { echo "v11 umap $V11_UMAP"; git -C "$V11_UMAP" rev-parse HEAD 2>&1; git -C "$V11_UMAP" status --porcelain 2>&1; } > "$RUN_DIR/v11_tree_state.txt"
-  cp "$V11_UMAP/config/$V11_CONFIG" "$V11_UMAP/launch/arena_v11.launch" "$RUN_DIR/" 2>/dev/null
-  cp /scot_ws/src/mpc_nav/scripts/v11_to_scotarray.py "$RUN_DIR/" 2>/dev/null
+  cp "$V11_UMAP/config/$V11_CONFIG" "$RUN_DIR/"   # the SCOT tracker configuration of this run (not in git: lives in the SCOT front-end tree)
   mkdir -p "$RUN_DIR/kf_log"
   echo "v11 config $V11_CONFIG frontend $FRONTEND_NAME extra_launch_args=$V11_LARGS" > "$RUN_DIR/v11_config.txt"
 fi
-cp /scripts/scot_arena.launch "$RUN_DIR/" 2>/dev/null; cp -r /scripts/frontends "$RUN_DIR/frontends" 2>/dev/null; cp /scot_ws/src/mpc_nav/scripts/gt_frontend.py "$RUN_DIR/" 2>/dev/null
-cp -r /scripts/robots/scot_disc "$RUN_DIR/robot_entity"
+cp -r /scripts/robots/scot_disc "$RUN_DIR/robot_entity"   # the debug replay (debug/scot_debug_replay.py) reads it
 
 # ---- world (Gazebo) + lighting: a copied world dir when the preset changes the world; map_file stays the original map
 $PY $SD/make_world_variant.py --world "$WORLD" --lighting "$LIGHTING" --root $ARENA_WS --map "$MAP" > "$RUN_DIR/world_info.json" 2> "$RUN_DIR/world_variant.log" \
@@ -192,7 +170,6 @@ import json
 d = json.load(open("$RUN_DIR/world_info.json")); d.update(map="$MAP", world_arg="$WORLD", lighting="$LIGHTING", scene_id="$SCEN_ID", robot_radius=$ROBOT_R)
 json.dump(d, open("$RUN_DIR/world_info.json", "w"), indent=1)
 PYEOF
-echo "$MAP $WORLD_FILE $LIGHTING" > "$RUN_DIR/map_world_lighting.txt"
 
 # ---- scene numbers (world frame = local + arena.offset)
 read -r SX SY SYAW GX GY DGX DGY < <($PY - <<PYEOF
@@ -202,7 +179,7 @@ print(r["start"][0]+o[0], r["start"][1]+o[1], r["start"][2], r["goal"][0]+o[0], 
 PYEOF
 )
 log "world: map=$MAP world_file=$WORLD_FILE lighting=$LIGHTING"
-log "scene $SCEN_ID start ($SX,$SY,$SYAW) goal ($GX,$GY) arena dummy goal ($DGX,$DGY) export=$EXPORT duration=${DURATION}s run_dir=$RUN_DIR"
+log "scene $SCEN_ID start ($SX,$SY,$SYAW) goal ($GX,$GY) arena dummy goal ($DGX,$DGY)  duration=${DURATION}s run_dir=$RUN_DIR"
 
 # ---- pre-launch chores (2026-11-25 harness speed): free-space check (map yaml/png in the world frame: start, goal, straight route for the robot disc, crossers' paths for a pedestrian),
 #      static world as small files (static_map/, static_map.json, clutter.csv: Part D input, known static map of the planner grid) and the reference path A* (--ref-path astar: known static map +
@@ -268,7 +245,7 @@ stop_videos() {   # SIGINT lets arena_video_rec.py finalise the mp4 (moov atom);
   VID_PIDS=()
   $PY - <<PYEOF
 import csv, json, os
-d = "$VIDEO_DIR"; host = os.environ.get("VIDEOS_HOST_ROOT", "/data/scot_pilot/videos") + "/" + os.path.basename(d.rstrip("/")); out = {}; lines = []
+d = "$VIDEO_DIR"; host = os.environ["VIDEOS_HOST_ROOT"] + "/" + os.path.basename(d.rstrip("/")); out = {}; lines = []
 for name, tname in (("overview", "overview_times.csv"), ("robot", "robot_cam_times.csv")):
     p = os.path.join(d, name + ".mp4")
     if not os.path.exists(p): continue
@@ -297,13 +274,12 @@ stop_v11() {   # SIGINT lets the v1.1 nodes close their gzip logs (the hard kill
 #      teleport the robot; shared-file patching would also break parallel runs). The episode timeout is disabled
 #      (timeout:=-1): otherwise Arena resets the world every 60 s.
 bash $SD/install_robot.sh > "$RUN_DIR/install_robot.log" 2>&1 || { cat "$RUN_DIR/install_robot.log" >&2; echo "EXIT_REASON=robot_entity_missing" > "$RUN_DIR/events.txt"; exit 3; }
-TG_MODE=fixed; TG_NOTE=""
-# env-gated patch of the task generator (atomic, idempotent; see install_tg_patch.sh); no patch = Arena as shipped
-if bash $SD/install_tg_patch.sh > "$RUN_DIR/install_tg_patch.log" 2>&1; then TG_MODE=event; TG_NOTE="patched task generator, SCOT_TG_EVENT_START=1"
-else TG_NOTE="install_tg_patch.sh failed (see install_tg_patch.log): fixed sleeps"; log "WARNING: $TG_NOTE"; fi
-printf '%s\n%s\n' "$TG_MODE" "$TG_NOTE" > "$RUN_DIR/tg_start.txt"
+# the task generator must carry the event-start patch (install_tg_patch.sh, applied once when the Arena workspace is built, REPRODUCE.md): a run with the
+# fixed sleeps of the unpatched one has a different start-up timing and is not comparable, so it is fatal instead of a silent fallback
+grep -q SCOT_TG_EVENT_START /ws/src/arena/arena-rosnav/task_generator/task_generator/task_generator_node.py \
+  || { echo "FATAL: Arena's task generator is not patched (run harness/arena/install_tg_patch.sh on the workspace, see REPRODUCE.md)" >&2; echo "EXIT_REASON=tg_not_patched" > "$RUN_DIR/events.txt"; exit 3; }
 ( source /opt/arena_venv/bin/activate
-  [[ $TG_MODE == event ]] && export SCOT_TG_EVENT_START=1
+  export SCOT_TG_EVENT_START=1
   exec roslaunch arena_bringup start_arena.launch simulator:=gazebo entity_manager:=pedsim model:=scot_disc local_planner:=teb \
     map_file:=$MAP world_file:=$WORLD_FILE tm_robots:=scenario tm_obstacles:=scenario headless:=2 show_rviz:=false timeout:=-1 ) > "$RUN_DIR/roslaunch_arena.log" 2>&1 &
 ARENA_PID=$!
@@ -336,10 +312,6 @@ STACK_LAUNCHED=0; TRIG_PID=""
 launch_stack() {
   [[ $STACK_LAUNCHED == 0 ]] || return 0
   STACK_LAUNCHED=1
-  echo "static_channel=true planner=$(cat "$RUN_DIR/planner.txt")" > "$RUN_DIR/static_channel.txt"
-  cp /scripts/arena_static_costmap.yaml "$RUN_DIR/" 2>/dev/null
-  [[ -n "$FLOOR_Z" ]] || FLOOR_Z=$(grep -A3 "position:" "$RUN_DIR/odom_at_ready.txt" | awk '/ z:/{z=$2} END{print (z==""?"0.0":z)}')
-  echo "$FLOOR_Z" > "$RUN_DIR/floor_z.txt"
   if [[ -n "$INJECT" ]]; then   # error injection between the oracle and the bridge (before the front end, so no oracle message is missed)
     $PY $SD/perturb_tracks.py _spec:="$INJECT" _seed:=$SEED _scene_key:="$SCENE_KEY" _stats_file:=$RUN_DIR/inject_stats.json > "$RUN_DIR/roslaunch_perturb.log" 2>&1 &
     PIDS+=($!)
@@ -382,24 +354,8 @@ for i in $(seq 1 720); do sleep 0.25
 done
 [[ $OK == 1 ]] || { log "FATAL: Arena did not come up"; echo "EXIT_REASON=arena_not_up" > "$RUN_DIR/events.txt"; exit 3; }
 mark arena_ready
-# ---- 2. disable Arena's own driving: MBF (+ its cmd_vel relay) must not compete with T-MPC. (was: sleep 3 + kill + sleep 2) wait until MBF has
-#      appeared (killed in the loop above or here), kill it, wait until it is gone; at most 3 s each
-# one check (2026-11-25): the polling loop above kills MBF the moment it exists, so normally it is already gone (kill_mbf.log); only if it is still listed: kill it and wait until it is gone.
-# (the old "wait until MBF appears" loop always ran out its 3 s + rosnode list time: arena_ready -> odom_at_ready was 8.9-9.6 s)
-if rosnode list 2>/dev/null | grep -q "^/scot_disc/move_base_flex$"; then
-  rosnode kill /scot_disc/move_base_flex /scot_disc/mbf_cmd_vel_relay /scot_disc/move_base_legacy_relay >> "$RUN_DIR/kill_mbf.log" 2>&1
-  for w in $(seq 1 15); do rosnode list 2>/dev/null | grep -q "^/scot_disc/move_base_flex$" || break; sleep 0.2; done
-fi
-# (2026-11-25: counts only Arena's MBF publishers; the SCOT stack, launched earlier now, has its own /safety_gate publisher on this topic)
-PUBS=$(rostopic info /scot_disc/cmd_vel 2>/dev/null | sed -n '/Publishers:/,/Subscribers:/p' | grep '^ \*' | awk '{print $2}' | grep -c 'move_base_flex\|mbf_cmd_vel_relay\|move_base_legacy_relay')
-log "Arena MBF publishers on /scot_disc/cmd_vel after killing MBF: $PUBS"
-echo "cmd_vel_publishers_after_mbf_kill=$PUBS" >> "$RUN_DIR/events.txt"
-# pre-GO metadata (item 3): camera_info and the depth header exist as soon as arena is ready: captured in the background, same commands and files as before
-timeout 10 rostopic echo -n1 /scot_disc/rgbd/depth/camera_info > "$RUN_DIR/camera_info.txt" 2>&1 &
-META_PIDS=($!)
-timeout 10 rostopic echo -n1 /scot_disc/rgbd/depth/image_raw/header > "$RUN_DIR/depth_header.txt" 2>&1 &
-META_PIDS+=($!)
-timeout 10 rostopic echo -n1 /scot_disc/odom > "$RUN_DIR/odom_at_ready.txt" 2>&1
+# ---- 2. Arena's MBF (+ its cmd_vel relay) is killed in the wait loop above the moment it exists (kill_mbf.log); GO asserts that no Arena publisher is left
+timeout 10 rostopic echo -n1 /scot_disc/odom > "$RUN_DIR/odom_at_ready.txt" 2>&1   # (the robot-at-start check below)
 read -r OX OY < <(grep -A3 "position:" "$RUN_DIR/odom_at_ready.txt" | awk '/ x:/{x=$2} / y:/{y=$2} END{print x, y}')
 log "robot at ready: ($OX, $OY), scenario start ($SX, $SY)"
 $PY -c "import sys,math; sys.exit(0 if math.hypot($OX-$SX,$OY-$SY)<0.6 else 1)" || { log "FATAL: robot is not at the scenario start (wrong Arena scenario / unexpected reset)"; echo "EXIT_REASON=robot_not_at_start" >> "$RUN_DIR/events.txt"; exit 3; }
@@ -429,9 +385,8 @@ with open("$RUN_DIR/skins.csv", "w", newline="") as f:
         w.writerow([i, p.get("kind", "person"), p.get("skin", ""), sdf.get(i, ("", ""))[1], p.get("radius", ""), (tab.get(p.get("skin", "")) if person else None) if (tab.get(p.get("skin", "")) is not None and person) else "", st.get("skin_mode", ""), (d.get("pilot") or {}).get("variant", st.get("variant", ""))])
 PYEOF
 if [[ $VIDEOS == 1 ]]; then   # overview camera (spawned now so that its first frames are rendered before GO)
-  VIDEO_DIR=/videos/${LAUNCH_ID:-$(basename "$(dirname "$OUT_ROOT")")}; mkdir -p "$VIDEO_DIR" || { log "FATAL: cannot create $VIDEO_DIR (is /data/scot_pilot_videos mounted at /videos?)"; exit 3; }
+  VIDEO_DIR=/videos/${LAUNCH_ID:-$(basename "$(dirname "$OUT_ROOT")")}; mkdir -p "$VIDEO_DIR" || { log "FATAL: cannot create $VIDEO_DIR (is VIDEOS_ROOT of scot.env mounted at /videos?)"; exit 3; }
   $PY $SD/arena_overview_cam.py --map "$MAP" --out "$RUN_DIR/overview_cam.json" > "$RUN_DIR/roslaunch_overview_cam.log" 2>&1 || { log "FATAL: overview camera spawn failed"; tail -3 "$RUN_DIR/roslaunch_overview_cam.log" >&2; echo "EXIT_REASON=overview_cam_failed" > "$RUN_DIR/events.txt"; exit 3; }
-  echo "$VIDEO_DIR" > "$RUN_DIR/videos_dir.txt"
 fi
 # ---- readiness gate: front end + adapter alive (/scot/perception_ok True); v11: also the CLIP node of the v1.1 roslaunch (below)
 WAIT_ARGS=(--ready --timeout $READY_TIMEOUT)
@@ -452,15 +407,10 @@ if [[ $READY_RC != 0 ]]; then
   log "FATAL: perception not ready ($(tail -1 "$RUN_DIR/perception_ready.txt"))"
   echo "EXIT_REASON=perception_not_ready" >> "$RUN_DIR/events.txt"; exit 3
 fi
-# pre-GO metadata (item 3): topic and node lists of the running stack in the background (the throttles above may already be in them; they were not before 2026-11-25)
-( rostopic list > "$RUN_DIR/topics_all.txt" 2>&1; rosnode list > "$RUN_DIR/nodes.txt" 2>&1 ) &
-META_PIDS+=($!)
-# join the background metadata jobs (item 3). The planner does not solve without a costmap: it must exist before GO (the wait started at the stack launch)
+# The planner does not solve without a costmap: it must exist before GO (the wait started at the stack launch)
 wait $COSTMAP_PID \
   && log "static costmap up: $(tr -d '\n ' < "$RUN_DIR/static_costmap_info.txt" | cut -c1-120)" \
   || { log "FATAL: static costmap not publishing"; echo "EXIT_REASON=static_costmap_not_ready" >> "$RUN_DIR/events.txt"; exit 3; }
-wait "${META_PIDS[@]}" 2>/dev/null
-log "pre-go: camera_info/header/topic lists captured"
 # ---- 5. recording
 TOPICS="/tf /tf_static /clock /scot_disc/odom /scot_disc/cmd_vel /mpc/cmd_vel_raw /mpc/status /scot_arena/goal /scot_arena/go \
  /pedsim_simulator/simulated_agents /scot_arena/model_states_20hz /frontend/tracks /scot/perception_ok /scot/safety_stop \
@@ -475,18 +425,17 @@ if [[ $REC_DEPTH == 1 ]]; then   # --rec-depth: raw depth (32FC1, every frame, ~
   # DODT/FAPP replays): ~60-100 MB per 30 s run with lz4 (Gazebo depth compresses to ~5 %). Until 2026-11-17 this went through
   # topic_tools throttle 15 -> /scot_arena/depth_15hz, which dropped ~30 % of the frames (370 of ~530 in q-imm-20261107-corridor-A).
   TOPICS="$TOPICS /scot_disc/rgbd/depth/image_raw"
-  echo "rec_depth=/scot_disc/rgbd/depth/image_raw (raw, unthrottled)" > "$RUN_DIR/rec_depth.txt"
 fi
 if [[ $REC_RGB == 1 ]]; then   # --rec-rgb (2026-11-26, open-loop replay of the v1.1 tracker): raw RGB (rgb8, every frame), the exact image the v1.1 nodes receive; use with --rec-depth
   TOPICS="$TOPICS /scot_disc/rgbd/rgb/image_raw"
-  echo "rec_rgb=/scot_disc/rgbd/rgb/image_raw (raw, unthrottled)" > "$RUN_DIR/rec_rgb.txt"
 fi
-# (was: sleep 2) wait until the throttled topics are advertised so that the recorder subscribes to them from the start; at most 3 s
-for w in $(seq 1 15); do T=$(rostopic list 2>/dev/null); grep -q '^/scot_arena/model_states_20hz$' <<< "$T" && { grep -q '^/scot_arena/static_costmap_3hz$' <<< "$T"; } && break; sleep 0.2; done
+# wait until the throttled topics are advertised so that the recorder subscribes to them from the start (a timeout is fatal: the bag would miss them)
+throttle_topics_up() { local T; T=$(rostopic list 2>/dev/null); grep -q '^/scot_arena/model_states_20hz$' <<< "$T" && grep -q '^/scot_arena/static_costmap_3hz$' <<< "$T"; }
+wait_until 10 0.2 throttle_topics_up || { log "FATAL: throttle topics not advertised within 10 s"; echo "EXIT_REASON=throttle_topics_not_up" >> "$RUN_DIR/events.txt"; exit 3; }
 log "pre-go: throttle topics advertised"
 if [[ $VIDEOS == 1 ]]; then   # recorders: the overview topic must exist (a camera that does not publish = fatal, the pilot needs the videos)
-  for w in $(seq 1 40); do rostopic list 2>/dev/null | grep -q '^/overview_cam/image_raw$' && break; sleep 0.25; done
-  rostopic list 2>/dev/null | grep -q '^/overview_cam/image_raw$' || { log "FATAL: /overview_cam/image_raw not advertised"; echo "EXIT_REASON=overview_cam_no_topic" >> "$RUN_DIR/events.txt"; exit 3; }
+  overview_up() { rostopic list 2>/dev/null | grep -q '^/overview_cam/image_raw$'; }
+  wait_until 10 0.25 overview_up || { log "FATAL: /overview_cam/image_raw not advertised"; echo "EXIT_REASON=overview_cam_no_topic" >> "$RUN_DIR/events.txt"; exit 3; }
   $PY $SD/arena_video_rec.py _topic:=/overview_cam/image_raw _out:=$VIDEO_DIR/overview.mp4 _label:=overview > "$RUN_DIR/roslaunch_video_overview.log" 2>&1 &
   VID_PIDS+=($!)
   $PY $SD/arena_video_rec.py _topic:=/scot_disc/rgbd/rgb/image_raw _out:=$VIDEO_DIR/robot.mp4 _label:=robot > "$RUN_DIR/roslaunch_video_robot.log" 2>&1 &
@@ -499,44 +448,41 @@ $PY $SD/arena_go_dump.py --out "$RUN_DIR/go_model_states.json" --scene "$SCENE" 
 DUMP_PID=$!
 rosbag record -O "$RUN_DIR/raw.bag" --lz4 $TOPICS > "$RUN_DIR/roslaunch_bag.log" 2>&1 &
 BAG_PID=$!
-for i in $(seq 1 40); do [[ -e "$RUN_DIR/raw.bag.active" || -e "$RUN_DIR/raw.bag" ]] && break; sleep 0.25; done
-# (was: sleep 2) wait until the recorder node has subscribed to the always-present topics; at most 4 s
+bag_started() { [[ -e "$RUN_DIR/raw.bag.active" || -e "$RUN_DIR/raw.bag" ]]; }
+wait_until 10 0.25 bag_started || { log "FATAL: the bag file did not appear within 10 s"; echo "EXIT_REASON=bag_not_started" >> "$RUN_DIR/events.txt"; exit 3; }
+# wait until the recorder node has subscribed to the always-present topics (a timeout is fatal: GO would start an unrecorded episode)
 REC=""
-for w in $(seq 1 16); do
+rec_subscribed() {
   [[ -n "$REC" ]] || REC=$(rosnode list 2>/dev/null | grep '^/record' | head -1)
-  if [[ -n "$REC" ]]; then RI=$(rosnode info "$REC" 2>/dev/null); grep -q ' /tf \| /tf$' <<< "$RI" && grep -q '/scot_disc/odom' <<< "$RI" && grep -q '/pedsim_simulator/simulated_agents' <<< "$RI" && break; fi
-  sleep 0.25
-done
+  [[ -n "$REC" ]] || return 1
+  local RI; RI=$(rosnode info "$REC" 2>/dev/null)
+  grep -q ' /tf \| /tf$' <<< "$RI" && grep -q '/scot_disc/odom' <<< "$RI" && grep -q '/pedsim_simulator/simulated_agents' <<< "$RI"
+}
+wait_until 15 0.25 rec_subscribed || { log "FATAL: the recorder did not subscribe within 15 s"; echo "EXIT_REASON=recorder_not_subscribed" >> "$RUN_DIR/events.txt"; exit 3; }
 log "pre-go: recorder subscribed"
 # ---- 6. go: goal for T-MPC + start of the pedestrian script, same sim stamp
 wait $DUMP_PID || { log "FATAL: scene not as designed just before GO: $(tail -1 "$RUN_DIR/go_dump.log")"; echo "EXIT_REASON=scene_not_as_designed_at_go" >> "$RUN_DIR/events.txt"; exit 3; }
 log "pre-go: $(tail -1 "$RUN_DIR/go_dump.log")"
-# MBF must still not be alive just before GO (the first check was at arena_ready, 15-30 s earlier). Publishers on /scot_disc/cmd_vel are listed with their node names (the SCOT stack's own relay / gate are
-# among them now); the Arena ones (move_base_flex, mbf_cmd_vel_relay, move_base_legacy_relay) must be 0: killed again and logged if not.
-PUBINFO=$(rostopic info /scot_disc/cmd_vel 2>/dev/null | sed -n '/Publishers:/,/Subscribers:/p' | grep '^ \*' | awk '{print $2}' | tr '\n' ',')
-PUBS_GO=$(grep -o ',' <<< "$PUBINFO" | wc -l); PUBS_MBF=$(tr ',' '\n' <<< "$PUBINFO" | grep -c 'move_base_flex\|mbf_cmd_vel_relay\|move_base_legacy_relay')
-if [[ $PUBS_MBF != 0 ]]; then rosnode kill /scot_disc/move_base_flex /scot_disc/mbf_cmd_vel_relay /scot_disc/move_base_legacy_relay >> "$RUN_DIR/kill_mbf.log" 2>&1; log "WARNING: Arena MBF publishers on /scot_disc/cmd_vel just before GO: $PUBINFO (killed again)"; fi
-log "publishers on /scot_disc/cmd_vel just before GO: total $PUBS_GO, Arena MBF $PUBS_MBF ($PUBINFO)"
-echo "cmd_vel_publishers_before_go=$PUBS_GO mbf_publishers_before_go=$PUBS_MBF nodes=$PUBINFO" >> "$RUN_DIR/events.txt"
+# Arena's MBF was killed in the wait loop (kill_mbf.log); it must not be a publisher on /scot_disc/cmd_vel at GO (the SCOT stack's own relay / gate are)
+if rostopic info /scot_disc/cmd_vel 2>/dev/null | sed -n '/Publishers:/,/Subscribers:/p' | grep -q 'move_base_flex\|mbf_cmd_vel_relay\|move_base_legacy_relay'; then
+  log "FATAL: an Arena MBF publisher is alive on /scot_disc/cmd_vel just before GO"; echo "EXIT_REASON=mbf_alive_at_go" >> "$RUN_DIR/events.txt"; exit 3
+fi
 kill -0 $TRIG_PID 2>/dev/null || log "WARNING: the armed trigger is not running (see roslaunch_trigger.log)"
 : > "$RUN_DIR/go_fire"   # fire the armed trigger (arena_trigger.py ~fire_file)
 mark go_fired
 # the goal is published by the trigger together with the path and `go`: its own log line confirms it (polled; was `rostopic echo -n1 /scot_arena/goal`, ~1.1 s of CLI start-up on the critical path)
-for w in $(seq 1 750); do grep -q "trigger: goal" "$RUN_DIR/roslaunch_trigger.log" 2>/dev/null && break; sleep 0.02; done
-grep -q "trigger: goal" "$RUN_DIR/roslaunch_trigger.log" 2>/dev/null || log "WARNING: goal not observed"
+goal_published() { grep -q "trigger: goal" "$RUN_DIR/roslaunch_trigger.log" 2>/dev/null; }
+wait_until 15 0.02 goal_published || { log "FATAL: the trigger did not publish the goal within 15 s of GO"; echo "EXIT_REASON=goal_not_published" >> "$RUN_DIR/events.txt"; exit 3; }
 log "GO (goal + scripted crossers started)"
 WALL_GO=$(date +%s.%N); mark go
-( dump_affinity at_go ) &   # background: the ps/taskset sweep must not delay the episode
 $PY $SD/arena_wait.py $DURATION $GX $GY $GOAL_TOL $GOAL_SETTLE | tee -a "$RUN_DIR/events.txt" >&2
 WALL_END=$(date +%s.%N); mark episode_end
-dump_affinity at_episode_end
 # ---- 7. stop (2026-11-25: the video recorders and the v1.1 nodes (stop_v11 ~1.8 s: SIGINT, flush of the kf logs) are closed in parallel with the bag; all three are joined before the teardown)
 log "stopping recording"
 stop_videos & SV_PID=$!
 stop_v11 & SV11_PID=$!
 close_bag; mark bag_closed
 wait $SV_PID $SV11_PID; VID_PIDS=(); V11_PID=""
-nodes_alive=$(rosnode list 2>/dev/null | tr '\n' ' '); echo "nodes_at_end=$nodes_alive" >> "$RUN_DIR/events.txt"
 hard_kill; ARENA_PID=""   # bag is closed; the container is --rm, nothing else persists: no roslaunch SIGINT escalation (~15-20 s)
 mark torn_down
 # real-time factor of the closed-loop phase: sim seconds (arena_wait.py sim_elapsed) / wall seconds between GO and the end of the wait
@@ -549,13 +495,12 @@ PYEOF
 log "RTF $(cat "$RUN_DIR/rtf.json")"
 # ---- 8. metrics. The arena_metrics.py arguments go to metrics_args.txt, process_run.sh (inline here, or later by post_queue.sh after --no-process) runs them
 #      and stamps map / world / lighting / rtf / frontend into planning_metrics.json
-printf '%q ' --run-dir "$RUN_DIR" --scene "$SCENE" --export-level $EXPORT --goal-tol $GOAL_TOL --goal-settle $GOAL_SETTLE --map "$MAP" --robot-radius "$ROBOT_R" \
-  --planner-obstacle-radius "$OBS_R" --planner-margin-delta "$MARGIN_DELTA" --vref "$(head -1 "$RUN_DIR/vref.txt")" --vref-source "$(sed -n 2p "$RUN_DIR/vref.txt" | cut -d' ' -f1)" --frontend "$FRONTEND_NAME" > "$RUN_DIR/metrics_args.txt"
+printf '%q ' --run-dir "$RUN_DIR" --scene "$SCENE" --goal-tol $GOAL_TOL --goal-settle $GOAL_SETTLE --map "$MAP" --robot-radius "$ROBOT_R" \
+  --vref "$(head -1 "$RUN_DIR/vref.txt")" --vref-source "$(sed -n 2p "$RUN_DIR/vref.txt" | cut -d' ' -f1)" --frontend "$FRONTEND_NAME" > "$RUN_DIR/metrics_args.txt"
 if [[ $PROCESS == 1 ]]; then
   log "computing metrics"
   bash $SD/process_run.sh "$RUN_DIR" >&2   # (writes metrics.log itself)
 else
-  echo "post_pending $(date +%s.%N)" > "$RUN_DIR/post_pending.txt"   # marker: the metrics step (process_run.sh) has not run; Gazebo-free, ROS-master-free (own roscore), GPU-free
   log "metrics left to process_run.sh / post_queue.sh (--no-process): $RUN_DIR"
 fi
 log "done $RUN_DIR"

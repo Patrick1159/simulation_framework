@@ -8,7 +8,8 @@
 set -euo pipefail
 H=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 CFG=${SCOT_ENV:-$H/scot.env}; [ -f "$CFG" ] || { echo "missing $CFG (cp $H/scot.env.example $H/scot.env and edit)" >&2; exit 2; }
-. "$CFG"; export SF OVERLAY OVERLAY_V11 SCRIPTS RUNS_DIR ARENA_WS ARENA_ROOT IMG SCOT_ENV=$CFG
+
+. "$CFG"; export SF OVERLAY OVERLAY_V11 RUNS_DIR ARENA_WS ARENA_ROOT IMG SCOT_ENV=$CFG
 L=$H/arena/arena_launch.sh; T=$(date +%Y%m%d-%H%M%S); mkdir -p "$RUNS_DIR" "$OVERLAY" "$OVERLAY_V11"
 [ -d "$SCOT_FE/src/umap" ] && [ -d "$SF/src/DOA/src/umap" ] && [ -d "$SF/src/onboard_detector" ] || { echo "run harness/fetch_trees.sh first" >&2; exit 2; }
 SF=$SF OV=$OVERLAY bash "$H/arena/link_overlay.sh" >/dev/null

@@ -2,7 +2,7 @@
 # Metrics of finished Arena runs, INSIDE the scot-arena container (shared by arena_scot_run.sh inline and post_queue.sh).
 #   process_run.sh <run-dir | /runs/<run-id>>...     run dir = the directory with raw.bag (<out-root>/<scene>/scot_v2/run_<seed>)
 # Runs arena_metrics.py with the arguments arena_scot_run.sh wrote to <run-dir>/metrics_args.txt, then stamps map / world / lighting / rtf / map_check /
-# frontend / start_mode into planning_metrics.json (arena_metrics.py does not know them), and records `metrics_done` in phase_times.{tsv,json}.
+# frontend into planning_metrics.json (arena_metrics.py does not know them), and records `metrics_done` in phase_times.{tsv,json}.
 # A run dir that already has planning_metrics.json is skipped (FORCE=1 recomputes; delete csv/ yourself for a fresh bag_to_csv).
 # tf2_ros.Buffer (bag_to_csv) needs a master even offline: a throw-away roscore is started when none answers.
 set -uo pipefail
@@ -51,12 +51,9 @@ except Exception as e: warn("frontend_variant.txt", e)
 try:   # pilot variant (scene.yaml pilot: block, variant.csv)
     import yaml; pm["pilot"] = (yaml.safe_load(open(R + "/scene.yaml")) or {}).get("pilot")
 except Exception as e: warn("scene.yaml", e)
-try:   # --ref-path astar (default since 2026-11-24): the pre-computed A* path on the known static map (ref_path_astar.json); length also under the old key for the table scripts
+try:   # --ref-path astar (default since 2026-11-24): the pre-computed A* path on the known static map (ref_path_astar.json)
     ra = json.load(open(R + "/ref_path_astar.json")); pm["ref_path_astar"] = {k: ra.get(k) for k in ("length_m", "straight_m", "min_clearance_m", "plan_ms", "n_expanded", "start_moved_m", "goal_moved_m", "n_clutter_polygons", "smooth_sigma_m")}
-    pm["global_path_length_m"] = ra.get("length_m")
 except Exception as e: warn("ref_path_astar.json", e)
-try: pm["start_mode"] = open(R + "/start_mode.txt").read().split()[0]   # time|progress (arena_scot_run.sh --start-mode)
-except Exception as e: warn("start_mode.txt", e)
 json.dump(pm, open(p, "w"), indent=1)
 PYEOF
   else RC=1; fi

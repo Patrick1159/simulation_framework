@@ -15,15 +15,13 @@
 set -uo pipefail
 B=$(cd "$(dirname "$(readlink -f "$0")")" && pwd); H=$(cd "$B/../.." && pwd)
 CFG=${SCOT_ENV:-$H/scot.env}; [ -f "$CFG" ] || { echo "missing $CFG (cp $H/scot.env.example $H/scot.env and edit)" >&2; exit 2; }
-. "$CFG"; export SF OVERLAY OVERLAY_V11 SCRIPTS RUNS_DIR ARENA_WS ARENA_ROOT IMG RENDER SCOT_ENV=$CFG
+. "$CFG"; export SF OVERLAY OVERLAY_V11 RUNS_DIR ARENA_WS ARENA_ROOT IMG RENDER SCOT_ENV=$CFG
 NS=1; FES=gt,scot,dodt,dodtl,fapp; TAG=$(date +%Y%m%d%H%M); DRY=0
 while [ $# -gt 0 ]; do case "$1" in --scenes) NS=$2; shift 2;; --fe) FES=$2; shift 2;; --tag) TAG=$2; shift 2;; --dry) DRY=1; shift;;
   *) sed -n '2,9p' "$0"; exit 2;; esac; done
 . "$H/arena/retry_rule.sh"; SPAWN_FAIL=0; RETRIES=0
 L=$H/arena/arena_launch.sh; P=$H/arena/post_queue.sh
-V11="--v11-arg frontend:=segfirst --v11-arg dyntest_confirm_m:=1 --v11-arg dyntest_confirm_n:=1 --v11-arg legacy_dyntest:=true \
---v11-arg appearance_backbone:=dinov2_vits14 --v11-arg legacy_udepth_thresh:=false --v11-arg umap_visualize:=false --v11-arg masktrack_diag_dump:=false"
-fe_args() { case $1 in gt) echo "--frontend gt --rec-rgb";; scot) echo "--frontend v11velrm $V11";; dodt|dodtl|fapp) echo "--frontend $1";;
+fe_args() { case $1 in gt) echo "--frontend gt --rec-rgb";; scot) echo "--frontend v11velrm";; dodt|dodtl|fapp) echo "--frontend $1";;
   *) echo "unknown front end $1" >&2; return 1;; esac; }
 mapfile -t SC < <(grep -v '^#' "$B/mini_scenes.txt" | grep .)
 [ "$NS" = all ] && NS=${#SC[@]}
