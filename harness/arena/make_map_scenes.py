@@ -1,1 +1,0 @@
-scot/make_map_scenes.py

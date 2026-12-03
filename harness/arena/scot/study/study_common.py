@@ -17,7 +17,6 @@ for _p in (os.path.join(SF, "src", "scot_bench", "src"), SCOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 WORLDS = os.path.join(SCOT, "worlds")
-OUT_DEFAULT = os.path.join(SCOT, "scenes", "study_v1")
 MATRIX_DEFAULT = os.path.join(HERE, "matrix.yaml")
 
 from scot_bench import scene_stats as ss            # noqa: E402
@@ -29,6 +28,16 @@ def load_matrix(path=None):
     mx = yaml.safe_load(open(path or MATRIX_DEFAULT))
     mx["cell_by_id"] = {c["id"]: c for c in mx["cells"]}
     return mx
+
+
+def nominal_params(mx, map_ref):
+    """(vref, t_lag) of the NOMINAL robot that scenes on a map are designed against (design / visibility / duration only; the planner's commanded
+    vref is common_args --vref and is not changed). Matrix key ``nominal_robot: {M1: {vref: .., t_lag: ..}, ...}``; ``map_ref`` is the map key (M1) or the
+    map name (scot_m1_corridor). Absent key or absent field = the global ``vref`` / ``t_lag`` (old behaviour, byte-identical scenes)."""
+    nr = mx.get("nominal_robot") or {}
+    key = map_ref if map_ref in mx.get("maps", {}) else next((k for k, v in mx.get("maps", {}).items() if v.get("name") == map_ref), map_ref)
+    e = nr.get(key) or {}
+    return float(e.get("vref", mx["vref"])), float(e.get("t_lag", mx["t_lag"]))
 
 
 def load_skins(mx, path=None):
@@ -92,10 +101,17 @@ class MapBundle(object):
         self.keepouts = [_box_poly(r["box"], inf_r) for r in hidden] + [_box_poly(d["box"], inf_d) for d in raw.get("doors", [])]
         self.reach = [[0.5 * (r["box"][0] + r["box"][2]), 0.5 * (r["box"][1] + r["box"][3])] for r in hidden]
         self.res = float(raw.get("resolution", 0.05))
-        self.nom = ss.Nominal(self.structure.start, self.structure.goal, mx["vref"], mx["t_lag"], None)
-        base = math.ceil((self.nom.t_goal + 12.0) / 0.05 - 1e-9) * 0.05
-        self.duration = round(base + float(mx["duration_slack_s"]), 2)
+        self.nom_vref, self.nom_t_lag = nominal_params(mx, name)
+        self.nom = ss.Nominal(self.structure.start, self.structure.goal, self.nom_vref, self.nom_t_lag, None)
+        self.slack_s = float(mx["duration_slack_s"])
+        self.duration = self.duration_for(12.0)
         self._anchors = None
+
+    def duration_for(self, margin_s=12.0):
+        """Scene length [s] = ceil((nominal route time + margin) / 0.05) * 0.05 + slack. ``margin_s`` 12.0 (matrix key ``duration_margin_s``, top level or per cell;
+        crowd cells of matrix_v2 use 25.0 so that a robot slowed by the crowd is not scored as a timeout) is the D14 rule of every older scene."""
+        base = math.ceil((self.nom.t_goal + float(margin_s)) / 0.05 - 1e-9) * 0.05
+        return round(base + self.slack_s, 2)
 
     @property
     def route2(self):
@@ -158,9 +174,13 @@ _BUNDLES = {}
 
 
 def bundle(name, mx):
-    if name not in _BUNDLES:
-        _BUNDLES[name] = MapBundle(name, mx)
-    return _BUNDLES[name]
+    """Map bundle, cached per map AND per the matrix values a bundle depends on (nominal robot, slack, keepout inflation), so one process can build
+    cells of different matrices (make_scenes.py: matrix.yaml and matrix_v2.yaml in one worker pool)."""
+    key = (name, nominal_params(mx, name), float(mx["duration_slack_s"]), float(mx["static"]["keepout_inflate_regions_m"]),
+           float(mx["static"]["keepout_inflate_doors_m"]))
+    if key not in _BUNDLES:
+        _BUNDLES[key] = MapBundle(name, mx)
+    return _BUNDLES[key]
 
 
 def clearance_fn_for(b: MapBundle, clutter_entries):

@@ -1,8 +1,7 @@
-#!/usr/bin/env python3
 """Scene-validity check of the pilot scenes: a scripted encounter is valid only if the pedestrian is visible early enough to yield.
 
-  python3 pilot_validity.py [--scenes DIR] [--variants P1,P5] [--seeds 1001,1002] [--jobs N] [--out DIR] [--no-select]
-  python3 pilot_validity.py --validate-gtcoll          # the seed-1001 runs of .planning/2026-11-23-arena-difficulty/gtcoll (nominal prediction vs the run)
+  check_scene(path) -> {valid, rows, post_violations, ...}    (library; used by harness/debug/scot_debug_gen.py, debug launcher `gen` mode)
+The pilot-set driver (CLI, seed selection, validity tables, the gtcoll validation) was deleted in round 3 (2026-12-02); scenes/pilot_v1 keeps its tables.
 
 RULE (coordinator, 2026-11-24). For every interacting pedestrian of a scene:
     lead = t_mind - t_entry          t_mind  time of the minimum robot-pedestrian centre distance of the NOMINAL episode
@@ -43,19 +42,12 @@ states per layer (random subsample, fixed seed). Horizon t_mind + T_AFTER (1.5 s
 DELTA = 0.5 - sqrt(0.25 - (2.9 * 0.1)^2) = 0.0927 m (STATUS_kfllr_pilot.md: "delta = 0.5-sqrt(0.25-(2.9*0.1)^2) ~0.09 m on exported radius"): the planner's exported obstacle radius
 carries this margin so that a pass at the 0.50 m collision criterion survives a 0.1 s sampling step at a closing speed of 2.9 m/s; computed here from those numbers, not re-derived physically.
 
-Outputs (in --out, default the scenes dir): validity_peds.csv (one row per pedestrian), validity.csv (one row per scene: valid + reasons), validity.md, validity_selection.json
-(seed rule: first 3 generating AND valid seeds in 1001-1010 (pilot) and 1011-1020 (calibration), per variant; P2 uses P1's scene geometry so it is selected jointly with P1).
 """
 import os
 for _k in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
     os.environ.setdefault(_k, "1")
-import argparse
-import csv
-import glob
-import json
 import math
 import sys
-from multiprocessing import Pool
 
 import numpy as np
 import yaml
@@ -72,7 +64,6 @@ from arena_astar_path import plan as astar_plan, clutter_polys      # noqa: E402
 from known_static import KnownStatic, rasterise_polygons            # noqa: E402
 
 WORLDS = os.path.join(SCOT, "worlds")
-PILOT_DIR = os.path.join(SCOT, "scenes", "pilot_v1")
 
 # ---- constants of the rule ------------------------------------------------------------------------------------------------------------------------------------------------
 D_ENC = 2.0                      # interacting if nominal min distance < D_ENC [m] (the harness encounter threshold)
@@ -483,236 +474,3 @@ def check_scene(path, ramp=False, occluding_only=False, horizon="goal", delay=0.
             r2 = check_scene(path, ramp, occluding_only, horizon, delay=float(dl), post=False)
             out["delay_valid"][float(dl)] = {"valid": r2["strict_valid"], "bad": ["ped %d: %s" % (x["ped"], x["reason"] or "not in view at the latest yield start") for x in r2["rows"] if not x["strict"]]}
     return out
-
-
-def _job(a):
-    path, ramp, occ, hz, dls = a
-    try:
-        return check_scene(path, ramp, occ, hz, delays=dls)
-    except Exception as e:                                                          # a scene the checker cannot evaluate is reported, never silently valid
-        import traceback
-        return {"scenario_id": os.path.basename(path), "rows": [], "valid": False, "n_interacting": 0, "error": "%r" % e, "tb": traceback.format_exc()}
-
-
-# ---- seed selection -----------------------------------------------------------------------------------------------------------------------------------------------------------
-RANGES = {"pilot": (1001, 1010), "calibration": (1011, 1020)}
-
-
-def select_seeds(scene_rows, build_failures=()):
-    """scene_rows: list of dict(variant, seed, valid, reason). Per variant and range: the first 3 seeds (ascending) that were generated AND are valid. P2 is its P1 twin (same scripts, only skins differ):
-    its validity is P1's, and its selection equals P1's by construction. Seeds that were not generated are listed with the generation failure, seeds not yet attempted as 'not generated'."""
-    out = {}
-    byv = {}
-    for r in scene_rows:
-        byv.setdefault(r["variant"], {})[int(r["seed"])] = r
-    fails = {(f["variant"], int(f["seed"])): f.get("error", "build failure") for f in build_failures}
-    for v in sorted(set(list(byv) + [f[0] for f in fails])):
-        for role, (lo, hi) in RANGES.items():
-            sel, skipped = [], []
-            for s in range(lo, hi + 1):
-                r = byv.get(v, {}).get(s)
-                if r is None:
-                    skipped.append({"seed": s, "reason": fails[(v, s)] if (v, s) in fails else "not attempted"})
-                elif r["valid"]:
-                    if len(sel) < 3:
-                        sel.append(s)
-                else:
-                    skipped.append({"seed": s, "reason": "invalid: " + r["reason"]})
-            out["%s/%s" % (v, role)] = {"selected": sel, "complete": len(sel) == 3, "skipped": skipped}
-    return out
-
-
-# ---- output --------------------------------------------------------------------------------------------------------------------------------------------------------------------
-def variant_seed(sid):
-    # pilot1_P5_M1_I1_low_s1001
-    parts = sid.split("_")
-    return parts[1], int(parts[-1][1:])
-
-
-def fmt(x, nd=2):
-    return "" if x is None else ("inf" if isinstance(x, float) and math.isinf(x) else ("%.*f" % (nd, x) if isinstance(x, float) else str(x)))
-
-
-def write_outputs(results, out, build_failures):
-    pcols = ["scenario_id", "variant", "seed", "ped", "in_interactions_block", "d_min_m", "t_mind_s", "T_f_s", "first_visible_s", "fov_entry_s", "vis_status", "lead_s", "t_min_s", "margin_s",
-             "range_at_entry_m", "bearing_at_entry_deg", "valid", "seen_at_decision", "reason"]
-    with open(os.path.join(out, "validity_peds.csv"), "w", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(pcols)
-        for r in results:
-            v, s = variant_seed(r["scenario_id"])
-            for x in r["rows"]:
-                w.writerow([v if c == "variant" else s if c == "seed" else fmt(x.get(c), 3) if isinstance(x.get(c), float) else x.get(c, "") for c in pcols])
-    srows = []
-    for r in results:
-        v, s = variant_seed(r["scenario_id"])
-        bad = [x for x in r["rows"] if not x["valid"]]
-        reason = "; ".join("FOV lead: ped %d: %s" % (x["ped"], x["reason"]) for x in bad) if r["rows"] else (r.get("error") or "no interacting pedestrian")
-        pv = r.get("post_violations") or []
-        if pv:
-            reason = "; ".join([x for x in [reason] if x] + ["post-encounter: " + v["reason"] for v in pv])
-        dv = r.get("delay_valid") or {}
-        srows.append({"variant": v, "seed": s, "scenario_id": r["scenario_id"], "valid": bool(r["valid"]), "valid_fov": bool(r.get("valid_fov", r["valid"])), "valid_post": not pv, "strict": bool(r.get("strict_valid")), "n_interacting": r["n_interacting"], "reason": reason,
-                      "delay_invalid": ",".join("%g" % d for d, x in sorted(dv.items()) if not x["valid"]) if dv else "n/a",
-                      "delay_reason": "; ".join("delay %g s: %s" % (d, "; ".join(x["bad"])) for d, x in sorted(dv.items()) if not x["valid"])[:300]})
-    srows.sort(key=lambda x: (x["variant"], x["seed"]))
-    with open(os.path.join(out, "validity.csv"), "w", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(["variant", "seed", "scenario_id", "valid", "rule1_fov_lead", "rule2_post_encounter", "strict_valid", "n_interacting", "reason", "strict_invalid_if_robot_delayed_s"])
-        for x in srows:
-            w.writerow([x["variant"], x["seed"], x["scenario_id"], "yes" if x["valid"] else "NO", "yes" if x["valid_fov"] else "NO", "yes" if x["valid_post"] else "NO", "yes" if x["strict"] else "no",
-                        x["n_interacting"], x["reason"], x["delay_invalid"]])
-    sel = select_seeds(srows, build_failures)
-    json.dump(sel, open(os.path.join(out, "validity_selection.json"), "w"), indent=1)
-    L = ["# pilot_v1 scene validity (pilot_validity.py)", "", "Rule 2 (post-encounter re-approach, allowance %.1f s): after its encounter ended a pedestrian is never < %.1f m from the robot outside the FOV (robot late by 0..allowance). Scene valid = rule 1 and rule 2. (The goal-zone clause (b) was dropped on 2026-11-24.) Per-scene columns in validity.csv." % (ALLOWANCE_S, D_ENC), "", "Rule 1: every interacting pedestrian enters the camera FOV (87 deg, 0.3-7.0 m, not fully occluded by the known static map or other pedestrians) at least t_min before the nominal min-distance time; t_min = reachable-set yield time (limits a in [-2, 1], |w| <= 1.2, v <= 1.5, 0.3 s delay, margin %.3f m on 0.50 m)." % DELTA, "",
-         "| scenario | ped | d_min (m) | t_mind (s) | FOV entry (s) | lead (s) | t_min (s) | margin (s) | range at entry (m) | valid | reason |", "|---|---|---|---|---|---|---|---|---|---|---|"]
-    for r in sorted(results, key=lambda r: variant_seed(r["scenario_id"])):
-        for x in r["rows"]:
-            L.append("| %s | %d | %s | %s | %s | %s | %s | %s | %s | %s | %s |" % (r["scenario_id"], x["ped"], fmt(x["d_min_m"]), fmt(x["t_mind_s"]), fmt(x["fov_entry_s"]), fmt(x.get("lead_s")), fmt(x["t_min_s"]),
-                                                                            fmt(x.get("margin_s")), fmt(x.get("range_at_entry_m")), "yes" if x["valid"] else "NO", x["reason"]))
-        if not r["rows"]:
-            L.append("| %s | - | | | | | | | | NO | %s |" % (r["scenario_id"], r.get("error") or "no interacting pedestrian"))
-    L += ["", "## Seed selection (first 3 generated AND valid seeds per range)", ""]
-    for k, v in sel.items():
-        L.append("- %s: selected %s%s; skipped %s" % (k, v["selected"], "" if v["complete"] else " (INCOMPLETE: fewer than 3)", "; ".join("%d (%s)" % (s["seed"], s["reason"][:90]) for s in v["skipped"]) or "none"))
-    open(os.path.join(out, "validity.md"), "w").write("\n".join(L) + "\n")
-    return srows, sel
-
-
-def run_scenes(scene_dir, variants=None, seeds=None, jobs=2, ramp=False, occ=False, horizon="goal", delays=()):
-    files = sorted(glob.glob(os.path.join(scene_dir, "P*", "*.yaml")))
-    sel = []
-    for f in files:
-        v, s = variant_seed(os.path.basename(f)[:-5])
-        if (variants and v not in variants) or (seeds and s not in seeds):
-            continue
-        sel.append(f)
-    args = [(f, ramp, occ, horizon, delays) for f in sel]
-    if jobs > 1:
-        with Pool(jobs) as p:
-            return p.map(_job, args, chunksize=1)
-    return [_job(a) for a in args]
-
-
-def load_build_failures(scene_dir):
-    p = os.path.join(scene_dir, "failures.json")
-    return json.load(open(p)) if os.path.exists(p) else []
-
-
-def finalize_hook(scene_dir=PILOT_DIR, jobs=2):
-    """called by make_pilot_scenes.py --finalize AFTER the manifest and failures.json are rewritten: runs the check on every written scene, adds `valid` and `validity_reason` columns to
-    manifest.csv, and appends the invalid seeds (and the reason) to failures.json (entries with `"kind": "invalid"`, replaced on every call)."""
-    res = run_scenes(scene_dir, jobs=jobs)
-    fails = [f for f in load_build_failures(scene_dir) if f.get("kind") != "invalid"]
-    srows, sel = write_outputs(res, scene_dir, fails)
-    by = {r["scenario_id"]: r for r in srows}
-    mp = os.path.join(scene_dir, "manifest.csv")
-    if os.path.exists(mp):
-        rows = list(csv.DictReader(open(mp)))
-        cols = [c for c in rows[0].keys() if c not in ("valid", "validity_reason")] + ["valid", "validity_reason"] if rows else []
-        with open(mp, "w", newline="") as f:
-            w = csv.DictWriter(f, fieldnames=cols)
-            w.writeheader()
-            for r in rows:
-                b = by.get(r["scenario_id"])
-                r["valid"] = ("yes" if b["valid"] else "NO") if b else ""
-                r["validity_reason"] = b["reason"] if b else ""
-                w.writerow(r)
-    inv = [{"variant": x["variant"], "cell": None, "seed": x["seed"], "kind": "invalid", "error": "invalid scene (pilot_validity.py): " + x["reason"]} for x in srows if not x["valid"]]
-    json.dump(fails + inv, open(os.path.join(scene_dir, "failures.json"), "w"), indent=1)
-    return srows, sel
-
-
-# ---- validation on the gtcoll runs -------------------------------------------------------------------------------------------------------------------------------------------
-GT_ROOT = "/home/tina-pat/SCOT_re/.planning/2026-11-23-arena-difficulty/gtcoll/data"
-GT_RUNS = ["p1v2", "p1v3", "p2", "p5n2", "p5v3", "p5v4"]
-
-
-def actual_entry(run, sc, ped_id):
-    """FOV-entry time of a logged run by the same visibility function, from the logged robot camera pose and GT pedestrian poses. Returns dict with times relative to GO and to T_f."""
-    import pandas as pd
-    d = os.path.join(GT_ROOT, run)
-    pm = json.load(open(os.path.join(d, "planning_metrics.json")))
-    t_go = float(pm["t_go"])
-    gt = pd.read_csv(os.path.join(d, "csv/gt.csv"))
-    cam = pd.read_csv(os.path.join(d, "csv/camera_optical.csv"))
-    rb = pd.read_csv(os.path.join(d, "csv/robot.csv"))
-    t_end = float(min(cam.t.max(), gt.t.max()))
-    t = np.arange(t_go, t_end, DT)
-    camx = np.stack([np.interp(t, cam.t, cam.x), np.interp(t, cam.t, cam.y)], -1)
-    camy = np.interp(t, cam.t, np.unwrap(cam.yaw))
-    rob = np.stack([np.interp(t, rb.t, rb.x), np.interp(t, rb.t, rb.y)], -1)
-    P = {}
-    for i, g in gt.groupby("id"):
-        g = g.sort_values("t")
-        P[int(i)] = np.stack([np.interp(t, g.t, g.x), np.interp(t, g.t, g.y)], -1)
-    ks = KnownStatic(os.path.join(d, "static_map"), os.path.join(d, "clutter.csv"))
-    p = [q for q in sc.peds if q["id"] == ped_id][0]
-    others = [(P[j], q["r"]) for q in sc.peds for j in [q["id"]] if j != ped_id and j in P]
-    vis = visible_mask(camx, camy, P[ped_id], p["r"], others, ks, sc.half_fov, sc.zmin, sc.zmax)
-    dist = np.linalg.norm(P[ped_id] - rob, axis=1)
-    k = int(np.argmin(dist))
-    t_m = float(t[k])
-    t_en, status, _ = entry_time(vis, t, t_m)
-    prog = np.maximum.accumulate(route_progress(rob, sc.start, sc.goal))
-    s_star = float(p["start"]["s_trigger_m"]) if p.get("start") else 0.0
-    kf = int(np.argmax(prog >= s_star))
-    T_f = float(t[kf])
-    return {"t_go": t_go, "T_f_rel": T_f - t_go, "t_mind_rel": t_m - t_go, "d_min": float(dist[k]), "entry_rel": None if t_en is None else t_en - t_go, "status": status,
-            "lead": None if t_en is None else t_m - t_en, "entry_tau": None if t_en is None else float(p["start"]["tau_trigger_s"]) + (t_en - T_f) if p.get("start") else None,
-            "first_vis_rel": float(t[np.argmax(vis)] - t_go) if vis.any() else None}
-
-
-def validate_gtcoll(horizon="goal"):
-    rows = []
-    summ = {r["run"] + "/%d" % r["ped"] + "/%.1f" % r["tc"]: r for r in json.load(open(os.path.join(os.path.dirname(GT_ROOT), "summary.json")))}
-    lines = ["# pilot_validity on the gtcoll seed-1001 runs", ""]
-    for run in GT_RUNS:
-        sc = Scene(os.path.join(GT_ROOT, run, "scene.yaml"))
-        res = check_scene(os.path.join(GT_ROOT, run, "scene.yaml"), horizon=horizon)
-        # nominal tau of the entry for comparison: tau = tau* + t - T_f
-        for x in res["rows"]:
-            ped = [q for q in sc.peds if q["id"] == x["ped"]][0]
-            act = actual_entry(run, sc, x["ped"])
-            tau_n = (float(ped["start"]["tau_trigger_s"]) + (x["fov_entry_s"] - x["T_f_s"])) if (x["fov_entry_s"] is not None and ped.get("start")) else None
-            gts = [r for k, r in summ.items() if k.startswith("%s/%d/" % (run, x["ped"]))]
-            rows.append({"run": run, "ped": x["ped"], "nom": x, "act": act, "tau_nom": tau_n, "gt_t_on": [round(g["t_on"] - act["t_go"] - act["T_f_rel"] + float(ped["start"]["tau_trigger_s"]), 2) for g in gts], "gt_tc": [g["tc"] for g in gts],
-                         "gt_cls": [g["cls"] for g in gts]})
-    return rows
-
-
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--scenes", default=PILOT_DIR)
-    ap.add_argument("--out", default="")
-    ap.add_argument("--variants", default="")
-    ap.add_argument("--seeds", default="")
-    ap.add_argument("--jobs", type=int, default=2)
-    ap.add_argument("--ramp", action="store_true", help="nominal robot accelerates at 1 m/s^2 to vref instead of a speed step")
-    ap.add_argument("--occluding-only", action="store_true", help="clutter with occludes: false does not block the line of sight")
-    ap.add_argument("--horizon", default="goal", choices=["full", "goal"], help="window of the min-distance search: nominal episode + settle (default) or the whole scene with the robot parked at the goal")
-    ap.add_argument("--delays", default="", help="robustness diagnostic: comma list of robot stop durations [s], e.g. 1,2,3,4 (extra columns, not part of the rule)")
-    ap.add_argument("--validate-gtcoll", action="store_true")
-    ap.add_argument("--no-write", action="store_true")
-    a = ap.parse_args()
-    if a.validate_gtcoll:
-        for r in validate_gtcoll(a.horizon):
-            n, c = r["nom"], r["act"]
-            print(json.dumps({"run": r["run"], "ped": r["ped"], "nominal": {k: (round(v, 2) if isinstance(v, float) else v) for k, v in n.items() if k not in ("scenario_id", "reason")},
-                              "nom_valid": n["valid"], "nom_reason": n["reason"], "nom_tau_entry": r["tau_nom"], "actual": {k: (round(v, 2) if isinstance(v, float) else v) for k, v in c.items()},
-                              "gtcoll_t_on_tau": r["gt_t_on"], "gtcoll_cls": r["gt_cls"]}))
-        return 0
-    out = a.out or a.scenes
-    res = run_scenes(a.scenes, set(a.variants.split(",")) if a.variants else None, set(int(s) for s in a.seeds.split(",")) if a.seeds else None, a.jobs, a.ramp, a.occluding_only, a.horizon, tuple(float(x) for x in a.delays.split(",") if x))
-    for r in res:
-        if r.get("error"):
-            print("ERROR", r["scenario_id"], r["error"])
-    if not a.no_write:
-        srows, sel = write_outputs(res, out, [f for f in load_build_failures(a.scenes) if f.get("kind") != "invalid"])
-        for x in srows:
-            print("%-30s %-3s %s" % (x["scenario_id"], "yes" if x["valid"] else "NO", x["reason"][:150]))
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

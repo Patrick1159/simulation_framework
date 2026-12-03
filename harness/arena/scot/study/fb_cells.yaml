@@ -1,0 +1,82 @@
+# The scenes/fb set: the scenes of the paper's full closed-loop batch (2026-11-30), 60 cells, 387 scenes. Read by make_scenes.py (the one generator CLI).
+# Every scene is byte-identical to scenes/fb/<key>/<file> when built in the scot-arena:noetic image; scenes/fb/MANIFEST.md5 holds the md5 of each file.
+#
+# How the set was made (round 3 report .planning/2026-12-02-harness-review/round3_wp_scenes.md has the evidence):
+#   base  = study_v1 cells (generator profile v1 = matrix.yaml), the 21 cells the batch kept.
+#   A     = crowd density sweep, N = 4/8/12/16 persons (profile v2 = matrix_v2.yaml, cell key n_peds = N); the *id cells are identical-skin copies of the
+#           I7c cells (skin_mode identical, make_study_scenes.identical_copy). A16-M2I7c was built with the 12 s duration margin (the 25 s margin could not
+#           place 16 persons in the shelf hall), except seed 6, built with the matrix margin of 25 s.
+#   B     = long static occlusion, I4 walk-dwell-walk (profile v2; seeds 3, 6, ..., 30).
+#   C     = crowd copies of base cells (profile v2).
+# Seeds: the TEST seeds of each cell = every seed the scenes round built (seeds 1-10, B 3-30 step 3; some timed out or failed their checks) except the two
+# lowest built seeds (dev seeds, 11-27 rule). They are listed explicitly because which seeds built depended on job timeouts under load, not on the code.
+# Fields: key = fb dir; profile = generator matrix; cell = matrix cell id (it seeds the rng, so it is never renamed); n_peds / duration_margin_s = cell-key
+# overrides; skin_mode identical = identical-skin copy; seed_overrides = per-seed cell-key overrides.
+profiles:
+  v1: matrix.yaml
+  v2: matrix_v2.yaml
+cells:
+# base (21 cells)
+- {key: base-M1I1lowS1, profile: v1, cell: M1_I1_low_S1, seeds: [3, 4, 5, 6, 7, 8, 9, 10]}
+- {key: base-M1I2lowS1, profile: v1, cell: M1_I2_low_S1, seeds: [3, 4, 5, 6, 7, 8, 9, 10]}
+- {key: base-M1I2midS1, profile: v1, cell: M1_I2_mid_S1, seeds: [6]}
+- {key: base-M1I3lowS1, profile: v1, cell: M1_I3_low_S1, seeds: [3, 5, 6, 7, 9, 10]}
+- {key: base-M1I5lowS1, profile: v1, cell: M1_I5_low_S1, seeds: [3, 4, 5, 6, 7, 8, 9, 10]}
+- {key: base-M1I6midS1, profile: v1, cell: M1_I6_mid_S1, seeds: [3, 5, 7, 8, 10]}
+- {key: base-M2I10boxlowS1, profile: v1, cell: M2_I10box_low_S1, seeds: [3, 4, 5, 6, 7, 8, 9, 10]}
+- {key: base-M2I10cartlowS1, profile: v1, cell: M2_I10cart_low_S1, seeds: [6, 10]}
+- {key: base-M2I10robotlowS1, profile: v1, cell: M2_I10robot_low_S1, seeds: [3, 4, 5, 6, 7, 8, 9, 10]}
+- {key: base-M2I1lowS1, profile: v1, cell: M2_I1_low_S1, seeds: [3, 4, 5, 6, 7, 8, 9, 10]}
+- {key: base-M2I3lowS1, profile: v1, cell: M2_I3_low_S1, seeds: [5, 7, 9]}
+- {key: base-M2I4lowS1, profile: v1, cell: M2_I4_low_S1, seeds: [5, 7, 8, 10]}
+- {key: base-M2I4lowS2, profile: v1, cell: M2_I4_low_S2, seeds: [5, 7, 8]}
+- {key: base-M2I5lowS1, profile: v1, cell: M2_I5_low_S1, seeds: [3, 4, 5, 6, 7, 8, 9, 10]}
+- {key: base-M2I6highS1, profile: v1, cell: M2_I6_high_S1, seeds: [6]}
+- {key: base-M3I1lowS1, profile: v1, cell: M3_I1_low_S1, seeds: [3, 4, 5, 6, 7, 8, 9, 10]}
+- {key: base-M3I2lowS1, profile: v1, cell: M3_I2_low_S1, seeds: [10]}
+- {key: base-M3I5lowS1, profile: v1, cell: M3_I5_low_S1, seeds: [5, 6, 9, 10]}
+- {key: base-M4I9longlowS1, profile: v1, cell: M4_I9long_low_S1, seeds: [3, 4, 5, 6, 7, 8, 9, 10]}
+- {key: base-M4I9mediumlowS1, profile: v1, cell: M4_I9medium_low_S1, seeds: [3, 4, 5, 6, 7, 8, 9, 10]}
+- {key: base-M4I9shortlowS1, profile: v1, cell: M4_I9short_low_S1, seeds: [3, 4, 5, 6, 7, 8, 9, 10]}
+# A crowd density (22 cells)
+- {key: A12-M1I6c, profile: v2, cell: M1_I6c, n_peds: 12, seeds: [3, 4, 5, 6, 7, 8, 9, 10]}
+- {key: A12-M1I7c, profile: v2, cell: M1_I7c, n_peds: 12, seeds: [5, 6, 7, 8, 9, 10]}
+- {key: A12-M1I7cid, profile: v2, cell: M1_I7c, n_peds: 12, skin_mode: identical, seeds: [5, 6, 7, 8, 9, 10]}
+- {key: A12-M2I7c, profile: v2, cell: M2_I7c, n_peds: 12, seeds: [3, 4, 5, 6, 7, 8, 9, 10]}
+- {key: A12-M2I7cid, profile: v2, cell: M2_I7c, n_peds: 12, skin_mode: identical, seeds: [3, 4, 5, 6, 7, 8, 9, 10]}
+- {key: A16-M1I6c, profile: v2, cell: M1_I6c, n_peds: 16, seeds: [3, 5, 6, 7, 8, 9, 10]}
+- {key: A16-M1I7c, profile: v2, cell: M1_I7c, n_peds: 16, seeds: [5, 6, 8, 9]}
+- {key: A16-M1I7cid, profile: v2, cell: M1_I7c, n_peds: 16, skin_mode: identical, seeds: [5, 6, 8, 9]}
+- {key: A16-M2I7c, profile: v2, cell: M2_I7c, n_peds: 16, duration_margin_s: 12.0, seeds: [3, 4, 5, 6, 7, 8, 9, 10], seed_overrides: {6: {duration_margin_s: 25.0}}}
+- {key: A16-M2I7cid, profile: v2, cell: M2_I7c, n_peds: 16, skin_mode: identical, duration_margin_s: 12.0, seeds: [3, 4, 5, 6, 7, 8, 9, 10], seed_overrides: {6: {duration_margin_s: 25.0}}}
+- {key: A4-M1I6c, profile: v2, cell: M1_I6c, n_peds: 4, seeds: [3, 4, 5, 6, 7, 8, 9, 10]}
+- {key: A4-M1I7c, profile: v2, cell: M1_I7c, n_peds: 4, seeds: [4, 5, 6, 7, 8, 9, 10]}
+- {key: A4-M1I7cid, profile: v2, cell: M1_I7c, n_peds: 4, skin_mode: identical, seeds: [4, 5, 6, 7, 8, 9, 10]}
+- {key: A4-M2I6c, profile: v2, cell: M2_I6c, n_peds: 4, seeds: [3, 4, 5, 6, 7, 8, 9, 10]}
+- {key: A4-M2I7c, profile: v2, cell: M2_I7c, n_peds: 4, seeds: [3, 4, 5, 6, 7, 8, 9, 10]}
+- {key: A4-M2I7cid, profile: v2, cell: M2_I7c, n_peds: 4, skin_mode: identical, seeds: [3, 4, 5, 6, 7, 8, 9, 10]}
+- {key: A8-M1I6c, profile: v2, cell: M1_I6c, n_peds: 8, seeds: [3, 4, 5, 6, 7, 8, 9, 10]}
+- {key: A8-M1I7c, profile: v2, cell: M1_I7c, n_peds: 8, seeds: [5, 6, 7, 8, 9, 10]}
+- {key: A8-M1I7cid, profile: v2, cell: M1_I7c, n_peds: 8, skin_mode: identical, seeds: [5, 6, 7, 8, 9, 10]}
+- {key: A8-M2I6c, profile: v2, cell: M2_I6c, n_peds: 8, seeds: [3, 5, 6, 7, 8, 9, 10]}
+- {key: A8-M2I7c, profile: v2, cell: M2_I7c, n_peds: 8, seeds: [3, 4, 5, 6, 7, 8, 9, 10]}
+- {key: A8-M2I7cid, profile: v2, cell: M2_I7c, n_peds: 8, skin_mode: identical, seeds: [3, 4, 5, 6, 7, 8, 9, 10]}
+# B long static occlusion (3 cells)
+- {key: B-M2I4lowS1, profile: v2, cell: M2_I4_low_S1, seeds: [9, 12, 15, 18, 21, 24, 27, 30]}
+- {key: B-M3I4lowS1, profile: v2, cell: M3_I4_low_S1, seeds: [9, 12, 15, 18, 21, 24, 27, 30]}
+- {key: B-M4I4lowS1, profile: v2, cell: M4_I4_low_S1, seeds: [9, 15, 18, 21, 24, 27]}
+# C crowd copies of base cells (14 cells)
+- {key: C-M1I1lowS1c, profile: v2, cell: M1_I1_low_S1c, seeds: [3, 4, 5, 6, 7, 8, 9, 10]}
+- {key: C-M1I2lowS1c, profile: v2, cell: M1_I2_low_S1c, seeds: [3, 4, 5, 6, 7, 8, 9, 10]}
+- {key: C-M1I2midS1c, profile: v2, cell: M1_I2_mid_S1c, seeds: [3, 4, 5, 6, 7, 8, 9, 10]}
+- {key: C-M1I3lowS1c, profile: v2, cell: M1_I3_low_S1c, seeds: [9]}
+- {key: C-M1I5lowS1c, profile: v2, cell: M1_I5_low_S1c, seeds: [3, 4, 5, 6, 7, 8, 9, 10]}
+- {key: C-M1I6highS1c, profile: v2, cell: M1_I6_high_S1c, seeds: [3, 4, 5, 6, 7, 8, 9, 10]}
+- {key: C-M1I6midS1c, profile: v2, cell: M1_I6_mid_S1c, seeds: [3, 4, 5, 6, 7, 8, 9, 10]}
+- {key: C-M3I1lowS1c, profile: v2, cell: M3_I1_low_S1c, seeds: [3, 4, 5, 6, 7, 8, 9, 10]}
+- {key: C-M3I4lowS1c, profile: v2, cell: M3_I4_low_S1c, seeds: [6, 9]}
+- {key: C-M3I5lowS1c, profile: v2, cell: M3_I5_low_S1c, seeds: [5, 6, 9, 10]}
+- {key: C-M3I6midS1c, profile: v2, cell: M3_I6_mid_S1c, seeds: [3, 5, 6, 7, 10]}
+- {key: C-M4I9longlowS1c, profile: v2, cell: M4_I9long_low_S1c, seeds: [3, 4, 5, 6, 7, 8, 9, 10]}
+- {key: C-M4I9mediumlowS1c, profile: v2, cell: M4_I9medium_low_S1c, seeds: [4, 5, 6, 7, 8, 9, 10]}
+- {key: C-M4I9shortlowS1c, profile: v2, cell: M4_I9short_low_S1c, seeds: [3, 4, 5, 6, 7, 8, 9, 10]}

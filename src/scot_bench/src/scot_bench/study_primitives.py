@@ -233,6 +233,12 @@ class StudyCtx(object):
         self.bg_max_cand, self.bg_t_in_min, self.bg_lanes, self.i6_max_cand = 200, 0.0, False, 300     # background-density loop settings (the matrix overrides them)
         self.route_extension = "retrace"      # "sink": an agent whose script is shorter than the scene walks on to far graph nodes instead of retracing its last leg (see _sink_leg)
         self.rel_shifts = REL_SHIFTS          # relative group shifts a background candidate must survive (see _pair_ok); the matrix relaxes it for I6 high
+        self.clock = "person"                 # "person" (default, study_v1 / pilot_v1): one sync group per background person; "scene": every agent of the scene shares one sync group / trigger
+        self.scene_group = "g1"               # the group name of the scene clock
+        self.n_peds = None                    # total number of persons in the scene (core + background); None = the density band decides (study_v1)
+        self.person_occ_stats = False         # opt-in: study.params.person_occlusion_designed_s / n_person_occl_gt1s (scene_stats.person_occlusion)
+        self.bg_mode = "walkers"              # background persons: "walkers" (add_background, scripted one-person walks) or "crowd" (crowd_sim.add_crowd: offline
+                                              # social-force simulation among the background persons, replayed open loop; needs clock "scene" and n_peds)
         if occ is not None:
             bounds = free_bounds(occ)
         else:
@@ -586,7 +592,7 @@ def anchored_walk(ctx: StudyCtx, xp, u, T: float, v: float, r: float, tags=("stu
             route = [np.asarray(p, float) for p in pre] + [xp, b]
             L = float(sum(np.linalg.norm(route[k + 1] - route[k]) for k in range(len(route) - 2))) + d_in
         t_on_est = T - (L / v + 0.8 * v)
-        if t_on_est < ss.T_LAG + 0.5 / ss.VREF - 0.2:
+        if t_on_est < ctx.t_lag + 0.5 / ctx.vref - 0.2:
             ctx.count("walk:source_too_far_for_T")
             continue
         tries += 1
@@ -623,7 +629,7 @@ def finalize_groups(ctx: StudyCtx, agents: List[Agent]) -> bool:
         groups.setdefault(a.group, []).append(a)
     for g, mem in groups.items():
         s_on_min = min(ss.s_on_of(a.t_on, ctx.vref, ctx.t_lag) for a in mem)
-        s_star, tau = ss.group_trigger(s_on_min)
+        s_star, tau = ss.group_trigger(s_on_min, ctx.vref, ctx.t_lag)
         for a in mem:
             if tau > a.t_on + 1e-9:
                 return False
@@ -779,6 +785,177 @@ def build_i3(ctx: StudyCtx, size: int, spacing: Optional[float] = None, mode: Op
                  {"group_size": size, "spacing_m": round(d, 3), "mode": mode, "design_core_ids": [a.id for a in ags]})
 
 
+# ------------------------------------------------------------------------------------------------ I7 group crossing the route, then splitting
+def _i7_proxy(ctx, xp, u, nrm, offs, v, T):
+    """Straight-line proxies of the group members through xp (heading u, arrival T): {id: Trajectory} on the scene grid."""
+    t = ss.time_grid(ctx.nom, ctx.duration)
+    return {k + 1: Trajectory(t, (xp + o * nrm)[None, :] + (t - T)[:, None] * v * u[None, :]) for k, o in enumerate(offs)}
+
+
+def _i7_sinks(ctx, P_list, u, min_turn_deg=35.0, max_first_turn_deg=110.0, min_sink_sep=2.0, tries=40):
+    """One exit path per member from its split point P_j: a waypoint-graph route to a far node (>= 3 m from P_j), first-leg heading within ``max_first_turn_deg`` of
+    the crossing heading ``u``, every pair of first-leg headings >= ``min_turn_deg`` apart and the sink nodes >= ``min_sink_sep`` apart. Returns a list of point
+    lists (without the start P_j) or None."""
+    g = ctx.graph
+    from scipy.sparse.csgraph import dijkstra
+    r = ctx.rng
+    per = []
+    for P in P_list:
+        try:
+            i0 = g.nearest(np.asarray(P, float), los=True)
+        except ValueError:
+            return None
+        dist = dijkstra(g.cost, directed=False, indices=i0)
+        d_cur = np.linalg.norm(g.nodes - np.asarray(P, float)[None, :], axis=1)
+        ok = np.isfinite(dist) & (d_cur >= 3.0)
+        per.append((i0, dist, np.nonzero(ok)[0]))
+    chosen = []                                   # (route points incl. P, first-leg unit heading, sink xy)
+    for m, P in enumerate(P_list):
+        i0, dist, pool = per[m]
+        if not len(pool):
+            return None
+        order = list(r.permutation(pool))[:tries]
+        got = None
+        for j in order:
+            try:
+                rt = g.pull_string(np.vstack([np.asarray(P, float)[None, :], g.nodes[g.node_path(i0, int(j))]]))
+            except ValueError:
+                continue
+            h = rt[1] - rt[0]
+            nh = float(np.linalg.norm(h))
+            if nh < 1e-9:
+                continue
+            h = h / nh
+            if math.degrees(math.acos(float(np.clip(h @ u, -1, 1)))) > max_first_turn_deg:
+                continue
+            if any(math.degrees(math.acos(float(np.clip(h @ c[1], -1, 1)))) < min_turn_deg or float(np.linalg.norm(rt[-1] - c[2])) < min_sink_sep for c in chosen):
+                continue
+            got = (rt, h, np.asarray(rt[-1], float))
+            break
+        if got is None:
+            return None
+        chosen.append(got)
+    return chosen
+
+
+def build_i7(ctx: StudyCtx, level: str, bands: Optional[dict] = None, size: int = 2, mode: str = "across", s_range: Optional[Tuple[float, float]] = None,
+             side: Optional[float] = None, max_cand: int = 400) -> Built:
+    """I7 (scenes round, plan M-A): ``size`` (2 or 3) persons side by side (centre spacing U(0.55, 1.0) m, along the route heading, as I3 'across') walk ACROSS the
+    route in one sync group at one speed, so the member nearer to the robot hides the farther one; after the crossing (``d_s`` U(1.5, 2.5) m past the route) the
+    members split to different sinks (first-leg headings >= 35 deg apart, sink nodes >= 2 m apart), so a hidden member re-emerges on its own path.
+    Level: the longest person-person run of a core member on the nominal path (``scene_stats.person_occlusion``, all agents occlude) lies in the band of ``level``.
+    Search: spacing, speed, crossing point, robot lead, side; a straight-line proxy filters (band), then the realised walks are re-measured.
+    ``s_range`` / ``side``: generator-chosen crossing point (open region of M3 / M4), as for I2. Only mode 'across' is built ('file' is not implemented)."""
+    if mode != "across":
+        raise BuildFailed("I7: mode '%s' not implemented" % mode)
+    bands = bands or ss.occlusion_bands()
+    lo, hi = bands[level]
+    nom, r = ctx.nom, ctx.rng
+    offs_of = lambda d: [0.0, d] if size == 2 else [-d, 0.0, d]
+    n_try = 0
+    for it in range(max_cand):
+        d = float(r.uniform(0.55, 1.0))
+        v = ctx.speed()
+        lat = float(r.uniform(-0.5, 0.5))
+        sd = float(r.choice([-1.0, 1.0])) if side is None else float(side)
+        lead = float(r.uniform(3.0, 5.0))
+        if s_range is None:
+            t_c = float(r.uniform(ctx.t_lag + 2.0, nom.t_goal - 2.0))
+            s_y = min(float(nom.s_at(t_c)) + lead, nom.L - 0.5)
+        else:
+            s_y = float(r.uniform(*s_range))
+            lead = min(lead, s_y - 1.3)
+            if lead < 2.0:
+                ctx.count("i7:no_robot_time")
+                continue
+            t_c = float(nom.t_of_s(s_y - lead))
+            if t_c > nom.t_goal - 1.0:
+                ctx.count("i7:too_late")
+                continue
+        xp = nom.point(s_y, lat)
+        u = sd * nom.normal(s_y)
+        nrm = np.array([-u[1], u[0]])
+        offs = offs_of(d)
+        px = _i7_proxy(ctx, xp, u, nrm, offs, v, t_c)
+        tg_ = ss.time_grid(nom, ctx.duration)
+        win = (tg_ >= t_c - float(ctx.d_in or 2.0) / v) & (tg_ <= t_c + 1.5 / v)          # the straight stretch that is walked: approach leg (d_in, default 2 m) before xp, 1.5 m after
+        if min(float(np.min(ctx.clear_fn(tr.xy[win]))) for tr in px.values()) < ctx.r_ped + 0.05:
+            ctx.count("i7:proxy_leaves_free_space")
+            continue
+        po = ss.person_occlusion(px, nom, ctx.occluders, ids=list(px))
+        dur = max([x["dur"] for v_ in po.values() for x in v_], default=0.0)
+        if not (lo - 1e-9 <= dur < hi):
+            ctx.count("i7:proxy_out_of_band")
+            continue
+        n_try += 1
+        ctx.count("i7:proxy_in_band")
+        rr0 = anchored_walk(ctx, xp, u, t_c, v, ctx.r_ped, ("I7", mode), allow_graph=False, max_tries=30)
+        if rr0 is None:
+            ctx.count("i7:no_straight_source")
+            continue
+        S, a_pt = np.asarray(rr0["route"][0], float), np.asarray(rr0["route"][1], float)
+        # split points: d_s past the route axis, on each member's own line
+        d_s_want = float(r.uniform(1.5, 2.5))
+        Ps, bad = [], False
+        for o in offs:
+            xo = xp + o * nrm
+            f = ctx.free_along(xo, u, ctx.r_ped, 14.0)
+            d_s = min(d_s_want, f - 0.2)
+            if d_s < 1.0:
+                bad = True
+                break
+            Ps.append(xo + u * d_s)
+        if bad:
+            ctx.count("i7:no_room_to_split")
+            continue
+        sinks = _i7_sinks(ctx, Ps, u)
+        if sinks is None:
+            ctx.count("i7:no_distinct_sinks")
+            continue
+        members, ok_all = [], True
+        ctx.extension_avoid = None
+        for o, (rt, h, snk) in zip(offs, sinks):
+            pts = [S + o * nrm, a_pt + o * nrm, xp + o * nrm] + [np.asarray(q, float) for q in rt]
+            if float(np.min(ctx.clear_fn(np.vstack([pts[0], pts[1]])))) < ctx.r_ped + 0.05 or not ctx.hold_ok(pts[0], ctx.r_ped, rr0["t_on"]):
+                ctx.count("i7:member_source_bad")
+                ok_all = False
+                break
+            try:
+                rm = realize(ctx, pts, v, 2, t_c)
+            except BuildFailed as e:
+                ctx.count("i7:realize_failed:" + str(e)[:80])
+                ok_all = False
+                break
+            if not ctx.hold_ok(pts[0], ctx.r_ped, rm["t_on"]):
+                ctx.count("i7:member_source_visible_after_realize")
+                ok_all = False
+                break
+            rm["meta"]["tags"] = ["I7", mode]
+            rm["meta"]["offset_m"] = o
+            members.append(rm)
+        if not ok_all:
+            continue
+        sk = r.permutation(len(SKINS))
+        ags = [_mk_agent(ctx, rm, skin=SKINS[int(sk[i % len(SKINS)])], group="g1") for i, rm in enumerate(members)]
+        trajs = {a.id: a.traj() for a in ags}
+        po = ss.person_occlusion(trajs, nom, ctx.occluders, ids=list(trajs))
+        by_m = {a.id: max([x["dur"] for x in po[a.id]], default=0.0) for a in ags}
+        dur = max(by_m.values())
+        if not (lo - 1e-9 <= dur < hi):
+            ctx.count("i7:realised_out_of_band_%d" % int(dur))
+            ctx.next_id -= len(ags)
+            continue
+        pairs = [{"type": "group", "ids": [ags[i].id, ags[j].id]} for i in range(len(ags)) for j in range(i + 1, len(ags))]
+        cl = ss.closest_to_robot(ags[len(ags) // 2].traj(), nom)
+        runs_ = [dict(id=i, **{k: round(x[k], 2) for k in ("t0", "t1", "dur")}, by=x["by"]) for i, v_ in po.items() for x in v_]
+        ev = [{"t": cl["t"], "kind": "robot_closest", "ids": [a.id for a in ags], "params": {"dist_m": round(cl["dist"], 3), "centre_agent": ags[len(ags) // 2].id}}]
+        return Built(ags, pairs, ev, {"group_size": size, "spacing_m": round(d, 3), "mode": mode, "occlusion_level": level, "occlusion_band_s": [lo, hi],
+                                      "person_occlusion_designed_s": round(dur, 2), "person_occlusion_runs": runs_, "split_xy": [[round(float(q), 3) for q in P_] for P_ in Ps],
+                                      "sink_xy": [[round(float(q), 3) for q in sn[2]] for sn in sinks],
+                                      "exit_headings_deg": [round(math.degrees(math.atan2(sn[1][1], sn[1][0])), 1) for sn in sinks], "design_core_ids": [a.id for a in ags]})
+    raise BuildFailed("I7 %s: no group crossing with person occlusion in [%.1f, %.1f) after %d candidates (%d proxies in band)" % (level, lo, hi, max_cand, n_try))
+
+
 # ------------------------------------------------------------------------------------------------ background / flow
 def _in_view_series(ctx, agent: Agent):
     t, vis = ss.nominal_visibility({agent.id: agent.traj()}, ctx.nom, ctx.occluders, ids=[agent.id])
@@ -794,10 +971,16 @@ def current_n(ctx, agents: Sequence[Agent]) -> np.ndarray:
     return ss.view_count(vis, [a.id for a in ps])
 
 
+def n_persons(agents) -> int:
+    return sum(1 for a in agents if a.is_person)
+
+
 def add_background(ctx: StudyCtx, agents: List[Agent], band: Tuple[int, int], axis_only: bool = False, max_cand: int = 200, hidden: bool = True,
-                   group_prefix: str = "bg", t_in_min: float = 0.0, lanes: bool = False, window_s: Optional[float] = None) -> dict:
+                   group_prefix: str = "bg", t_in_min: float = 0.0, lanes: bool = False, window_s: Optional[float] = None, n_peds: Optional[int] = None) -> dict:
     """Add one-person interactions until the 1-s sustained in-view level reaches band[0]; a candidate that makes the level exceed band[1] or violates a
-    pairwise gap is rejected. Candidates are placed where they enter the wedge during the encounter window (D11). Returns {level, added, tried}."""
+    pairwise gap is rejected. Candidates are placed where they enter the wedge during the encounter window (D11). Returns {level, added, tried}.
+    ``n_peds`` (scenes round, M-C): stop when the scene has that many persons in total; the band is then no stop rule and no rejection rule (``level`` is
+    reported). ``ctx.clock == "scene"``: the candidate joins the scene's sync group, so ``_pair_ok`` checks its gaps at the nominal timing only."""
     nom, r = ctx.nom, ctx.rng
     n = current_n(ctx, agents)
     level = ss.sustained_peak(n)
@@ -806,7 +989,7 @@ def add_background(ctx: StudyCtx, agents: List[Agent], band: Tuple[int, int], ax
     if window_s:         # all candidates enter the view within one window: persons that are in view at the same time are what the in-view level counts
         tc = float(r.uniform(t_lo + 0.5 * window_s, t_hi - 0.5 * window_s))
         t_lo, t_hi = tc - 0.5 * window_s, tc + 0.5 * window_s
-    while level < band[0] and tried < max_cand:
+    while (n_persons(agents) < n_peds if n_peds is not None else level < band[0]) and tried < max_cand:
         tried += 1
         t_in = float(r.uniform(t_lo, t_hi))
         s_in = float(nom.s_at(t_in))
@@ -825,8 +1008,12 @@ def add_background(ctx: StudyCtx, agents: List[Agent], band: Tuple[int, int], ax
         rr = anchored_walk(ctx, Y, u, t_in, v, ctx.r_ped, ("background",), max_tries=25)
         if rr is None:
             continue
-        cand = _mk_agent(ctx, rr, group="%s%d" % (group_prefix, ctx.next_id))
+        cand = _mk_agent(ctx, rr, group=ctx.scene_group if ctx.clock == "scene" else "%s%d" % (group_prefix, ctx.next_id))
         if not _pair_ok(ctx, agents, cand):
+            continue
+        if n_peds is not None:
+            agents.append(cand)
+            added += 1
             continue
         _, nc = _in_view_series(ctx, cand)
         n2 = n + nc
@@ -835,7 +1022,9 @@ def add_background(ctx: StudyCtx, agents: List[Agent], band: Tuple[int, int], ax
             continue
         agents.append(cand)
         n, level, added = n2, lv, added + 1
-    return {"level": level, "added": added, "tried": tried}
+    if n_peds is not None:
+        level = ss.sustained_peak(current_n(ctx, agents))
+    return {"level": level, "added": added, "tried": tried, "n_persons": n_persons(agents)}
 
 
 def build_i6(ctx: StudyCtx, dens: str, accept_below: bool = False, max_cand: Optional[int] = None) -> Built:
@@ -843,8 +1032,12 @@ def build_i6(ctx: StudyCtx, dens: str, accept_below: bool = False, max_cand: Opt
     reaches the band (plan decision 4)."""
     band = BANDS_DENSITY[dens]
     agents: List[Agent] = []
-    st = add_background(ctx, agents, band, axis_only=True, max_cand=max_cand or ctx.i6_max_cand, group_prefix="f", t_in_min=ctx.bg_t_in_min, lanes=ctx.bg_lanes, window_s=ctx.bg_window_s)
-    if st["level"] < band[0] and not (accept_below and st["level"] >= 1):      # accept_below: the label is kept, the achieved level is reported (I6 high)
+    st = add_background(ctx, agents, band, axis_only=True, max_cand=max_cand or ctx.i6_max_cand, group_prefix="f", t_in_min=ctx.bg_t_in_min, lanes=ctx.bg_lanes, window_s=ctx.bg_window_s,
+                        n_peds=ctx.n_peds)
+    if ctx.n_peds is not None:          # N is the input; the in-view level is a reported label
+        if st["n_persons"] < ctx.n_peds:
+            raise BuildFailed("I6: %d of %d persons placed after %d candidates" % (st["n_persons"], ctx.n_peds, st["tried"]))
+    elif st["level"] < band[0] and not (accept_below and st["level"] >= 1):      # accept_below: the label is kept, the achieved level is reported (I6 high)
         raise BuildFailed("I6: in-view level %d < %d after %d candidates" % (st["level"], band[0], st["tried"]))
     return Built(agents, [], [], {"flow_total": len(agents), "level_reached": st["level"], "candidates_tried": st["tried"], "design_core_ids": []})
 
@@ -855,12 +1048,309 @@ def _straight(ctx, Q, u, v, T):
     return Trajectory(t, Q[None, :] + (t - T)[:, None] * v * u[None, :])
 
 
+# ------------------------------------------------------------------------------------------------ I4 long: walk - dwell - walk behind a static occluder (scenes round, WP-C)
+# Mechanism (plan.md "WP-C", wpC/probe_report.md family (a)): a pedestrian walks visibly to a spot in the shadow of a tall occluder (as seen from the nominal
+# robot), stops there for the shadow interval (designed dwell: picking / waiting), and walks out visibly. A straight walk cannot stay in a moving shadow for
+# 2.8 s (the moving camera sees round the occluder), a stop can. Search = exhaustive over dwell point, entry / exit heading, speed and dwell start / end on
+# a field of V / B / OUT states of a standing point on the nominal path; every candidate is realised with the ordinary anchored walk and re-evaluated exactly.
+I4L_PRE_MIN, I4L_POST_MIN = 1.0, 0.5       # visible run before / after the block [s] (user, Feishu sec. 10: pre >= 1.0 s)
+I4L_SPEEDS = (1.0, 1.2, 1.4)               # cruise speeds of the walk [m/s] (SPEED_PERSON range)
+I4L_NHEAD = 16                             # entry / exit headings
+I4L_WIN = 60                               # entry / exit window [samples of 0.1 s] searched around the dwell
+I4L_A_T = 1.5                              # peak acceleration of the person's stop / start ramps [m/s^2] (probe: 1.5; motion.A_TAN = 1.0 is the library default; limits.a_max = 2.0)
+I4L_V_VIS_MIN = 0.7                        # minimum walking speed in the visible runs before / after the block [m/s] (None: on the cruise plateau only; own choice, above the usual 0.3-0.5 m/s dynamic gates)
+I4L_MIN_STAND = 1.2                        # a dwell point must be blocked as a standing point for at least this long [s]
+_I4L_CACHE = {}
+_OUT, _VIS, _BLK = 0, 1, 2
+
+
+def _smooth_dist(tau, v, a_t=None):
+    """Distance covered in time ``tau`` from rest by a smoothstep ramp to ``v`` (``motion.speed_program``); by time symmetry also the distance to the stop
+    point ``tau`` before a smoothstep stop. Then constant speed ``v``."""
+    a_t = mo.A_TAN if a_t is None else a_t
+    T = 1.5 * v / a_t
+    u = np.clip(np.asarray(tau, float) / T, 0.0, 1.0)
+    return np.where(np.asarray(tau, float) <= T, T * v * (u ** 3 - u ** 4 / 2.0), 0.5 * T * v + v * (np.asarray(tau, float) - T))
+
+
+def _i4l_field(ctx, grid=0.1, dt=0.1, reach=7.6):
+    """State of a standing point (centre ray, as ``labeler.ped_visibility``) at every free grid cell within ``reach`` of the nominal route and every time
+    step: OUT (not in the FOV) / VIS / BLK, seen from the nominal robot ``ctx.nom`` behind ``ctx.occluders``. Free = static pedestrian clearance (r + 0.2 m).
+    Cached per (map, nominal robot, static geometry, occluders) in the process."""
+    import hashlib
+    from scipy.spatial import cKDTree
+    from .labeler import fov_mask
+    nom = ctx.nom
+    h = hashlib.md5()
+    for q in list(ctx.structure.all_polys()) + list(ctx.clutter_polys):
+        h.update(np.round(np.asarray(q, float), 3).tobytes())
+    for oid, q in ctx.occluders:
+        h.update(str(oid).encode() + np.round(np.asarray(q, float), 3).tobytes())
+    key = (ctx.map_name, tuple(np.round(nom.pts.ravel(), 3)), round(nom.vref, 4), round(nom.t_lag, 4), grid, dt, ctx.r_ped, h.hexdigest())
+    if key in _I4L_CACHE:
+        return _I4L_CACHE[key]
+    if ctx.occ is not None:
+        x0, x1, y0, y1 = free_bounds(ctx.occ)
+    else:
+        allp = np.vstack(ctx.structure.all_polys() + ctx.clutter_polys)
+        x0, y0 = allp.min(0)
+        x1, y1 = allp.max(0)
+    xs = np.arange(x0 + grid / 2, x1, grid)
+    ys = np.arange(y0 + grid / 2, y1, grid)
+    X, Y = np.meshgrid(xs, ys)
+    pts = np.stack([X.ravel(), Y.ravel()], 1)
+    d_route, _ = cKDTree(nom.route_points(0.25)).query(pts)
+    roi = np.nonzero(d_route <= reach)[0]
+    free = np.zeros(len(pts), bool)
+    free[roi] = ctx.clear_fn(pts[roi]) >= ctx.r_ped + 0.2
+    fi = np.nonzero(free)[0]
+    P = pts[fi]
+    t = np.arange(0.0, nom.t_goal + 1e-9, dt)
+    cam = nom.cam(t)
+    yaw = nom.yaw_at_s(nom.s_at(t))
+    st = np.zeros((len(t),) + X.shape, np.uint8)
+    flat = st.reshape(len(t), -1)
+    for k in range(len(t)):
+        inf = fov_mask(cam[k], yaw[k], P, ss.STUDY_FOV)
+        ii = np.nonzero(inf)[0]
+        blk = np.zeros(len(ii), bool)
+        if len(ii):
+            A = np.repeat(cam[k][None, :], len(ii), 0)
+            for _, poly in ctx.occluders:
+                blk |= geo.segments_hit_polygon(A, P[ii], poly)
+        flat[k, fi[ii]] = np.where(blk, _BLK, _VIS)
+    fld = {"st": st, "free": free.reshape(X.shape), "xs": xs, "ys": ys, "t": t, "grid": grid, "dt": dt}
+    _I4L_CACHE.clear()          # one map at a time (a worker builds the cells of a map in a row); the field of a clutter layout is not reused
+    _I4L_CACHE[key] = fld
+    return fld
+
+
+def _i4l_runs(mask):
+    out, i, n = [], 0, len(mask)
+    while i < n:
+        if mask[i]:
+            j = i
+            while j < n and mask[j]:
+                j += 1
+            out.append((i, j))
+            i = j
+        else:
+            i += 1
+    return out
+
+
+def _i4l_search(ctx, fld, lo_s, pre_min=I4L_PRE_MIN, post_min=I4L_POST_MIN, pstep=2, min_stand=I4L_MIN_STAND, M=I4L_WIN, t_on_min=0.0, a_t=None, v_vis_min=None, margin_s=0.2, n_var=4):
+    """All dwell points P (every ``pstep`` cells) with a walk - dwell - walk pattern whose blocked time is >= ``lo_s`` on the field: per P the best of
+    (stop sample ks, go sample ke, entry heading, exit heading, speed). Entry / exit are straight lines in free space, the entry V window (``pre_min``) and the
+    exit V window (``post_min``) lie on the cruise plateau, the dwell covers the in-place turn between the two headings. Returns a list of dicts sorted by
+    blocked time (descending). ``t_on_min``: earliest sample time the walk may be at the start of its entry window (onset constraint). ``a_t``: peak acceleration of
+    the smoothstep stop / start ramps (default ``motion.A_TAN``). ``v_vis_min``: None = the V windows lie on the cruise plateau; else they may reach into the ramp
+    as long as the walking speed there is >= ``v_vis_min``."""
+    a_t = mo.A_TAN if a_t is None else a_t
+    min_exit = float(getattr(ctx, "min_exit", 2.5))
+    st, free, xs, ys, dt, grid = fld["st"], fld["free"], fld["xs"], fld["ys"], fld["dt"], fld["grid"]
+    T, H, W_ = st.shape
+    B = (st == _BLK)
+    best = np.zeros((H, W_), int)
+    cur = np.zeros((H, W_), int)
+    for k in range(T):
+        cur = np.where(B[k] & free, cur + 1, 0)
+        best = np.maximum(best, cur)
+    sel = free & (best >= int(round(min_stand / dt)))
+    sel[1::pstep, :] = False
+    sel[:, 1::pstep] = False
+    Pi = np.argwhere(sel)
+    nP = len(Pi)
+    if nP == 0:
+        return []
+    PY, PX = Pi[:, 0], Pi[:, 1]
+    NH, NV = I4L_NHEAD, len(I4L_SPEEDS)
+    heads = np.arange(NH) * 2.0 * math.pi / NH
+    npre, npost = int(round(pre_min / dt)), int(round(post_min / dt))
+    ms = np.arange(M + 1)
+    tau = ms * dt
+    SP = st[:, PY, PX]                                    # standing state [T, nP]
+    best_en = np.full((nP, T, NH, NV), -1, np.int8)
+    best_ex = np.full((nP, T, NH, NV), -1, np.int8)
+    kset = np.nonzero((SP == _BLK).any(1))[0]
+    for side, best_arr, nwin in ((-1, best_en, npre), (+1, best_ex, npost)):
+        for hi, th in enumerate(heads):
+            u = np.array([math.cos(th), math.sin(th)])
+            for vi, v in enumerate(I4L_SPEEDS):
+                s = _smooth_dist(tau, v, a_t)
+                sg = 1.0 if side > 0 else -1.0
+                px = xs[PX][None, :] + sg * u[0] * s[:, None]
+                py = ys[PY][None, :] + sg * u[1] * s[:, None]
+                ix = np.clip(np.rint((px - xs[0]) / grid).astype(int), 0, W_ - 1)
+                iy = np.clip(np.rint((py - ys[0]) / grid).astype(int), 0, H - 1)
+                inb = (px >= xs[0]) & (px <= xs[-1]) & (py >= ys[0]) & (py <= ys[-1])
+                fr = free[iy, ix] & inb                    # [M+1, nP]
+                bad_ = ~fr
+                first_bad = np.where(bad_.any(0), bad_.argmax(0), M + 1)
+                s_free = np.where(first_bad > M, s[M], s[np.maximum(first_bad - 1, 0)])       # length of the free straight line from P
+                T_r = 1.5 * v / a_t
+                if v_vis_min is not None and v_vis_min < v:       # speed in the ramp (time u T after a start from rest): v (3 u^2 - 2 u^3)
+                    uu = np.linspace(0.0, 1.0, 1001)
+                    u_min = float(uu[np.argmax(v * (3 * uu ** 2 - 2 * uu ** 3) >= v_vis_min)])
+                    T_r = u_min * T_r
+                m_ramp = max(1, int(math.ceil(T_r / dt - 1e-9)))        # the V window lies on the cruise plateau (or above v_vis_min) after the start / before the stop
+                for k in kset:
+                    cols = np.nonzero(SP[k] == _BLK)[0]
+                    kr = k + side * ms
+                    inr = (kr >= 0) & (kr <= T - 1)
+                    kk = np.clip(kr, 0, T - 1)
+                    S = np.where(inr[:, None], st[kk[:, None], iy[:, cols], ix[:, cols]], _OUT)
+                    f_ = fr[:, cols]
+                    notB = (S[1:] != _BLK) | ~f_[1:]
+                    first = np.where(notB.any(0), notB.argmax(0) + 1, M + 1)
+                    valid = (first + nwin - 1 <= M) & (first >= m_ramp)
+                    valid &= s_free[cols] >= np.maximum(s[np.minimum(first + nwin, M)] + (0.05 if side > 0 else 0.5), min_exit if side > 0 else 0.0)    # straight leg in free space beyond the V window (entry: room for the approach line; exit: ``min_exit``)
+                    if side < 0:       # entry: the first V sample of the window (time k - first - nwin + 1) must not precede the onset
+                        valid &= (k - first - nwin + 1) * dt >= t_on_min
+                    if not valid.any():
+                        continue
+                    vc = np.nonzero(valid)[0]
+                    okv = np.ones(len(vc), bool)
+                    for j in range(nwin):
+                        mm = first[vc] + j
+                        okv &= (S[mm, vc] == _VIS) & f_[mm, vc]
+                    vc = vc[okv]
+                    best_arr[cols[vc], k, hi, vi] = first[vc] - 1
+    # combine per P and standing run: entry at ks, exit at ke (same speed, in-place turn between the headings fits in the standing time)
+    dh = np.abs(np.arange(NH)[:, None] - np.arange(NH)[None, :])
+    dh = np.minimum(dh, NH - dh)
+    turn_s = dh * (2.0 * math.pi / NH) / mo.OMEGA                   # [hi, ho]
+    need = int(round((lo_s + margin_s) / dt))        # margin: the field is on a 0.1 m grid (centre ray), the realised walk is evaluated at 0.05 s on the exact path
+    out = []
+    for p in range(nP):
+        bps = []
+        for (a0, a1) in _i4l_runs(SP[:, p] == _BLK):
+            K = a1 - a0
+            if K < 3:
+                continue
+            en = best_en[p, a0:a1].astype(np.int16)           # [K, NH, NV]
+            ex = best_ex[p, a0:a1].astype(np.int16)
+            if (en < 0).all() or (ex < 0).all():
+                continue
+            ks_i = np.arange(K)[:, None]
+            ke_i = np.arange(K)[None, :]
+            dur = (ke_i - ks_i)                                   # standing samples ke - ks
+            tot = en[:, None, :, None, :] + ex[None, :, None, :, :] + (dur + 1)[:, :, None, None, None]
+            ok = (en[:, None, :, None, :] >= 0) & (ex[None, :, None, :, :] >= 0) & (dur >= 0)[:, :, None, None, None] & \
+                 (dur[:, :, None, None, None] * dt >= turn_s[None, None, :, :, None] - 1e-9)
+            tot = np.where(ok, tot, -1)
+            flat = tot.ravel()
+            top = np.argpartition(-flat, min(len(flat) - 1, 11))[:12]            # a few variants per P (different timing / headings / speed): the realisation may need another
+            for j in top[np.argsort(-flat[top])]:
+                if flat[j] < need:
+                    break
+                a, b, c, d_, e = np.unravel_index(j, tot.shape)
+                cand = {"n": int(flat[j]), "ks": int(a0 + a), "ke": int(a0 + b), "hi": int(c), "ho": int(d_), "vi": int(e)}
+                if any(q["hi"] == cand["hi"] and q["ho"] == cand["ho"] and q["vi"] == cand["vi"] and abs(q["ks"] - cand["ks"]) <= 2 for q in bps):
+                    continue
+                bps.append(cand)
+        bps.sort(key=lambda q: -q["n"])
+        for bp in bps[:n_var]:
+            bp.update(p=p, iy=int(PY[p]), ix=int(PX[p]), P=(float(xs[PX[p]]), float(ys[PY[p]])), blocked_s=bp["n"] * dt, first_en=int(best_en[p, bp["ks"], bp["hi"], bp["vi"]]),
+                      first_ex=int(best_ex[p, bp["ke"], bp["ho"], bp["vi"]]))
+            out.append(bp)
+    out.sort(key=lambda c: -c["blocked_s"])
+    return out
+
+
+def _build_i4_long(ctx: StudyCtx, level: str, bands: dict, max_cand: int = 400) -> Built:
+    """I4 long with a designed walk - dwell - walk (see the block comment above). Raises BuildFailed when no candidate survives realisation and the exact
+    re-evaluation (``scene_stats.i4_pattern`` on the realised 0.05 s trajectory with the nominal robot: visible >= 1.0 s, blocked in the band, visible >= 0.5 s)."""
+    from .labeler import ped_visibility
+    lo, hi = bands[level]
+    nom, r = ctx.nom, ctx.rng
+    if not ctx.occluders:
+        raise BuildFailed("I4: the scene has no occluding object")
+    fld = _i4l_field(ctx)
+    dt = fld["dt"]
+    t_on_min = ctx.t_lag + 0.5 / ctx.vref                # earliest start of the visible walk: the minimal trigger (s* = 0.5 m, arena_scene_node needs s* > 0), i.e. visible before / at the start of the robot is allowed
+    ck = ("cands", lo, t_on_min, I4L_A_T, I4L_V_VIS_MIN)           # the candidate list is deterministic given the field: make_scene's retries reuse it
+    if ck not in fld:
+        fld[ck] = _i4l_search(ctx, fld, lo, pre_min=I4L_PRE_MIN + 0.1, t_on_min=t_on_min, a_t=I4L_A_T, v_vis_min=I4L_V_VIS_MIN)       # +0.1 s: grid quantisation of the field
+    cands = fld[ck]
+    ctx.count("i4l:field_candidates_%d" % min(len(cands), 999))
+    if not cands:
+        raise BuildFailed("I4 long: no dwell point with a walk-dwell-walk pattern >= %.1f s on this map / nominal robot / clutter layout" % lo)
+    order = r.permutation(len(cands))
+    dead = fld.setdefault("dead", set())
+    heads = np.arange(I4L_NHEAD) * 2.0 * math.pi / I4L_NHEAD
+    tgrid = ss.time_grid(nom)
+    tried = 0
+    for ci in order:
+        if tried >= max_cand:
+            break
+        c = cands[int(ci)]
+        if (ck, int(ci)) in dead:                      # no hidden source / free line for this candidate (deterministic): not tried again by make_scene's retries
+            continue
+        P = np.array(c["P"], float)
+        v = float(I4L_SPEEDS[c["vi"]])
+        u_in = np.array([math.cos(heads[c["hi"]]), math.sin(heads[c["hi"]])])
+        u_out = np.array([math.cos(heads[c["ho"]]), math.sin(heads[c["ho"]])])
+        npre, npost = int(round((I4L_PRE_MIN + 0.1) / dt)), int(round(I4L_POST_MIN / dt))
+        d_in = float(_smooth_dist((c["first_en"] + 1 + npre) * dt, v, I4L_A_T)) + 0.5
+        need_out = float(_smooth_dist((c["first_ex"] + 1 + npost) * dt, v, I4L_A_T)) + 0.05
+        if ctx.free_along(P, u_out, ctx.r_ped, 14.0) < need_out:
+            ctx.count("i4l:exit_too_short")
+            continue
+        ks, ke = c["ks"], c["ke"]
+        turn = float(abs((c["ho"] - c["hi"] + I4L_NHEAD // 2) % I4L_NHEAD - I4L_NHEAD // 2)) * (2.0 * math.pi / I4L_NHEAD) / mo.OMEGA
+        dwell = max(DT, round(((ke - ks) * dt - turn) / DT) * DT)
+        tried += 1
+        saved, sp_orig = ctx.route_extension, mo.speed_program
+        ctx.route_extension = "sink"
+        mo.speed_program = lambda path, v_cruise, a_t=I4L_A_T: sp_orig(path, v_cruise, a_t)       # stop / start ramps of this walk: peak acceleration I4L_A_T
+        try:
+            rr = anchored_walk(ctx, P, u_in, ks * dt, v, ctx.r_ped, ("I4", "walk_dwell_walk"), dwell=dwell, d_in=d_in, max_tries=30, exit_dir=u_out)
+        finally:
+            ctx.route_extension, mo.speed_program = saved, sp_orig
+        if rr is None:
+            ctx.count("i4l:no_walk")
+            dead.add((ck, int(ci)))
+            continue
+        ag = _mk_agent(ctx, rr, group="g1")
+        gt = {ag.id: (ag.traj().t, ag.traj().xy)}
+        cam = nom.cam(tgrid)
+        yaw = nom.yaw_at_s(nom.s_at(tgrid))
+        vis = ped_visibility(gt, tgrid, cam, yaw, ctx.occluders, ss.STUDY_FOV, 0.25, occluding_ids=set())[ag.id]
+        pat = ss.i4_pattern((vis[0], vis[1]), tgrid)                       # the pattern the study check recomputes (pre >= 0.5 s)
+        if pat is None or not (lo - 1e-9 <= pat["dur"] < hi):
+            ctx.count("i4l:realised_out_of_band_%s" % (None if pat is None else int(pat["dur"] * 2) / 2.0))
+            ctx.next_id -= 1
+            continue
+        if pat["pre_s"] < I4L_PRE_MIN - 1e-9:
+            ctx.count("i4l:realised_pre_short")
+            ctx.next_id -= 1
+            continue
+        by = sorted(set().union(*[vis[2][k] for k in range(len(tgrid)) if pat["t0"] - 1e-9 <= tgrid[k] < pat["t1"] - 1e-9 and vis[1][k]]))
+        by = [b for b in by if not str(b).startswith("ped:")]
+        occ_id = by[0] if by else "?"
+        dws = [d_ for d_ in rr["meta"].get("dwells", []) if d_[0] <= pat["t0"] + pat["dur"] and d_[1] >= pat["t0"]]
+        ctx.count("i4l:ok")
+        ev = [{"t": pat["t0"], "kind": "occlusion_start", "ids": [ag.id], "params": {"occluder": occ_id}},
+              {"t": pat["t1"], "kind": "occlusion_end", "ids": [ag.id], "params": {"occluder": occ_id}}]
+        return Built([ag], [], ev, {"occlusion_level": level, "occlusion_band_s": [lo, hi], "occlusion_designed_s": round(pat["dur"], 2), "occluder": occ_id,
+                                     "mode": "walk_dwell_walk", "hidden_dwell_s": round(float(dwell), 2), "design_core_ids": [ag.id],
+                                     "i4_pre_s": round(pat["pre_s"], 2), "i4_post_s": round(pat["post_s"], 2), "i4_field_blocked_s": round(c["blocked_s"], 2),
+                                     "i4_dwell_xy": [round(float(P[0]), 3), round(float(P[1]), 3)], "i4_dwell_interval_s": [round(ks * dt, 2), round(ke * dt, 2)],
+                                     "i4_walk_speed": v, "i4_a_t": I4L_A_T, "i4_headings_deg": [round(math.degrees(heads[c["hi"]]), 1), round(math.degrees(heads[c["ho"]]), 1)],
+                                     "i4_candidates_tried": tried, "i4_field_candidates": len(cands), "i4_nominal": [round(ctx.vref, 3), round(ctx.t_lag, 3)],
+                                     "i4_dwell_in_meta": [list(map(float, d_[:2])) for d_ in dws]})
+    raise BuildFailed("I4 long: no candidate realised in band [%.1f, %.1f) (%d field candidates, %d tried)" % (lo, hi, len(cands), tried))
+
+
 def build_i4(ctx: StudyCtx, level: str, bands: Optional[dict] = None, max_cand: int = 400) -> Built:
     """I4: one pedestrian is visible, disappears behind a static occluder (structure polygon or tall clutter) and re-emerges. The blocked interval of the
     nominal view lies in the level's band (``scene_stats.occlusion_bands``). Search: occluder, robot time, passing point behind the occluder, heading,
     speed; a straight-line proxy filters, the realised walk is re-evaluated. ``long`` falls back to a designed hidden dwell when walking cannot reach the band
     and ``ctx.allow_hidden_dwell``."""
     bands = bands or ss.occlusion_bands()
+    if level == "long" and ctx.allow_hidden_dwell:       # scenes round WP-C: designed walk - dwell - walk in the shadow of a tall occluder (off by default: the old path below)
+        return _build_i4_long(ctx, level, bands, max_cand)
     lo, hi = bands[level]
     nom, r = ctx.nom, ctx.rng
     occs = list(ctx.occluders)
@@ -1105,11 +1595,28 @@ def assemble_scene(ctx: StudyCtx, sid: str, seed: int, interaction: str, built: 
     trajs = ss.trajs_of(scn)
     dens = ss.density_level(trajs, scn, ctx.nom)
     lo, hi = BANDS_DENSITY[level_name]
+    info = dict(built.info)
+    if ctx.person_occ_stats or interaction == "I7":      # opt-in (always for I7) (scenes round, M-D): person-aware occlusion of every person on the nominal path; the longest run per designed core member
+        pids = [a.id for a in ags if a.is_person]
+        po = ss.person_occlusion(trajs, ctx.nom, ss.static_polys(scn), ids=pids)
+        core_ids = [i for i in info.get("design_core_ids", []) if i in po]
+        by_member = {str(i): round(max([x["dur"] for x in po[i]], default=0.0), 2) for i in core_ids}
+        info["person_occlusion_designed_s"] = max(by_member.values(), default=0.0)
+        info["person_occlusion_by_member_s"] = by_member
+        info["n_person_occl_gt1s"] = int(sum(1 for i in pids for x in po[i] if x["dur"] > 1.0))
     study = {"cell": cell, "interaction": interaction, "seed": int(seed), "start_mode": start_mode, "held_onset": True,
              "density": {"level_name": level_name, "band": [lo, hi], "level_nominal": dens["level"], "max_in_view": dens["max"],
                          "n_persons": sum(1 for a in ags if a.is_person)},
-             "events": sorted(built.events, key=lambda e: e["t"]), "sync_groups": groups, "params": dict(built.info),
+             "events": sorted(built.events, key=lambda e: e["t"]), "sync_groups": groups, "params": info,
              "skin_pool": list(SKINS), "vref": ctx.vref, "t_lag": ctx.t_lag, "route_length_m": round(ctx.nom.L, 3), "t_goal_nominal_s": round(ctx.nom.t_goal, 3)}
+    if ctx.n_peds is not None:          # N is an input, the band is a label: reported in-view levels (static-only = D11 definition, and with person occlusion)
+        dp = ss.density_level(trajs, scn, ctx.nom, person_occlusion=True)
+        study["n_peds"] = int(ctx.n_peds)
+        study["clock"] = ctx.clock
+        study["density"]["strict"] = False
+        study["density"]["level_static_only"] = dens["level"]
+        study["density"]["level_person_occl"] = dp["level"]
+        study["density"]["max_in_view_person_occl"] = dp["max"]
     if extra_study:
         extra_study = dict(extra_study)
         if "density_strict" in extra_study:
@@ -1129,9 +1636,25 @@ def make_scene(ctx: StudyCtx, interaction: str, builder, sid: str, seed: int, le
         try:
             built = builder(ctx, **kw)
             band = BANDS_DENSITY[level_name]
-            if interaction not in ("I6",):
-                st = add_background(ctx, built.agents, band, axis_only=ctx.bg_axis_only, max_cand=ctx.bg_max_cand, t_in_min=ctx.bg_t_in_min, lanes=ctx.bg_lanes, window_s=ctx.bg_window_s) if add_density else {"level": 0}
-                if add_density and st["level"] < band[0]:
+            if ctx.clock == "scene":                  # one scene clock (M-B): every agent shares the sync group, so pair gaps are checked at the nominal timing only
+                for a_ in built.agents:
+                    a_.group = ctx.scene_group
+            if ctx.n_peds is not None and n_persons(built.agents) > ctx.n_peds:
+                raise BuildFailed("n_peds %d < %d persons of the designed interaction" % (ctx.n_peds, n_persons(built.agents)))
+            if add_density and ctx.bg_mode == "crowd":     # scenes round WP-E: the whole background comes from one offline crowd simulation
+                if ctx.clock != "scene" or ctx.n_peds is None:
+                    raise ValueError("bg_mode crowd needs clock 'scene' and n_peds")
+                from . import crowd_sim
+                st = crowd_sim.add_crowd(ctx, built.agents, ctx.n_peds - n_persons(built.agents))
+                if st["n_persons"] < ctx.n_peds:
+                    raise BuildFailed("crowd: %d of %d persons placed (%s)" % (st["n_persons"], ctx.n_peds, st.get("why", "")))
+            elif interaction not in ("I6",):
+                st = add_background(ctx, built.agents, band, axis_only=ctx.bg_axis_only, max_cand=ctx.bg_max_cand, t_in_min=ctx.bg_t_in_min, lanes=ctx.bg_lanes, window_s=ctx.bg_window_s,
+                                    n_peds=ctx.n_peds) if add_density else {"level": 0}
+                if add_density and ctx.n_peds is not None:
+                    if st["n_persons"] < ctx.n_peds:
+                        raise BuildFailed("%d of %d persons placed after %d candidates" % (st["n_persons"], ctx.n_peds, st["tried"]))
+                elif add_density and st["level"] < band[0]:
                     raise BuildFailed("density %d < %d" % (st["level"], band[0]))
             sc_ = assemble_scene(ctx, sid, seed, interaction, built, level_name, cell, start_mode, extra_study)
             res = sc.check_scene(sc_, clearance_fn=ctx.exact_clear_fn)

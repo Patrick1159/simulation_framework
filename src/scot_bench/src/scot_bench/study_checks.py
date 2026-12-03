@@ -9,12 +9,14 @@ Checks (name: rule):
   progress_compatible             every agent has a ``start`` block, tau* <= onset, no pre-roll, no crossing primitives, sync groups cover pairs
   held_invisible_until_trigger    the held pose is invisible for all nominal poses up to s_on + 1 (time mode) and s* + 2 (progress mode), +-0.5 m lateral
   shift_robust                    independent +-3 s group shifts keep undesignated pairs >= PED_GAP_MARGIN apart
-  density_band                    recomputed 1-s sustained in-view person level is in the band and equals the designed one
-  occlusion_level                 I4: visible -> blocked -> visible pattern with blocked time in the level band; I9: blocked time before first view in band
+  density_band                    recomputed 1-s sustained in-view person level is in the band and equals the designed one (scenes with study.n_peds: N equals the request, levels are labels)
+  occlusion_level                 I7: longest person-person run of a core member (all agents occlude) in the band; I4: visible -> blocked -> visible pattern with blocked time in the level band; I9: blocked time before first view in band
   events_consistent               every designed event matches the recomputed one (+-0.1 s)
   duration_cover                  scene duration >= queue duration (or nominal t_goal + 12 s)
   speed_band                      persons 1.0-1.4 m/s, I10 agents 0.3-1.0 m/s (designed cruise speed ``meta.v``)
   skins                           distinct skins among persons while the pool allows, except a flagged similar pair
+  crowd_background                (study.bg_mode == "crowd") every person outside the designed core is a crowd person (tag "crowd") with the one scene sync group,
+                                  and every standing interval after its onset lies inside a "yield" dwell (the simulated motion program)
   static_ped_clear                agent paths keep >= radius + 0.2 m from every clutter polygon
   static_route_keepout            clutter keeps >= 0.9 m from the route except role ``near_route``
   static_counts (optional)        clutter counts per class equal ``static_spec``
@@ -31,7 +33,7 @@ import numpy as np
 from . import geometry as geo
 from . import scene_stats as ss
 from .scenario import scenario_from_dict
-from .validator import PED_GAP_MARGIN, validate_scenario
+from .validator import PED_GAP_MARGIN, standing_intervals, validate_scenario
 
 
 @dataclass
@@ -112,19 +114,30 @@ def check_scene(raw: dict, clearance_fn=None, queue_duration: Optional[float] = 
         s = raw_ped[pid].get("start")
         if s:
             tau[groups[pid]] = s["tau_trigger_s"]
-    sr = ss.shift_robust(trajs, groups, {i: p.radius for i, p in ped.items()}, tau, des, PED_GAP_MARGIN, n_shift,
-                         shift_set=tuple(st.get("shift_set_s") or ss.SHIFT_SET))
-    add("shift_robust", sr["ok"], "worst gap %s over %d draws; %s" % (None if sr["worst_gap"] is None else round(sr["worst_gap"], 2), sr["n_draws"], sr["bad"][:2]))
+    if len(set(groups.values())) <= 1:        # one scene clock (study.clock == "scene") or a single designed group: all relative timing is fixed, nothing to shift against
+        add("shift_robust", True, "single sync group: nominal timing only (validator ped_overlap / ped_proximity)")
+    else:
+        sr = ss.shift_robust(trajs, groups, {i: p.radius for i, p in ped.items()}, tau, des, PED_GAP_MARGIN, n_shift,
+                             shift_set=tuple(st.get("shift_set_s") or ss.SHIFT_SET))
+        add("shift_robust", sr["ok"], "worst gap %s over %d draws; %s" % (None if sr["worst_gap"] is None else round(sr["worst_gap"], 2), sr["n_draws"], sr["bad"][:2]))
 
     # ---- density band
     dens = ss.density_level(trajs, scn, nom, polys)
     lo, hi = st.get("density", {}).get("band", [0, 99])
     dd = st.get("density", {})
-    if dd.get("strict", True):
+    if "n_peds" in st:       # scenes round: N is the input, the band is a label; check N and that the recorded labels are the recomputed ones
+        dpo = ss.density_level(trajs, scn, nom, polys, person_occlusion=True)
+        nper = sum(1 for p in scn.pedestrians if p.is_person)
+        ok = (nper == st["n_peds"] and dens["level"] == dd.get("level_nominal", dens["level"]) and dd.get("level_static_only", dens["level"]) == dens["level"]
+              and dd.get("level_person_occl", dpo["level"]) == dpo["level"])
+        add("density_band", ok, "N %d (requested %s), in-view level static-only %d, with person occlusion %d (label, no band required)" % (nper, st["n_peds"], dens["level"], dpo["level"]))
+        dd = None
+    elif dd.get("strict", True):
         ok = lo <= dens["level"] <= hi and dens["level"] == dd.get("level_nominal", dens["level"])
     else:       # I6 high (coordinator 2026-11-22): the label is kept, the achieved level is reported; only consistency and the upper bound are checked
         ok = dens["level"] <= hi and dens["level"] == dd.get("level_nominal", dens["level"])
-    add("density_band", ok, "level %d (max in view %d), band [%d, %d], designed %s" % (dens["level"], dens["max"], lo, hi, st.get("density", {}).get("level_nominal")))
+    if dd is not None:
+        add("density_band", ok, "level %d (max in view %d), band [%d, %d], designed %s" % (dens["level"], dens["max"], lo, hi, st.get("density", {}).get("level_nominal")))
 
     # ---- occlusion level + events
     inter = st.get("interaction")
@@ -143,6 +156,12 @@ def check_scene(raw: dict, clearance_fn=None, queue_duration: Optional[float] = 
             em = ss.emergence(vis[pid], t_grid, nom, trajs[pid].xy)
             ok = em is not None and lo_o - 1e-9 <= em["blocked_s"] < hi_o and abs(em["blocked_s"] - prm["blocked_designed_s"]) <= 0.1
             add("occlusion_level", ok, "recomputed %s, band [%.2f, %.2f), designed %s" % (None if em is None else round(em["blocked_s"], 2), lo_o, hi_o, prm["blocked_designed_s"]))
+    if inter == "I7":
+        lo_o, hi_o = prm["occlusion_band_s"]
+        po = ss.person_occlusion(trajs, nom, polys, ids=[p.id for p in scn.pedestrians if p.is_person])
+        dur = max([x["dur"] for i in core for x in po.get(i, [])], default=0.0)
+        ok = lo_o - 1e-9 <= dur < hi_o and abs(dur - prm["person_occlusion_designed_s"]) <= 0.1
+        add("occlusion_level", ok, "person-person recomputed %.2f, band [%.2f, %.2f), designed %s" % (dur, lo_o, hi_o, prm["person_occlusion_designed_s"]))
     for e in st.get("events", []):
         k, ids, t_e = e["kind"], e["ids"], e["t"]
         if k in ("stop_start", "stop_end", "turn_back"):
@@ -192,6 +211,24 @@ def check_scene(raw: dict, clearance_fn=None, queue_duration: Optional[float] = 
     sim = prm.get("similar_appearance", False) or st.get("skin_mode") == "identical"   # pilot P2: every person the same skin by design
     distinct = len(set(skins)) == len(skins) if len(skins) <= len(pool) else len(set(skins)) >= min(len(pool), len(skins))
     add("skins", distinct or sim, "skins %s pool %d similar=%s" % (skins, len(pool), sim))
+
+    # ---- crowd background (scenes round WP-E): only what the simulated persons need to pass honestly; no rule is relaxed for the other agents
+    if st.get("bg_mode") == "crowd":
+        probs = []
+        core_ids = set(core)
+        for pid, p in ped.items():
+            if not p.is_person or pid in core_ids:
+                continue
+            meta = p.trajectory["meta"]
+            if "crowd" not in meta.get("tags", []):
+                probs.append("ped %d is neither core nor crowd" % pid)
+            if groups.get(pid) != next(iter(set(groups.values()))) or len(set(groups.values())) != 1:
+                probs.append("ped %d not on the one scene clock" % pid)
+            dw = [(a, b) for a, b, k in meta.get("dwells", []) if k == "yield"]
+            for a, b in standing_intervals(trajs[pid]):
+                if a > trajs[pid].onset + 0.3 and not any(a >= da - 0.3 and b <= db + 0.3 for da, db in dw):
+                    probs.append("ped %d stands [%.2f, %.2f] outside a yield dwell" % (pid, a, b))
+        add("crowd_background", not probs, "; ".join(probs[:3]) or "%d crowd persons" % sum(1 for p in ped.values() if p.is_person and p.id not in core_ids))
 
     # ---- static clutter
     clut = (raw.get("arena", {}) or {}).get("clutter", []) or []

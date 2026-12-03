@@ -1,30 +1,19 @@
-#!/usr/bin/env python3
-"""Study scene generator (scene_build_plan.md 7.1, phase 2): 36 cells x 10 seeds -> harness/arena/scot/scenes/study_v1/.
+"""Scene generator core (library): one (cell, seed) -> one scene yaml. The CLI is make_scenes.py next to it, which builds the scenes/fb set from fb_cells.yaml.
 
-  python3 make_study_scenes.py [--matrix matrix.yaml] [--out DIR] [--cells ID,ID|glob] [--seeds 1,2] [--skins skins.json] [--jobs N] [--check] [--queues-only]
-
-Output (DIR): <cell>/study1_<cell>_s<seed>.yaml, manifest.jsonl, manifest.csv, failures.json, queue_study1_<fe>.txt (4) and queue_study1_all.txt.
+Matrices: matrix.yaml (study_v1 / base family) and matrix_v2.yaml (scenes round, families A, B, C). A matrix holds every value that changes a scene.
 Deterministic from master_seed: pedestrian stream rng = [master, crc32(dyn cell id), seed, attempt], static stream = layout_rng(master, id, seed) (separate),
-skins from a third stream (crc32("skins")) applied AFTER the build, so a new skin table changes skin fields only, never a trajectory.
-A cell x seed that cannot be built is a reported failure (failures.json, with the rejection counters); it is never silently resampled beyond the
-`outer_attempts` listed in the manifest. --check regenerates into a temp dir and compares md5s with the manifest. --queues-only rewrites the queue files
-from the manifest (switching start mode or front-end flags needs no scene rebuild).
+skins from a third stream (crc32("skins")) applied AFTER the build, so a new skin table changes skin fields only, never a trajectory. A cell x seed that
+cannot be built within `outer_attempts` is a reported failure; it is never silently resampled. No wall-clock value enters a scene: a job timeout only
+decides whether a scene is built, never what it contains.
+Byte identity holds in the scot-arena:noetic image ($SCOT_PY, numpy 1.26); another numpy / CPU can move I4 candidate choices and floats (round 3 report).
 """
 import os
 for _k in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
     os.environ.setdefault(_k, "1")          # one thread per worker (fork + threaded BLAS hung in a test)
-import argparse
-import multiprocessing as mp
-import concurrent.futures as cf
 import copy
-import csv
-import fnmatch
-import json
-import math
 import os
 import signal
 import sys
-import tempfile
 import time
 import traceback
 import zlib
@@ -37,10 +26,6 @@ import study_common as C                                      # noqa: E402
 from study_common import sp, ss                               # noqa: E402
 from scot_bench import static_layout as sl                    # noqa: E402
 from scot_bench import study_checks as sc                     # noqa: E402
-
-# THE SCOT argument set of the study queues (one variable; the coordinator sets the final SCOT config, e.g. GLRT vs voting / coasting rule, before the matrix):
-# today's SCOT-v2 default of the library queue. Regenerate the queues with --queues-only after changing it. matrix.yaml frontend_args.scot is ignored.
-SCOT_ARGS = "--frontend scot --export-level 0a"
 
 I2_GRID = [(0.3, 60), (0.6, 90), (1.0, 120), (0.6, 60), (1.0, 90), (0.3, 120), (1.0, 60), (0.3, 90), (0.6, 120)]     # seeds 1-9 (3x3, fixed permutation); seed 10 = (0.6, 90)
 I2_SIMILAR = {0.3: [True, False, True], 0.6: [True, False, True, False], 1.0: [False, True, False]}                 # 5 similar / 5 distinct, balanced over delta
@@ -76,6 +61,16 @@ def bands_of(mx):
     if mx["occlusion"].get("long_lower", "scot_min") == "scot_min":
         c = dict(c, scot_max=c["scot_min"])
     return ss.occlusion_bands(c)
+
+
+def bg_conf(mx, cell):
+    """Background configuration of a cell: matrix ``background`` overridden by the cell's ``background`` (keys of the crowd background: mode walkers|crowd,
+    routes any|axis, clutter_first). Absent ``mode`` = walkers (old behaviour)."""
+    c = dict(mx.get("background", {}))
+    c.update(cell.get("background", {}) or {})
+    if c.get("mode") == "crowd" and "routes" not in c:
+        c["routes"] = "axis" if cell.get("int") == "I6" else "any"
+    return c
 
 
 def plan(cell, seed, mx, b, rng):
@@ -119,7 +114,16 @@ def plan(cell, seed, mx, b, rng):
             kw.update(anchor_s=a["s"], side=a["side"], exit_along=cell["map"] in mx["exit_along_maps"])
         return "I5", sp.build_i5, kw
     if I == "I6":
+        if bg_conf(mx, cell).get("mode") == "crowd":      # scenes round WP-E: no designed core, the crowd supplies all N persons
+            from scot_bench import crowd_sim
+            return "I6", crowd_sim.build_i6_crowd, {}
         return "I6", sp.build_i6, dict(dens=dens, accept_below=(dens == "high"))
+    if I == "I7":     # scenes round: group crossing the route, then splitting; level cycles with the seed (as I4), size by seed parity (as I3) unless the cell has i7_size
+        kw = dict(level=["short", "medium", "long"][(seed - 1) % 3], bands=bands, size=int(cell["i7_size"]) if cell.get("i7_size") else (2 if seed % 2 else 3), mode=cell.get("i7_mode", "across"))
+        opn = b.open_anchors(mx.get("open_crossing", {}).get(cell["map"], []))
+        if opn:        # M3 lobby / M4 junction: the crossing point is drawn inside the open region
+            kw["s_range"] = tuple(opn[int(rng.integers(len(opn)))]["s_range"])
+        return "I7", sp.build_i7, kw
     if I == "I9":
         return "I9", sp.build_i9, dict(level=cell["level"], bands=bands)
     if I == "I10":
@@ -234,9 +238,13 @@ def entries_yaml(ents):
     return [sl.entry_to_yaml(e) for e in ents]
 
 
+BUILD_SKINS = ("arena_actor1", "arena_actor2")      # build-time placeholder skins (= study_primitives default); never the matrix pool, see build_job
+
+
 def assign_skins(raw, skins, seed, cell_id):
     """Skins after the build (stream crc32('skins')): persons without replacement from the pool (cycling when exhausted); the I2 core pair as designed
-    (similar: skin + its similar partner; distinct: two different skins)."""
+    (similar: skin + its similar partner; distinct: two different skins). With a final skin table the I2 persons outside the core pair draw from the pool
+    without the pair's skins, so skins stay pairwise distinct while N <= pool (a placeholder table keeps the old draw: its 2-skin pool has nothing left)."""
     rng = np.random.default_rng([zlib.crc32(b"skins"), zlib.crc32(cell_id.encode()), int(seed)])
     pool = list(skins["pool"])
     sim = skins.get("similar", {})
@@ -256,9 +264,12 @@ def assign_skins(raw, skins, seed, cell_id):
         used = list(pair)
         st["params"]["skin_pair"] = list(pair)
     rest = [p for p in persons if p["id"] not in core]
+    avail = [x for x in pool if x not in set(used)] if (core and skins.get("status") == "final") else pool
+    if not avail:
+        avail = pool
     seq = []
     while len(seq) < len(rest):
-        seq += [str(x) for x in rng.permutation(pool)]
+        seq += [str(x) for x in rng.permutation(avail)]
     for p, s_ in zip(rest, seq):
         p["skin"] = s_
     st["skin_pool"] = pool
@@ -315,11 +326,46 @@ def _with_clutter(mx, cell, seed, b, base, preplaced, counts_add, static_spec, i
     raise sp.BuildFailed("clutter: %d layout draws failed; reasons %s" % (draws, sorted({l[:90] for l in log})[:6]))
 
 
+def _set_layout(ctx, entries):
+    """Replace the static clutter of a built StudyCtx (exactly what ``StudyCtx.__init__`` derives from it): polygons, occluders, clearance field, waypoint graph."""
+    from scot_bench.survivability import static_clearance_fn
+    from scot_bench.waypoint_graph import WaypointGraph, free_bounds
+    ctx.clutter = sp.clutter_entries(entries)
+    ctx.clutter_polys = [sp.clutter_polygon(e) for e in ctx.clutter]
+    ctx.occluders = ctx.structure.occluding() + [("clu_%s" % e["id"], q) for e, q in zip(ctx.clutter, ctx.clutter_polys) if e.get("occludes")]
+    ctx.clear_fn = static_clearance_fn(ctx.occ, ctx.structure.all_polys() + ctx.clutter_polys)
+    ctx.exact_clear_fn = ctx.clear_fn
+    ctx.graph = WaypointGraph.build(ctx.clear_fn, free_bounds(ctx.occ), clear=ctx._graph_clear)
+    ctx._hidden = None
+    ctx.fast_clear = False
+    if ctx.__dict__.get("_fast_key"):
+        ctx.use_fast_clearance(ctx._fast_key)
+
+
+def _layout_after_core(builder, mx, cell_id, seed, attempt, b, counts):
+    """Crowd cells (scenes round WP-E): the core builder runs on the empty map, then a layout is drawn that keeps every core path >= 0.45 m away, then the crowd is
+    simulated among the objects (``make_scene`` calls ``add_crowd`` after the builder). A layout that cannot be drawn is a BuildFailed (a fresh core is tried)."""
+    state = {"k": 0}
+
+    def wrapped(ctx, **kw):
+        built = builder(ctx, **kw)
+        paths = [np.asarray(a.xy, float)[::4] for a in built.agents]
+        k = state["k"]
+        state["k"] += 1
+        try:
+            ents = make_layout(mx, cell_id, seed, attempt * 1000 + k, b, counts, avoid_paths=paths)
+        except sl.LayoutError as e:
+            raise sp.BuildFailed("layout after core: %s" % str(e)[:200])
+        _set_layout(ctx, entries_yaml(ents))
+        return built
+    return wrapped
+
+
 def build_job(args):
     """Worker: one cell x seed. Returns a record dict (ok, text of the yaml, manifest fields) or a failure record. S2 cells need their S1 partner file on disk."""
-    mxpath, cell_id, seed, skins, out_dir, timeout = args
-    mx = C.load_matrix(mxpath)
-    sp.SKINS = tuple(skins["pool"])
+    mxsrc, cell_id, seed, skins, out_dir, timeout = args
+    mx = mxsrc if isinstance(mxsrc, dict) else C.load_matrix(mxsrc)     # a matrix path, or a loaded matrix with per-cell overrides (make_scenes.py)
+    sp.SKINS = BUILD_SKINS       # skin-neutral build: the build-time skins are placeholders (the final skins come from assign_skins below, matrix pool); module default = old behaviour
     cell = mx["cell_by_id"][cell_id]
     b = C.bundle(mx["maps"][cell["map"]]["name"], mx)
     t0 = time.time()
@@ -337,10 +383,16 @@ def build_job(args):
             ctx = None
             try:
                 rng = np.random.default_rng([mx["master_seed"], zlib.crc32(dyn_id.encode()), seed, attempt])
+                margin_s = float(cell.get("duration_margin_s", mx.get("duration_margin_s", 12.0)))
+                duration_s = b.duration_for(margin_s)
+                bgc = bg_conf(mx, cell)
+                crowd = bgc.get("mode") == "crowd"
                 first = cell["int"] in mx["clutter_first_interactions"]       # I4: its occluders are tall S1 objects, so the layout exists before the script
+                after_core = crowd and not first and bgc.get("layout", "after_core") == "after_core"       # crowd cells: core script, then the layout around the core paths, then the crowd (it walks around the objects; a layout drawn around 12-16 crowd paths does not exist)
                 lay0 = make_layout(mx, cell_id, seed, attempt, b, counts) if first else []
-                ctx = sp.StudyCtx(rng, occ=b.occ, structure=b.structure, clutter=entries_yaml(lay0), map_name=mx["maps"][cell["map"]]["name"], duration=b.duration,
-                                  vref=mx["vref"], t_lag=mx["t_lag"])
+                ctx = sp.StudyCtx(rng, occ=b.occ, structure=b.structure, clutter=entries_yaml(lay0), map_name=mx["maps"][cell["map"]]["name"], duration=duration_s,
+                                  vref=b.nom_vref, t_lag=b.nom_t_lag,             # nominal robot of the map (matrix nominal_robot; absent = global vref / t_lag)
+                                  allow_hidden_dwell=bool(mx.get("occlusion", {}).get("allow_hidden_dwell", False)))      # WP-C: I4 long by walk - dwell - walk in a shadow (key absent = off, old scenes unchanged)
                 ctx.min_exit = float(mx["min_exit_m"][cell["map"]])
                 ctx.route_extension = mx.get("route_extension", "retrace")
                 ctx.ext_guard = mx.get("post_encounter_guard")      # pilot: {keep_m, allowance_s}; absent (study matrix) = the unguarded sink leg
@@ -349,24 +401,39 @@ def build_job(args):
                 ctx.bg_max_cand, ctx.bg_t_in_min, ctx.bg_lanes = int(bg.get("max_cand", 200)), float(bg.get("t_in_min", 0.0)), bool(bg.get("lanes", False))
                 ctx.bg_window_s = bg.get("window_s")
                 ctx.bg_axis_only = bool(bg.get("axis_only", False))
+                ctx.bg_mode = "crowd" if crowd else "walkers"           # scenes round WP-E: background persons from an offline social-force simulation (crowd_sim.add_crowd)
+                ctx.crowd_routes = bgc.get("routes", "any")
+                ctx.clock = cell.get("clock", mx.get("clock", "person"))              # scenes round: "scene" = one sync group / trigger for every person of the scene (absent: study_v1 behaviour)
+                npd = cell.get("n_peds", mx.get("n_peds"))      # total persons (core + background); make_scenes.py sets the cell key for the A family (N = 4/8/12/16)
+                ctx.n_peds = None if npd in (None, "") else int(npd)
+                ctx.person_occ_stats = bool(mx.get("person_occlusion_stats", False))
                 ctx.i6_max_cand = int(bg.get("i6_max_cand", {}).get(cell["dens"], 300))
                 if mx.get("fast_clearance", False):
                     ctx.use_fast_clearance(mx["maps"][cell["map"]]["name"])
+                    ctx._fast_key = mx["maps"][cell["map"]]["name"]
                 high = cell["int"] == "I6" and cell["dens"] == "high"
                 shift = mx["robustness"]["i6_high_shift_set_s"] if high else mx["robustness"]["default_shift_set_s"]
                 if high:
                     ctx.rel_shifts = tuple(sorted({float(a - c) for a in shift for c in shift}))
                 inter, builder, kw = plan(cell, seed, mx, b, rng)
+                if after_core:
+                    builder = _layout_after_core(builder, mx, cell_id, seed, attempt, b, counts)
                 extra = {"shift_set_s": list(shift), "route_keepout_m": route_keepout(mx), "cell_dyn": dyn_id, "build_attempt": attempt,
                          "frontend_coast_s": dict(mx["occlusion"]["coast_s"]), "occlusion_bands_s": {k: list(v) for k, v in bands_of(mx).items()}}
                 if high:
                     extra["density_strict"] = False
                 scn = sp.make_scene(ctx, inter, builder, sid_of(cell_id, seed), seed, cell["dens"], attempts=int(mx["inner_attempts_mid"] if cell["dens"] != "low" and "inner_attempts_mid" in mx else mx["inner_attempts"]), cell=cell_id,
                                     start_mode=mx["start_mode"], extra_study=extra, **kw)
+                if crowd:                                           # what the crowd simulation did (study.params): mode, parameter set, repair iterations, achieved in-view level
+                    ci = dict(getattr(ctx, "crowd_info", {}))
+                    scn["study"]["bg_mode"] = "crowd"
+                    scn["study"]["params"].update(ci)
+                if margin_s != 12.0:                                # default margin: key absent, so older scenes stay byte-identical
+                    scn["study"]["params"]["duration_margin_s"] = margin_s
                 scn = assign_skins(scn, skins, seed, cell_id)
                 scn["study"]["interactions"] = interactions_of(scn)
                 base = yaml.safe_load(C.dump_scene(scn))
-                if first:
+                if first or after_core:
                     base["study"]["static_spec"], base["study"]["layout_draw"] = dict(counts), attempt
                     text = C.dump_scene(base)
                     rt = yaml.safe_load(text)
@@ -434,152 +501,36 @@ def manifest_row(mx, cell, seed, scn, stat, md5, attempt, text):
     return d
 
 
-def write_queues(mx, out_dir, rows):
-    ca, fa = mx["common_args"], dict(mx["frontend_args"], scot=SCOT_ARGS)
-    d_in = mx["scene_dir_in_container"]
-    fes = list(mx["frontends"])
-    lines = {fe: [] for fe in fes}
-    allq = []
-    order = {c["id"]: i for i, c in enumerate(mx["cells"])}
-    rows = sorted(rows, key=lambda r: (r["seed"], order[r["cell"]]))                # seed-major, then cell (D15)
-    for k, r in enumerate(rows):
-        mp = mx["maps"][[m for m in mx["maps"] if mx["maps"][m]["name"] == r["map"]][0]]
-        dur = r["duration_s"]
-        def line(fe):
-            return "%s-s%d-%s --scene %s/%s --map %s --floor-z %s --duration %s --seed %d --start-mode %s %s %s" % (
-                r["cell"], r["seed"], fe, d_in, r["file"], r["map"], mp["floor_z"], ("%.2f" % dur).rstrip("0").rstrip("."), r["seed"], mx["start_mode"], fa[fe], ca)
-        rot = fes[k % len(fes):] + fes[:k % len(fes)]                                   # per-scene rotated front-end order
-        for fe in rot:
-            allq.append(line(fe))
-        for fe in fes:
-            lines[fe].append(line(fe))
-    hdr = ("# study_v1 queue, generated by make_study_scenes.py (matrix %s). Run 1-up for formal results: FORMAL=1 run_queue_arena_par.sh <tag> <file>.\n"
-           "# One run per line: <suffix> <arena_scot_run.sh args>. Scene durations include the 3 s progress-mode slack.\n")
-    for fe in fes:
-        open(os.path.join(out_dir, "queue_study1_%s.txt" % fe), "w").write(hdr % "matrix.yaml" + "\n".join(lines[fe]) + "\n")
-    open(os.path.join(out_dir, "queue_study1_all.txt"), "w").write(hdr % "matrix.yaml" + "# order: seed-major, then cell, then the 4 front ends rotated per scene\n" + "\n".join(allq) + "\n")
-    return len(allq)
+def draw_skins(pool, persons_ids, seed, mode):
+    """Skin per person id. distinct: a permutation of the pool, cycled when there are more persons than skins. identical: one skin, the first of the permutation.
+    Own rng stream (crc32 'pilot_skins', seed): the pilot variants and the identical-skin copies of the A family draw from it."""
+    rng = np.random.default_rng([zlib.crc32(b"pilot_skins"), int(seed)])
+    perm = [str(x) for x in rng.permutation(pool)]
+    ids = sorted(persons_ids)
+    if mode == "identical":
+        return {i: perm[0] for i in ids}
+    seq = []
+    while len(seq) < len(ids):
+        seq += [str(x) for x in rng.permutation(pool)] if seq else perm
+    return {i: s for i, s in zip(ids, seq)}
 
 
-def write_manifest(out_dir, rows, fails):
-    rows = sorted(rows, key=lambda r: (r["cell"], r["seed"]))
-    with open(os.path.join(out_dir, "manifest.jsonl"), "w") as f:
-        for r in rows:
-            f.write(json.dumps(C.plain(r), sort_keys=True) + "\n")
-    cols = ["cell", "map", "interaction", "density_band_name", "density_level_nominal", "density_max_in_view", "n_persons", "static_level", "seed", "file", "md5", "bytes",
-            "duration_s", "build_attempt", "n_agents", "skins_status", "n_objects", "cnt_low", "cnt_mid", "cnt_tall", "cnt_pole", "coverage_region", "min_gap_objects_m",
-            "min_gap_wall_m", "S", "difficulty_0_10", "level_or_kind", "params"]
-    with open(os.path.join(out_dir, "manifest.csv"), "w", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(cols)
-        for r in rows:
-            s_, p_ = r["static"], r["params"]
-            lk = p_.get("occlusion_level") or p_.get("agent_kind") or (p_.get("agent_kinds") and "+".join(p_["agent_kinds"])) or ""
-            w.writerow([r["cell"], r["map"], r["interaction"], r["density_band_name"], r["density_level_nominal"], r["density_max_in_view"], r["n_persons"], r["static_level"],
-                        r["seed"], r["file"], r["md5"], r["bytes"], r["duration_s"], r["build_attempt"], r["n_agents"], r["skins_status"], s_["n_objects"],
-                        s_["counts"]["low"], s_["counts"]["mid"], s_["counts"]["tall"], s_["counts"]["pole"], s_.get("coverage_region"), s_.get("min_gap_objects_m"),
-                        s_.get("min_gap_wall_m"), s_.get("S"), s_.get("difficulty_0_10"), lk, json.dumps(C.plain(p_), sort_keys=True)])
-    json.dump(C.plain(fails), open(os.path.join(out_dir, "failures.json"), "w"), indent=1, sort_keys=True)
-
-
-def select(mx, cells_arg, seeds_arg):
-    ids = [c["id"] for c in mx["cells"]]
-    if cells_arg:
-        pats = cells_arg.split(",")
-        ids = [i for i in ids if any(fnmatch.fnmatch(i, p) or i == p for p in pats)]
-    seeds = [int(s) for s in seeds_arg.split(",")] if seeds_arg else list(mx["seeds"])
-    return ids, seeds
-
-
-def partial_path(out_dir):
-    return os.path.join(out_dir, "manifest.partial.jsonl")
-
-
-def load_partial(out_dir):
-    rows, fails = {}, {}
-    pp = partial_path(out_dir)
-    if os.path.exists(pp):
-        for l in open(pp):
-            r = json.loads(l)
-            k = (r["cell"], r["seed"])
-            if r["ok"]:
-                rows[k] = r["manifest"]
-                fails.pop(k, None)
-            else:
-                fails[k] = r
-                rows.pop(k, None)
-    return rows, fails
-
-
-def run_all(mx, mxpath, skins, out_dir, ids, seeds, jobs, resume=False, log_partial=True):
-    os.makedirs(out_dir, exist_ok=True)
-    recs = []
-    timeout = int(mx["job_timeout_s"])
-    done = load_partial(out_dir)[0] if resume else {}
-    for phase in ("S1", "S2"):                       # S2 jobs read their S1 partner's file
-        todo = [(mxpath, i, s, skins, out_dir, timeout) for i in ids if mx["cell_by_id"][i]["static"] == phase for s in seeds if (i, s) not in done]
-        if not todo:
-            continue
-        with cf.ProcessPoolExecutor(max_workers=jobs, mp_context=mp.get_context("spawn")) as ex:
-            futs = {ex.submit(build_job, a): a for a in todo}
-            for fu in cf.as_completed(futs):
-                r = fu.result()
-                print("%-26s s%-2d %s %6.1fs %s" % (r["cell"], r["seed"], "ok  " if r["ok"] else "FAIL", r.get("elapsed_s", 0), "" if r["ok"] else r.get("error", "")[:160]), flush=True)
-                if r["ok"]:
-                    p = os.path.join(out_dir, scene_rel(r["cell"], r["seed"]))
-                    os.makedirs(os.path.dirname(p), exist_ok=True)
-                    open(p, "w").write(r.pop("text"))
-                recs.append(r)
-                if log_partial:
-                    slim = {k: v for k, v in r.items() if k != "text"}
-                    with open(partial_path(out_dir), "a") as f:
-                        f.write(json.dumps(C.plain(slim), sort_keys=True) + "\n")
-    return recs
-
-
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--matrix", default=C.MATRIX_DEFAULT)
-    ap.add_argument("--out", default=C.OUT_DEFAULT)
-    ap.add_argument("--cells", default="")
-    ap.add_argument("--seeds", default="")
-    ap.add_argument("--skins", default="", help="skin table json {status, pool, similar}; default: matrix.yaml skins (placeholder)")
-    ap.add_argument("--jobs", type=int, default=6)
-    ap.add_argument("--timeout", type=int, default=0, help="per-job wall-clock limit [s]; default: matrix job_timeout_s")
-    ap.add_argument("--check", action="store_true", help="regenerate into a temp dir and compare md5 with the manifest in --out")
-    ap.add_argument("--queues-only", action="store_true")
-    ap.add_argument("--resume", action="store_true", help="skip cell x seed pairs already built (manifest.partial.jsonl); failed pairs are retried")
-    ap.add_argument("--finalize", action="store_true", help="write manifest, failures and queues from manifest.partial.jsonl and stop")
-    a = ap.parse_args()
-    mx = C.load_matrix(a.matrix)
-    skins = C.load_skins(mx, a.skins or None)
-    if a.timeout:
-        mx["job_timeout_s"] = a.timeout
-    ids, seeds = select(mx, a.cells, a.seeds)
-    if a.queues_only:
-        rows = [json.loads(l) for l in open(os.path.join(a.out, "manifest.jsonl"))]
-        print("queue lines:", write_queues(mx, a.out, rows))
-        return 0
-    if a.check:
-        old = {}
-        for l in open(os.path.join(a.out, "manifest.jsonl")):
-            r = json.loads(l)
-            old[(r["cell"], r["seed"])] = r["md5"]
-        tmp = tempfile.mkdtemp(prefix="study_regen_")
-        # S2 cells need their S1 partners: copy the partner files that exist
-        recs = run_all(mx, a.matrix, skins, tmp, ids, seeds, a.jobs)
-        bad = [(r["cell"], r["seed"]) for r in recs if not r["ok"] or old.get((r["cell"], r["seed"])) != r.get("md5")]
-        print("regenerated %d, md5 mismatches/failures: %d %s" % (len(recs), len(bad), bad[:10]))
-        return 1 if bad else 0
-    t0 = time.time()
-    recs = [] if a.finalize else run_all(mx, a.matrix, skins, a.out, ids, seeds, a.jobs, resume=a.resume)
-    rows, pf = load_partial(a.out)
-    fails = {k: {"cell": v["cell"], "seed": v["seed"], "error": v.get("error"), "attempts": v.get("attempts"), "elapsed_s": v.get("elapsed_s")} for k, v in pf.items()}
-    write_manifest(a.out, list(rows.values()), list(fails.values()))
-    nq = write_queues(mx, a.out, list(rows.values()))
-    print("built %d/%d, failed %d, queue lines %d, %.0fs" % (sum(r["ok"] for r in recs), len(recs), sum(not r["ok"] for r in recs), nq, time.time() - t0))
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())
+def identical_copy(text):
+    """Identical-skin copy of a built scene (A family I7c cells, `_id`): same geometry, every person the same skin (draw_skins mode 'identical' over the
+    scene's skin pool), scenario_id + '_id'. Removes appearance as a cue; the original is the 'distinct' variant. Only `skin:` of person entries and the skin
+    metadata change. (Was wpF/wpG mk_identical.py of the scenes round, 2026-11-26.)"""
+    raw = yaml.safe_load(text)
+    seed = int(raw["study"]["seed"])
+    pool = list(raw["study"]["skin_pool"])
+    persons = [p for p in raw["pedestrians"] if "kind" not in p]
+    sk = draw_skins(pool, [p["id"] for p in persons], seed, "identical")
+    for p in persons:
+        p["skin"] = sk[p["id"]]
+    raw["scenario_id"] = raw["scenario_id"] + "_id"
+    st = raw["study"]
+    st["skin_mode"] = "identical"
+    st["skin_assignment"] = {int(k): v for k, v in sk.items()}
+    st["repeat_count"] = len(sk) - len(set(sk.values()))
+    st.setdefault("params", {})["skin_mode"] = "identical"
+    st["params"]["similar_appearance"] = True
+    return C.dump_scene(raw)

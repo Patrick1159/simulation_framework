@@ -117,15 +117,42 @@ def time_grid(nom: Nominal, t_end: Optional[float] = None, dt: float = DT) -> np
 
 
 def nominal_visibility(trajs: Dict[int, Trajectory], nom: Nominal, polys, fov: FovParams = STUDY_FOV, t: Optional[np.ndarray] = None,
-                       ids: Optional[Iterable[int]] = None):
-    """(t, {id: (in_fov, blocked_by_static)}) over the nominal run [0, t_goal]. ``blocked`` is only meaningful where in_fov."""
+                       ids: Optional[Iterable[int]] = None, occluding_ids="static"):
+    """(t, {id: (in_fov, blocked)}) over the nominal run [0, t_goal]. ``blocked`` is only meaningful where in_fov. Default: static occluders only
+    (``occluding_ids="static"`` = no agent hides another); ``None`` = every agent in ``trajs`` also hides the others (person-aware), or a set of ids."""
     t = time_grid(nom) if t is None else t
     ids = sorted(trajs) if ids is None else list(ids)
     gt = {i: (trajs[i].t, trajs[i].xy) for i in ids}
     cam = nom.cam(t)
     yaw = nom.yaw_at_s(nom.s_at(t))
-    vis = ped_visibility(gt, t, cam, yaw, polys, fov, 0.25, occluding_ids=set())
+    vis = ped_visibility(gt, t, cam, yaw, polys, fov, 0.25, occluding_ids=set() if isinstance(occluding_ids, str) else occluding_ids)
     return t, {i: (v[0], v[1]) for i, v in vis.items()}
+
+
+def person_occlusion(trajs: Dict[int, Trajectory], nom: Nominal, polys, ids: Optional[Iterable[int]] = None, radius=0.25, fov: FovParams = STUDY_FOV,
+                     t: Optional[np.ndarray] = None, min_run: float = 0.2, dt: float = DT, occluding_ids: Optional[Iterable[int]] = None) -> Dict[int, List[dict]]:
+    """Person-aware occlusion on the nominal path (plan M-D): per agent in ``ids`` the runs of consecutive samples in which it is in the nominal FOV, blocked, and
+    at least one blocker is another agent (``ped:<id>`` in the labeler's ``by`` set). ``occluding_ids=None``: every agent in ``trajs`` hides the others (as the
+    run-time labeler does); static polygons also count as blockers of the same samples, but a run needs a person among them.
+    Returns {id: [{t0, t1, dur, by}]} with runs >= ``min_run`` s, ``by`` = ids of the persons that block during the run (sorted)."""
+    t = time_grid(nom) if t is None else t
+    ids = sorted(trajs) if ids is None else list(ids)
+    gt = {i: (trajs[i].t, trajs[i].xy) for i in trajs}
+    cam = nom.cam(t)
+    yaw = nom.yaw_at_s(nom.s_at(t))
+    vis = ped_visibility(gt, t, cam, yaw, polys, fov, radius, occluding_ids=None if occluding_ids is None else set(occluding_ids))
+    out: Dict[int, List[dict]] = {}
+    for i in ids:
+        infov, blocked, by = vis[i]
+        pp = infov & blocked & np.array([any(b.startswith("ped:") for b in x) for x in by], bool)
+        rs = []
+        for (a, b) in runs(pp):
+            dur = (b - a) * dt
+            if dur >= min_run - 1e-9:
+                blk = sorted({int(q.split(":")[1]) for k in range(a, b) for q in by[k] if q.startswith("ped:")})
+                rs.append({"t0": float(t[a]), "t1": float(t[b - 1] + dt), "dur": float(dur), "by": blk})
+        out[i] = rs
+    return out
 
 
 def visible_mask(vis_i) -> np.ndarray:
@@ -148,11 +175,15 @@ def sustained_peak(n: np.ndarray, dt: float = DT, window: float = 1.0) -> int:
     return int(np.max(np.min(sliding_window_view(n, w), axis=1)))
 
 
-def density_level(trajs, scn: Scenario, nom: Nominal, polys=None, fov: FovParams = STUDY_FOV) -> dict:
-    """Nominal in-view person count series and its 1-s sustained peak."""
+def density_level(trajs, scn: Scenario, nom: Nominal, polys=None, fov: FovParams = STUDY_FOV, person_occlusion: bool = False) -> dict:
+    """Nominal in-view person count series and its 1-s sustained peak. ``person_occlusion=True``: a person hidden behind another agent is not in view
+    (every agent of the scene hides the others); default False = static occluders only (the D11 definition)."""
     polys = static_polys(scn) if polys is None else polys
     pids = [p.id for p in scn.pedestrians if p.is_person]
-    t, vis = nominal_visibility(trajs, nom, polys, fov, ids=pids)
+    if person_occlusion:
+        t, vis = nominal_visibility({i: trajs[i] for i in trajs}, nom, polys, fov, ids=pids, occluding_ids=None)
+    else:
+        t, vis = nominal_visibility(trajs, nom, polys, fov, ids=pids)
     n = view_count(vis, pids)
     return {"level": sustained_peak(n) if len(n) else 0, "max": int(n.max()) if len(n) else 0, "n": n, "t": t}
 
@@ -172,9 +203,10 @@ def runs(mask: np.ndarray) -> List[Tuple[int, int]]:
     return out
 
 
-def occlusion_runs(vis_i, t: np.ndarray, vis_min: float = 0.5, dt: float = DT) -> List[dict]:
+def occlusion_runs(vis_i, t: np.ndarray, vis_min: float = 0.5, dt: float = DT, pre_min: Optional[float] = None) -> List[dict]:
     """Blocked-in-FOV runs of one agent with the visible run directly before / after: [{t0, t1, dur, pre_s, post_s}]. A run is a candidate I4 pattern
-    when pre_s >= vis_min and post_s >= vis_min."""
+    when pre_s >= vis_min and post_s >= vis_min (``pre_min``: a longer visible run before the block, e.g. 1.0 s for I4 long; default = vis_min)."""
+    pre_min = vis_min if pre_min is None else pre_min
     infov, blocked = vis_i
     B = infov & blocked
     V = infov & ~blocked
@@ -191,13 +223,13 @@ def occlusion_runs(vis_i, t: np.ndarray, vis_min: float = 0.5, dt: float = DT) -
             post += 1
             k += 1
         out.append({"t0": float(t[a]), "t1": float(t[b - 1] + dt), "dur": float((b - a) * dt), "pre_s": pre * dt, "post_s": post * dt,
-                    "pattern": bool(pre * dt >= vis_min - 1e-9 and post * dt >= vis_min - 1e-9)})
+                    "pattern": bool(pre * dt >= pre_min - 1e-9 and post * dt >= vis_min - 1e-9)})
     return out
 
 
-def i4_pattern(vis_i, t, vis_min: float = 0.5):
-    """The first occlusion run of the visible -> blocked -> visible pattern, or None."""
-    for r in occlusion_runs(vis_i, t, vis_min):
+def i4_pattern(vis_i, t, vis_min: float = 0.5, pre_min: Optional[float] = None):
+    """The first occlusion run of the visible -> blocked -> visible pattern, or None. ``pre_min`` (default ``vis_min``): minimum visible run before the block."""
+    for r in occlusion_runs(vis_i, t, vis_min, pre_min=pre_min):
         if r["pattern"]:
             return r
     return None
@@ -258,11 +290,11 @@ def held_visible(xy, radius: float, nom: Nominal, polys, s_limit: float, fov: Fo
     return any(bool(np.any(v[0] & ~v[1])) for v in vis.values())
 
 
-def group_trigger(s_on_min: float) -> Tuple[float, float]:
+def group_trigger(s_on_min: float, vref: float = VREF, t_lag: float = T_LAG) -> Tuple[float, float]:
     """(s*, tau*) of a sync group whose earliest member starts to move when the NOMINAL robot has progressed ``s_on_min`` m: the trigger fires 1 m before
-    that (>= 0.5 m: the robot's progress must be positive to be a trigger), tau* = t_lag + s*/vref."""
+    that (>= 0.5 m: the robot's progress must be positive to be a trigger), tau* = t_lag + s*/vref (vref, t_lag of the NOMINAL robot of the scene)."""
     s = max(0.5, math.floor((s_on_min - 1.0) / 0.25) * 0.25)
-    return s, T_LAG + s / VREF
+    return s, t_lag + s / vref
 
 
 def s_on_of(t_on: float, vref: float = VREF, t_lag: float = T_LAG) -> float:
@@ -272,11 +304,11 @@ def s_on_of(t_on: float, vref: float = VREF, t_lag: float = T_LAG) -> float:
 def onset_hold_ok(xy_hold, radius, t_on, nom: Nominal, polys, s_star: Optional[float] = None, fov: FovParams = STUDY_FOV) -> Tuple[bool, float]:
     """Is an agent held at ``xy_hold`` until script time ``t_on`` invisible for every nominal pose up to progress max(s* + S_EXTRA, s_on + 1)?
     Also requires t_on >= tau*(0.5 m) so that a trigger can precede the onset. Returns (ok, s_star)."""
-    if t_on < T_LAG + 0.5 / VREF - 1e-9:
+    if t_on < nom.t_lag + 0.5 / nom.vref - 1e-9:
         return False, 0.0
     s_on = s_on_of(t_on, nom.vref, nom.t_lag)
     if s_star is None:
-        s_star = group_trigger(s_on)[0]
+        s_star = group_trigger(s_on, nom.vref, nom.t_lag)[0]
     lim = max(s_star + S_EXTRA, s_on + 1.0)
     return (not held_visible(xy_hold, radius, nom, polys, lim, fov)), s_star
 
