@@ -1,52 +1,16 @@
 #!/usr/bin/env python3
-"""Two modes (runs in the scot-arena container, /opt/arena_venv/bin/python3).
+"""Run clock of an episode (runs in the scot-arena container, /opt/arena_venv/bin/python3). Wait in SIM time until DURATION s have passed, or until the robot has come within TOL of the goal and
+SETTLE more seconds have passed (goal rule: success = min distance to the goal <= TOL at any time; the run ends SETTLE s
+after the FIRST entry, the robot does not have to stay).
+    arena_wait.py DURATION GX GY TOL SETTLE
+Prints one line `reason=<duration|goal|odom_lost> sim_elapsed=<s> [t_goal_s=<s since start> settle_s=<SETTLE>]`.
 
-1. Run clock (default). Wait in SIM time until DURATION s have passed, or until the robot has come within TOL of the goal and
-   SETTLE more seconds have passed (goal rule: success = min distance to the goal <= TOL at any time; the run ends SETTLE s
-   after the FIRST entry, the robot does not have to stay).
-       arena_wait.py DURATION GX GY TOL SETTLE
-   Prints one line `reason=<duration|goal|odom_lost> sim_elapsed=<s> [t_goal_s=<s since start> settle_s=<SETTLE>]`.
-
-2. Readiness gate (wall time, before GO).
-       arena_wait.py --ready [--timeout S]
-   Waits until /scot/perception_ok has been seen True (front end + adapter alive). Exit 0 and one line
-   `ready perception_ok=<wall s since start>`; on timeout exit 1 and a line `NOT READY after <S> s: missing perception_ok (no message | False)`.
 """
 import math
 import sys
-import time
 
 import rospy
 from nav_msgs.msg import Odometry
-from std_msgs.msg import Bool
-
-
-def wait_ready(argv):
-    timeout = float(argv[argv.index("--timeout") + 1]) if "--timeout" in argv else 180.0
-    rospy.init_node("scot_arena_ready", anonymous=True)
-    seen = {"perception_ok": None}
-    last = {"perception_ok": None}
-    t0 = time.monotonic()
-
-    def cb(name):
-        def f(m):
-            last[name] = bool(m.data)
-            if m.data and seen[name] is None:
-                seen[name] = time.monotonic() - t0
-        return f
-
-    rospy.Subscriber("/scot/perception_ok", Bool, cb("perception_ok"))
-    names = ["perception_ok"]
-    while not rospy.is_shutdown() and time.monotonic() - t0 < timeout:
-        if all(seen[n] is not None for n in names):
-            print("ready perception_ok=%.1f" % seen["perception_ok"])
-            sys.stdout.flush()
-            return 0
-        time.sleep(0.1)
-    missing = ["%s (%s)" % (n, "no message" if last[n] is None else "False") for n in names if seen[n] is None]
-    print("NOT READY after %.0f s: missing %s" % (timeout, ", ".join(missing)))
-    sys.stdout.flush()
-    return 1
 
 
 def run_clock(argv):
@@ -79,4 +43,4 @@ def run_clock(argv):
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("__")]
-    sys.exit(wait_ready(args) if "--ready" in args else run_clock(args))
+    sys.exit(run_clock(args))

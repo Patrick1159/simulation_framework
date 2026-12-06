@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<!-- The robot of one episode, started by arena_scot_run.sh next to gzserver (which it starts itself with the run's world file: the map's world + the
+     scripted scene, arena_prepare.py): the robot scot_disc (robots/scot_disc: disc R 0.25 m, RGB-D) spawned at the scene's start pose, its
+     controllers, its odometry (ground truth from the Gazebo model state, Arena's gazebo_utils/odom.py) and the static transforms map -> odom,
+     map -> scot_disc/odom. Arena-Rosnav supplies the assets (worlds, actor skins and their plugin, odom.py); its bring-up (start_arena.launch,
+     task generator, pedsim, map server, move_base_flex) is not started: no node of the closed loop reads anything from it.
+     Node names, namespaces, parameters and frames are those the robot had under Arena's robot.launch (namespace and tf prefix scot_disc). -->
+<launch>
+  <arg name="x"/>
+  <arg name="y"/>
+  <arg name="yaw"/>
+  <node pkg="tf2_ros" type="static_transform_publisher" name="map_to_odom_tfpublisher" args="0 0 0 0 0 0 map odom"/>
+  <group ns="scot_disc">
+    <param name="robot_description" command="$(find xacro)/xacro /scripts/robots/scot_disc/urdf/scot_disc.urdf.xacro"/>
+    <param name="tf_prefix" value="scot_disc"/>   <!-- the camera plugin prefixes its frame with it -->
+    <node pkg="gazebo_ros" type="spawn_model" name="spawn_robot" output="screen"
+          args="-urdf -param robot_description -model scot_disc -robot_namespace scot_disc -reference_frame world -x $(arg x) -y $(arg y) -z 0 -Y $(arg yaw)"/>
+    <node pkg="tf2_ros" type="static_transform_publisher" name="transform_broadcaster" args="0 0 0 0 0 0 1 map scot_disc/odom"/>
+    <rosparam command="load" file="/scripts/robots/scot_disc/control.yaml"/>
+    <node name="controller_spawner" pkg="controller_manager" type="spawner" args="scot_disc_joint_publisher scot_disc_velocity_controller"/>
+    <!-- odometry + odom -> base_link TF from the Gazebo model state (ground truth) -->
+    <node name="odom_pub" pkg="gazebo_utils" type="odom.py" args="/scot_disc"/>
+    <node pkg="topic_tools" type="relay" name="cmd_vel_relay" args="cmd_vel scot_disc_velocity_controller/cmd_vel"/>
+    <node pkg="robot_state_publisher" type="robot_state_publisher" name="rob_st_pub">
+      <remap from="/joint_states" to="/scot_disc/joint_states"/>
+    </node>
+  </group>
+</launch>

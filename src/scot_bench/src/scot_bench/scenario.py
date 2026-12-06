@@ -335,7 +335,7 @@ def scenario_from_dict(d: Dict[str, Any]) -> Scenario:
 
 def load_scenario(path: str) -> Scenario:
     with open(path) as f:
-        return scenario_from_dict(yaml.safe_load(f))
+        return scenario_from_dict(yaml.load(f, Loader=yaml.CSafeLoader))
 
 
 def dump_scenario(scn: Scenario, path: str) -> None:

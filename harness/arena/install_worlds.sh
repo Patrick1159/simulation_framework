@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # install_worlds.sh (inside the scot-arena container): make the study maps scot_m1..m4 (harness/arena/worlds/scot_m*, = /scripts/worlds/scot_m*)
-# visible to Arena as worlds, like install_robot.sh does for the robot entity. Idempotent and safe for parallel containers.
+# visible to Arena as worlds, as install_skins.sh does for the pedestrian skins. Idempotent and safe for parallel containers.
 #
 # For every <SCRIPTS>/worlds/scot_m*/ it creates a REAL directory <ARENA_WORLDS>/<name>/ holding
 #   map/    a REAL, writable directory holding one symlink per file of <SCRIPTS>/worlds/<name>/map (map.yaml, map.png: task generator, map_check.py,

@@ -305,7 +305,7 @@ def main():
     R = a.run_dir
     bag_path = os.path.join(R, "raw.bag")
     scn = load_scenario(a.scene)
-    raw = yaml.safe_load(open(a.scene))
+    raw = yaml.load(open(a.scene), Loader=yaml.CSafeLoader)
     arena = raw.get("arena", {}) or {}
     off = np.array(arena.get("offset", [0.0, 0.0]), float)
     robot_r = float(a.robot_radius) if a.robot_radius is not None else float(scn.robot.radius)   # ONE robot radius (planner settings.yaml)

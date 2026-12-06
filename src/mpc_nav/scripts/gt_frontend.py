@@ -355,7 +355,7 @@ def run():
     if scene_path:
         import yaml
         with open(scene_path) as f:
-            radii = agent_radii(yaml.safe_load(f))
+            radii = agent_radii(yaml.load(f, Loader=yaml.CSafeLoader))
     else:
         rospy.logwarn("gt_frontend: no ~scene / /scot_arena/scene_yaml: every agent gets radius %.2f", default_radius)
     rospy.loginfo("gt_frontend: per-agent radii from %s: %s", scene_path or "(none)", radii)

@@ -37,13 +37,13 @@ def die(msg):
     sys.exit(1)
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--sf", required=True)
-    ap.add_argument("--scene", required=True)
-    a = ap.parse_args()
-    settings = os.path.join(a.sf, "src/mpc_planner/mpc_planner_jackalsimulator/config/settings.yaml")
-    cfg = yaml.safe_load(open(settings))
+KEYS = ("YAML_VREF", "RISK", "MAXOBS", "VMAX", "ROBOT_R", "OBS_R", "DT", "V_PED_MAX", "R_PED", "MARGIN_DELTA")
+
+
+def derive(sf, scn):
+    """{KEY: value} for the parsed scene yaml ``scn`` and the framework tree ``sf``; exits when a value cannot be found."""
+    settings = os.path.join(sf, "src/mpc_planner/mpc_planner_jackalsimulator/config/settings.yaml")
+    cfg = yaml.load(open(settings), Loader=yaml.CSafeLoader)
     out = {}
     for key, path in (("YAML_VREF", ("weights", "reference_velocity")), ("RISK", ("probabilistic", "risk")), ("MAXOBS", ("max_obstacles",)),
                       ("ROBOT_R", ("robot_radius",)), ("OBS_R", ("obstacle_radius",)), ("DT", ("integrator_step",))):
@@ -56,7 +56,7 @@ def main():
             die("%s: %s = %r in %s is not a number" % (key, ".".join(path), v, settings))
         out[key] = v
 
-    src = open(os.path.join(a.sf, "src/mpc_planner/solver_generator/solver_model.py")).read()
+    src = open(os.path.join(sf, "src/mpc_planner/solver_generator/solver_model.py")).read()
     cls = "class ContouringSecondOrderUnicycleModel("
     if cls not in src:
         die("VMAX: no %s in solver_model.py" % cls)
@@ -72,15 +72,25 @@ def main():
 
     out["V_PED_MAX"] = V_PED_MAX
 
-    scn = yaml.safe_load(open(a.scene))
     out["R_PED"] = min([float(p["radius"]) for p in scn.get("pedestrians", []) if p.get("radius")] or [0.25])
 
-    sys.path.insert(0, os.path.join(a.sf, "src/mpc_nav/scripts"))
+    sys.path.insert(0, os.path.join(sf, "src/mpc_nav/scripts"))
     import scot_bridge
     out["MARGIN_DELTA"] = repr(scot_bridge.chord_margin(float(out["ROBOT_R"]) + out["R_PED"], float(out["VMAX"]) + out["V_PED_MAX"], float(out["DT"])))
 
-    for k in ("YAML_VREF", "RISK", "MAXOBS", "VMAX", "ROBOT_R", "OBS_R", "DT", "V_PED_MAX", "R_PED", "MARGIN_DELTA"):
-        print("%s=%s" % (k, shlex.quote(str(out[k]))))
+    return out
+
+
+def shell(out):
+    return "\n".join("%s=%s" % (k, shlex.quote(str(out[k]))) for k in KEYS)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--sf", required=True)
+    ap.add_argument("--scene", required=True)
+    a = ap.parse_args()
+    print(shell(derive(a.sf, yaml.load(open(a.scene), Loader=yaml.CSafeLoader))))
 
 
 if __name__ == "__main__":

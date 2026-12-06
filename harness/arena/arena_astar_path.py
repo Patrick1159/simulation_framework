@@ -232,7 +232,7 @@ def main():
     ap.add_argument("--extension", type=float, default=1.0)
     ap.add_argument("--out-dir", required=True)
     a = ap.parse_args()
-    scene = yaml.safe_load(open(a.scene))
+    scene = yaml.load(open(a.scene), Loader=yaml.CSafeLoader)
     off = (scene.get("arena") or {}).get("offset", [0.0, 0.0])
     start = tuple(a.start) if a.start else (scene["robot"]["start"][0] + off[0], scene["robot"]["start"][1] + off[1])
     goal = tuple(a.goal) if a.goal else (scene["robot"]["goal"][0] + off[0], scene["robot"]["goal"][1] + off[1])

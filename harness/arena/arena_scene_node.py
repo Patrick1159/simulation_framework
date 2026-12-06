@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Scripted scene for the SCOT closed loop in Arena (ROS node, runs in the scot-arena container).
 
-Reads a scot_bench scenario YAML and
-  1. spawns the scripted pedestrians as Gazebo actors (Arena's `actor1` skin, same skin for every pedestrian
-     unless the scenario lists a different `skin_model`), named ``ped<id>``, with PedsimGazeboActorPlugin
+The scene's objects are part of the run's Gazebo world (arena_prepare.py writes world/scene.world from the sdf builders of this file):
+  1. scripted pedestrians: Gazebo actors (Arena's `actor1` skin unless the scenario lists a skin), named ``ped<id>``, with PedsimGazeboActorPlugin
      (the plugin matches AgentState.id == actor model name; collision plugin dropped: the walk is open loop),
-  2. spawns the static clutter (`arena.clutter`, dict form) as Gazebo static models,
+  2. static clutter (`arena.clutter`, dict form): static models ``clutter_<id>``.
+This node validates the scenario, waits until Gazebo reports every object (the clutter within 0.02 m of its scene pose, fatal otherwise), and
   3. publishes the pedestrians on /pedsim_simulator/simulated_agents (pedsim_msgs/AgentStates, string ids
      ``ped<id>``) at ~rate Hz of SIM time: pose AND twist of the scripted trajectory (the twist is the ACTUAL velocity: 0 while a
      pedestrian is held, the derivative of the trajectory otherwise; before 2026-11-08 it was the planned velocity, also while held).
@@ -42,6 +42,7 @@ import math
 import os
 import re
 import sys
+import time
 
 import numpy as np
 
@@ -235,7 +236,7 @@ def main():
     rospy.init_node("arena_scene")
     scn = load_scenario(rospy.get_param("~scenario"))
     import yaml
-    raw = yaml.safe_load(open(rospy.get_param("~scenario")))
+    raw = yaml.load(open(rospy.get_param("~scenario")), Loader=yaml.CSafeLoader)
     study = raw.get("study", {}) or {}
     for p in scn.pedestrians:
         if float((p.trajectory or {}).get("pre_roll", 0.0) or 0.0) != 0.0:
@@ -266,76 +267,28 @@ def main():
     clocks = StartClocks(np.array(scn.robot.start[:2], float) + off, np.array(scn.robot.goal[:2], float) + off, groups)
     rospy.loginfo("start clocks: sync groups %s", {g: (v["s_trigger_m"], v["tau_trigger_s"], v["agents"]) for g, v in groups.items()})
 
-    from gazebo_msgs.srv import SpawnModel
-    from geometry_msgs.msg import Pose
-    from gazebo_msgs.msg import ModelState
+    from gazebo_msgs.msg import ModelState, ModelStates
     from pedsim_msgs.msg import AgentState, AgentStates
-    rospy.wait_for_service("/gazebo/spawn_sdf_model")
-    spawn = rospy.ServiceProxy("/gazebo/spawn_sdf_model", SpawnModel)
-
-    def do_spawn(name, xml, x, y, z=0.0, yaw=0.0):
-        p = Pose()
-        p.position.x, p.position.y, p.position.z = x, y, z
-        p.orientation.z, p.orientation.w = math.sin(yaw / 2), math.cos(yaw / 2)
-        r = spawn(name, xml, "", p, "world")
-        if not r.success:
-            rospy.logfatal("spawn %s failed: %s", name, r.status_message)
-            sys.exit(3)
-
-    rospy.loginfo("occluders_by world: the %d occluder polygons are part of the Gazebo world (not spawned, not verified here)", len(scn.occluders))
+    # the scene is part of the run's Gazebo world (arena_prepare.py: world/scene.world): wait until Gazebo reports every object, the clutter where the scene puts it
     clutter = clutter_entries(arena)
-    if any(e["form"] != "dict" for e in clutter):
-        rospy.logfatal("list-form clutter entries were retired (2026-12-02): use the dict form")
-        sys.exit(2)
-    for e in clutter:
-        nm, xml, z = clutter_sdf(e)
-        do_spawn(nm, xml, e["x"] + off[0], e["y"] + off[1], z, e["yaw"])
-    if clutter:
-        rospy.loginfo("spawned %d clutter objects (%s)", len(clutter), {c: sum(1 for e in clutter if e["cls"] == c) for c in sorted(set(e["cls"] for e in clutter))})
-    dict_form = clutter
-    if dict_form:     # verify the objects in Gazebo (pose within 0.02 m)
-        from gazebo_msgs.msg import ModelStates
-        bad = []
-        for _ in range(30):
-            ms = rospy.wait_for_message("/gazebo/model_states", ModelStates, 30)
-            pos = {n: (p.position.x, p.position.y) for n, p in zip(ms.name, ms.pose)}
-            bad = []
-            for e in dict_form:
-                nm = spawn_name(e)
-                if nm not in pos:
-                    bad.append("%s missing" % nm)
-                elif math.hypot(pos[nm][0] - (e["x"] + off[0]), pos[nm][1] - (e["y"] + off[1])) > 0.02:
-                    bad.append("%s at (%.3f,%.3f) expected (%.3f,%.3f)" % (nm, pos[nm][0], pos[nm][1], e["x"] + off[0], e["y"] + off[1]))
-            if not bad:
-                break
-            rospy.sleep(0.5)
-        if bad:
-            rospy.logfatal("clutter not as in the scene: %s", bad)
-            sys.exit(3)
-        rospy.loginfo("clutter verified in /gazebo/model_states: %d dict-form objects within 0.02 m", len(dict_form))
-    names = {}
-    loaded_skins = set()
-    for ped in scn.pedestrians:
-        nm = "ped%d" % ped.id
-        names[ped.id] = nm
-        p0 = trajs[ped.id].pos_ext(trajs[ped.id].t[0]) + off      # pre-go pose (invisible, validated)
-        if not ped.is_person:
-            if ped.model not in (None, "prim") and not os.path.isfile(ped.model):
-                rospy.logfatal("%s (kind %s): model file %s not found", nm, ped.kind, ped.model)
-                sys.exit(3)
-            xml, z0 = agent_model_sdf(nm, ped)
-            do_spawn(nm, xml, p0[0], p0[1], z0, 0.0)
-            rospy.loginfo("%s kind %s model %s size %s (visual only, moved by /gazebo/set_model_state)", nm, ped.kind, ped.model or "prim", ped.size)
+    names = {ped.id: "ped%d" % ped.id for ped in scn.pedestrians}
+    want = {spawn_name(e): (e["x"] + off[0], e["y"] + off[1]) for e in clutter}
+    bad = ["no /gazebo/model_states"]
+    t_end = time.monotonic() + 120.0
+    while bad and time.monotonic() < t_end and not rospy.is_shutdown():
+        try:
+            ms = rospy.wait_for_message("/gazebo/model_states", ModelStates, 5)
+        except rospy.ROSException:
             continue
-        sp = skin_sdf_path(ped.skin)
-        do_spawn(nm, actor_sdf(nm, sp), p0[0], p0[1], 0.0, 0.0)
-        rospy.loginfo("ped%d skin %s -> %s", ped.id, ped.skin, sp or ACTOR_SDF)
-        # gzserver crashed (boost::lock_error in pthread_mutex_lock, exit 134) when several DIFFERENT skin meshes were spawned < 1 s apart (skins probe 2026-11-22, harness/arena/skins):
-        # after the first spawn of every distinct skin file wait for Gazebo to finish loading it (repeats of a cached skin need no wait)
-        if sp and "/scot_" in sp and sp not in loaded_skins:
-            loaded_skins.add(sp)
-            rospy.sleep(1.5)
-    rospy.loginfo("spawned %d scripted agents %s (non-human: %s)", len(names), sorted(names.values()),
+        pos = {n: (p.position.x, p.position.y) for n, p in zip(ms.name, ms.pose)}
+        bad = ["%s missing" % nm for nm in list(want) + sorted(names.values()) if nm not in pos]
+        bad += ["%s at (%.3f,%.3f) expected (%.3f,%.3f)" % (nm, pos[nm][0], pos[nm][1], x, y) for nm, (x, y) in want.items()
+                if nm in pos and math.hypot(pos[nm][0] - x, pos[nm][1] - y) > 0.02]
+    if bad:
+        rospy.logfatal("the Gazebo world is not the scene: %s", bad)
+        sys.exit(3)
+    rospy.loginfo("scene in the world: %d clutter objects within 0.02 m (%s), %d scripted agents %s (non-human: %s)", len(clutter),
+                  {c: sum(1 for e in clutter if e["cls"] == c) for c in sorted(set(e["cls"] for e in clutter))}, len(names), sorted(names.values()),
                   sorted(names[p.id] for p in scn.pedestrians if not p.is_person))
 
     pub = rospy.Publisher("/pedsim_simulator/simulated_agents", AgentStates, queue_size=1)

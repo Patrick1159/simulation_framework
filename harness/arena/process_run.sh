@@ -86,7 +86,7 @@ except Exception as e: warn("frontend.txt", e)
 try: pm["frontend_variant"] = open(R + "/frontend_variant.txt").read().strip()   # gt | scot_v2 | scot_v11vel | scot_v11velgeo | dodt | fapp
 except Exception as e: warn("frontend_variant.txt", e)
 try:   # pilot variant (scene.yaml pilot: block, variant.csv)
-    import yaml; pm["pilot"] = (yaml.safe_load(open(R + "/scene.yaml")) or {}).get("pilot")
+    import yaml; pm["pilot"] = (yaml.load(open(R + "/scene.yaml"), Loader=yaml.CSafeLoader) or {}).get("pilot")
 except Exception as e: warn("scene.yaml", e)
 try:   # --ref-path astar (default since 2026-11-24): the pre-computed A* path on the known static map (ref_path_astar.json)
     ra = json.load(open(R + "/ref_path_astar.json")); pm["ref_path_astar"] = {k: ra.get(k) for k in ("length_m", "straight_m", "min_clearance_m", "plan_ms", "n_expanded", "start_moved_m", "goal_moved_m", "n_clutter_polygons", "smooth_sigma_m")}

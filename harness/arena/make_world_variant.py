@@ -2,12 +2,12 @@
 """Lighting variants of an Arena Gazebo world as COPIED world dirs (the pinned arena-simulation-setup originals are never edited).
 
   make_world_variant.py --world NAME|PATH --lighting PRESET [--root /ws/src/arena/simulation-setup/worlds] [--map MAP]
-Prints ONE json line on stdout: {"world_file": <name for start_arena.launch world_file:=>, "variant": bool, "source": <world file>, ...scene info}.
+Prints ONE json line on stdout: {"world_file": <world name>, "world_dir": <its dir: the world is <world_dir>/worlds/<world_file>.world>, "variant": bool, ...scene info}
+(arena_prepare.py calls variant() directly).
 The variant dir `<root>/scot_<world>__<preset>/` holds
     worlds/<same name>.world      rewritten <scene> (ambient/shadows/background) and sun cast_shadows; other files in worlds/ symlinked
-    models -> <source world dir>/models   (Arena sets GAZEBO_MODEL_PATH=<world_file dir>/models; hospital/rooms1 link on to ../../gazebo_models)
-and Arena finds it as `world_file:=scot_<world>__<preset>` (entity_manager.launch / gazebo.launch resolve worlds/<world_file>/worlds/<world_file>.world,
-so the .world inside is named after the variant dir). `map_file` stays the original map (map yaml/png, scenarios dir, distance map).
+    models -> <source world dir>/models   (GAZEBO_MODEL_PATH of the run = <world_dir>/models; hospital/rooms1 link on to ../../gazebo_models)
+(the .world inside is named after the variant dir). The map (map yaml/png) stays the original one.
 
 --world: an Arena world name (dir under --root with worlds/<name>.world), an Arena-style world dir path (contains worlds/*.world), or a path to a
 single .world file (then --map names the world dir whose models/ are used).
@@ -89,35 +89,29 @@ def resolve(world, root, map_name):
     return cand, os.path.join(d, "models"), os.path.basename(os.path.normpath(d))
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--world", required=True)
-    ap.add_argument("--lighting", default="arena_default")
-    ap.add_argument("--root", default="/ws/src/arena/simulation-setup/worlds")
-    ap.add_argument("--map", default="")
-    a = ap.parse_args()
-    if a.lighting not in PRESETS:
-        sys.exit("unknown lighting preset %r (choose from %s)" % (a.lighting, ", ".join(PRESETS)))
-    src, models, base = resolve(a.world, a.root, a.map)
+def variant(world, lighting, root="/ws/src/arena/simulation-setup/worlds", map_name=""):
+    """Make the variant dir when the preset needs one; -> the info dict (world_file, world_dir, variant, scene, world_md5, ...)."""
+    if lighting not in PRESETS:
+        sys.exit("unknown lighting preset %r (choose from %s)" % (lighting, ", ".join(PRESETS)))
+    src, models, base = resolve(world, root, map_name)
     text = open(src).read()
-    info = {"source_world": src, "source_md5": md5(src), "lighting": a.lighting, "source_scene": scene_info(text)}
-    in_root = os.path.dirname(os.path.dirname(os.path.dirname(src))) == os.path.abspath(a.root)
+    info = {"source_world": src, "source_md5": md5(src), "lighting": lighting, "source_scene": scene_info(text)}
+    in_root = os.path.dirname(os.path.dirname(os.path.dirname(src))) == os.path.abspath(root)
     # arena_rooms1 ships `models/models -> ../../gazebo_models`, a DANGLING link (it resolves to worlds/gazebo_models, the shared dir is
     # simulation-setup/gazebo_models): GAZEBO_MODEL_PATH=<world>/models then lacks model://arena_rooms1 and Gazebo renders an EMPTY world
     # (black frames, found 2026-11-07). The copy points `models` at the shared gazebo_models dir.
     nested = False
     inner = os.path.join(models, "models")
-    shared = os.path.join(os.path.dirname(os.path.abspath(a.root)), "gazebo_models")
+    shared = os.path.join(os.path.dirname(os.path.abspath(root)), "gazebo_models")
     if os.path.islink(inner) and not os.path.exists(inner) and os.path.isdir(shared):
         models, nested = shared, True
     info["models_path_fixed"] = bool(nested)
-    if PRESETS[a.lighting] is None and in_root and not nested:
+    if PRESETS[lighting] is None and in_root and not nested:
         info.update(world_file=base, variant=False, world_dir=os.path.dirname(os.path.dirname(src)), scene=info["source_scene"], world_md5=info["source_md5"])
-        print(json.dumps(info))
-        return
-    name = "scot_%s__%s" % (base, a.lighting)
-    out = os.path.join(a.root, name)
-    new = text if PRESETS[a.lighting] is None else patch(text, PRESETS[a.lighting])
+        return info
+    name = "scot_%s__%s" % (base, lighting)
+    out = os.path.join(root, name)
+    new = text if PRESETS[lighting] is None else patch(text, PRESETS[lighting])
     wfile = os.path.join(out, "worlds", name + ".world")
     want = os.path.relpath(os.path.abspath(models), out)
     ok = (os.path.isfile(wfile) and open(wfile).read() == new and os.path.islink(os.path.join(out, "models"))
@@ -137,7 +131,17 @@ def main():
         except OSError:                                          # a parallel run won the race
             shutil.rmtree(tmp, ignore_errors=True)
     info.update(world_file=name, variant=True, world_dir=out, scene=scene_info(open(wfile).read()), world_md5=md5(wfile), models=os.path.abspath(models))
-    print(json.dumps(info))
+    return info
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--world", required=True)
+    ap.add_argument("--lighting", default="arena_default")
+    ap.add_argument("--root", default="/ws/src/arena/simulation-setup/worlds")
+    ap.add_argument("--map", default="")
+    a = ap.parse_args()
+    print(json.dumps(variant(a.world, a.lighting, a.root, a.map)))
 
 
 if __name__ == "__main__":

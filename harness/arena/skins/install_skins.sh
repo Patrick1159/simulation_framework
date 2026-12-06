@@ -7,31 +7,16 @@
 #             except the new entity symlinks is touched, existing entities never.
 #   install_skins.sh                    install everything
 #   install_skins.sh --verify           also check the asset tree against ASSETS/MANIFEST.md5 (md5sum -c)
-#   install_skins.sh --check SCENE.yaml fail (rc 4) listing every `arena_scot_*` skin of the scene whose entity dir or meshes are missing (no silent actor1 fallback)
-# Environment overrides: SCRIPTS (/scripts), ASSETS (/assets/skins), ENTITIES (/ws/src/arena/simulation-setup/entities/obstacles/dynamic), MODELS (~/.gazebo/models), PY (python3 with yaml).
+# A scene that uses a skin which is not installed is refused by arena_prepare.py.
+# Environment overrides: SCRIPTS (/scripts), ASSETS (/assets/skins), ENTITIES (/ws/src/arena/simulation-setup/entities/obstacles/dynamic), MODELS (~/.gazebo/models).
 set -u
 SCRIPTS=${SCRIPTS:-/scripts}; ASSETS=${ASSETS:-/assets/skins}; ENTITIES=${ENTITIES:-/ws/src/arena/simulation-setup/entities/obstacles/dynamic}; MODELS=${MODELS:-$HOME/.gazebo/models}
-PY=${PY:-/opt/arena_venv/bin/python3}; [ -x "$PY" ] || PY=python3
-VERIFY=0; CHECK=""
-while [ $# -gt 0 ]; do case "$1" in --verify) VERIFY=1; shift;; --check) CHECK="$2"; shift 2;; *) echo "install_skins: unknown arg $1" >&2; exit 2;; esac; done
+VERIFY=0
+while [ $# -gt 0 ]; do case "$1" in --verify) VERIFY=1; shift;; *) echo "install_skins: unknown arg $1" >&2; exit 2;; esac; done
 link() {   # link <target> <path>: atomic, only when different
   [ "$(readlink "$2" 2>/dev/null)" = "$1" ] && return 0
   local tmp="$2.tmp$$"; ln -sfn "$1" "$tmp" && mv -T "$tmp" "$2" || { rm -f "$tmp"; echo "install_skins: cannot link $2" >&2; return 1; }
 }
-if [ -n "$CHECK" ]; then
-  need=$($PY - "$CHECK" <<'PYEOF'
-import sys, yaml
-d = yaml.safe_load(open(sys.argv[1])) or {}
-print(" ".join(sorted({str(p.get("skin", "")) for p in d.get("pedestrians", []) if str(p.get("skin", "")).startswith("arena_scot_")})))
-PYEOF
-)
-  RC=0
-  for s in $need; do e=${s#arena_}
-    [ -f "$SCRIPTS/skins/$e/sdf/$e.sdf" ] || { echo "install_skins: skin $s: no $SCRIPTS/skins/$e/sdf/$e.sdf" >&2; RC=4; continue; }
-    [ -f "$ASSETS/models/$e/model.config" ] || { echo "install_skins: skin $s: no meshes $ASSETS/models/$e (assets not synced / not mounted)" >&2; RC=4; }
-  done
-  [ $RC = 0 ] && echo "install_skins: scene skins ok ($need)"; exit $RC
-fi
 [ -d "$SCRIPTS/skins" ] || { echo "install_skins: $SCRIPTS/skins missing (nothing to install)"; exit 0; }
 [ -d "$ENTITIES" ] || { echo "install_skins: $ENTITIES missing (Arena workspace not mounted?)" >&2; exit 1; }
 RC=0; NE=0; NM=0

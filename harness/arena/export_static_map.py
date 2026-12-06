@@ -26,7 +26,7 @@ def main():
     ap.add_argument("--out-dir", required=True)
     a = ap.parse_args()
     d = a.map if os.path.isfile(os.path.join(a.map, "map.yaml")) else os.path.join(a.maps_root, a.map, "map")
-    y = yaml.safe_load(open(os.path.join(d, "map.yaml")))
+    y = yaml.load(open(os.path.join(d, "map.yaml")), Loader=yaml.CSafeLoader)
     os.makedirs(os.path.join(a.out_dir, "static_map"), exist_ok=True)
     png = os.path.join(d, y["image"])
     shutil.copy(os.path.join(d, "map.yaml"), os.path.join(a.out_dir, "static_map", "map.yaml"))
@@ -37,7 +37,7 @@ def main():
             "frame": "world = odom = map", "pixel_convention": "ROS map_server: row 0 = top = max y; x = origin_x + col * res; y = origin_y + (height - 1 - row) * res",
             "free_rule": "free: (255 - gray)/255 < free_thresh; occupied: > occupied_thresh; between = unknown = not free (map_check.OccMap)"}
     json.dump(info, open(os.path.join(a.out_dir, "static_map.json"), "w"), indent=1)
-    scene = yaml.safe_load(open(a.scene))
+    scene = yaml.load(open(a.scene), Loader=yaml.CSafeLoader)
     off = (scene.get("arena") or {}).get("offset", [0.0, 0.0])
     rows = []
     try:

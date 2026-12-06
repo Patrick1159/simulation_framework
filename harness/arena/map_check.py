@@ -32,7 +32,7 @@ class OccMap:
 
     def __init__(self, map_dir):
         self.dir = map_dir
-        y = yaml.safe_load(open(os.path.join(map_dir, "map.yaml")))
+        y = yaml.load(open(os.path.join(map_dir, "map.yaml")), Loader=yaml.CSafeLoader)
         self.res = float(y["resolution"])
         self.origin = [float(v) for v in y["origin"]]
         im = Image.open(os.path.join(map_dir, y["image"]))
@@ -207,7 +207,7 @@ def main():
     a = ap.parse_args()
     m = load(a.map, a.maps_root)
     if a.cmd == "check":
-        sc = yaml.safe_load(open(a.scene))
+        sc = yaml.load(open(a.scene), Loader=yaml.CSafeLoader)
         sc["_path"] = a.scene
         res = check_scene(m, sc, a.robot_radius, a.start_world)
         txt = json.dumps(res, indent=1)

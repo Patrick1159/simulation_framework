@@ -1,6 +1,6 @@
 # Arena harness: closed-loop SCOT episodes in Arena-Rosnav
 
-One episode = one container of `scot-arena:noetic` that starts Arena-Rosnav (Gazebo 11, pedsim), drives the robot `scot_disc` (disc,
+One episode = one container of `scot-arena:noetic` that starts Gazebo 11 on an Arena-Rosnav map, drives the robot `scot_disc` (disc,
 radius 0.25 m, RGB-D camera at x 0.18 m / z 0.55 m) from the scene's start to its goal through scripted pedestrians and static clutter,
 records a bag and computes the metrics. The data path is the same for every perception front end:
 
@@ -80,12 +80,13 @@ on the host GPU through X display `:1`; without it `arena_launch.sh` falls back 
 
 1. Checks the scene: free start, goal and route on the known static map (`map_check.py`), and computes the reference path once with A* on
    that map plus the clutter footprints (`arena_astar_path.py`); no path is fatal.
-2. Installs the study worlds, the robot entity and the pedestrian skins into the Arena workspace, makes the lighting copy of the world
-   (`make_world_variant.py`) and starts Arena with the scenario selected through dynamic_reconfigure. Arena's own move_base_flex is killed
-   as soon as it appears; GO asserts that no Arena publisher of `cmd_vel` is left. Arena's task generator must carry the event-start
-   patch (`install_tg_patch.sh`, applied once when the workspace is built).
-3. Starts the front end, the adapter, the planner and the static channel (`scot_arena.launch`, `frontends/frontend_<name>.launch`) and
-   waits until `/scot/perception_ok` is published; for SCOT also until its CLIP node is up.
+2. Links the study worlds and the pedestrian skins into the Arena workspace and writes the run's Gazebo world (`arena_prepare.py`): the
+   lighting copy of the map's world (`make_world_variant.py`) plus the scripted scene, static clutter and pedestrians at their pre-GO poses.
+   Arena-Rosnav supplies assets only; its bring-up (task generator, pedsim, map server, move_base_flex) is not started.
+3. Starts, in parallel: the ROS master, the SCOT nodes, gzserver with that world, the robot at the scene's start (`scot_world.launch`), the
+   scene node, and (once the known static map and the path exist) the front end, the adapter, the planner and the static channel
+   (`scot_arena.launch`, `frontends/frontend_<name>.launch`), the recorder and the GO gate (`arena_pre_go.py`: robot odometry, the scene
+   in Gazebo, `/scot/perception_ok`, for SCOT its CLIP node, the static costmap, the recorder's subscriptions).
 4. GO: the trigger publishes the goal and the stored path; the scripted pedestrians start per sync group when the robot's route progress
    reaches the group's trigger point (`--start-mode progress`). The run ends `GOAL_SETTLE` s after the robot first reached the goal, or at
    `--duration`.
@@ -134,9 +135,9 @@ the world dir, the pinned Arena dirs are never edited.
 | Path | What |
 |---|---|
 | `frontends/` | one launch per front end (contract: publish `frontend_msgs/ScotTrackArray` on `/frontend/tracks`, accept `floor_z`) |
-| `robots/scot_disc` | the robot entity installed into Arena (`install_robot.sh`) |
+| `robots/scot_disc` | the robot: URDF and controller configuration (`scot_world.launch`) |
 | `skins/` | pedestrian skins (`install_skins.sh`; meshes from `harness/fetch_assets.sh`, licences in `LICENSES_ASSETS.md`) |
 | `analysis/` | `inj_check.py` (error-injection check), `radius_check.py`, `extract_depth.py` |
 | `batch/` | the mini batch and its expected values |
-| `build_ws.sh`, `fetch_ws.sh`, `arena_pinned.repos`, `patches/`, `install_tg_patch.sh` | the Arena workspace (`REPRODUCE.md` section 4) |
+| `build_ws.sh`, `fetch_ws.sh`, `arena_pinned.repos` | the Arena workspace (`REPRODUCE.md` section 4) |
 | `build_overlay.sh`, `link_overlay.sh`, `overlay_stamp.sh` | the overlay (framework + SCOT packages) and its build stamp (`../build_overlays.sh`) |

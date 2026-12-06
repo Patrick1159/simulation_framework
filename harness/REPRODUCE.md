@@ -79,13 +79,12 @@ cd $SF/harness/arena
 FG=1 ./arena_launch.sh job arena-fetch  "bash /scripts/fetch_ws.sh"          # vcs import of arena_pinned.repos (arena-rosnav 5de9d38 and 13 more repos, incl. rosnav-rl d9004d3)
 FG=1 ./arena_launch.sh job arena-skips  "bash /scripts/apply_skips.sh"       # CATKIN_IGNORE on unused robots and planners
 FG=1 ./arena_launch.sh job arena-build  "bash /scripts/build_ws.sh"          # catkin build of the Arena workspace
-ARENA_ROSNAV=$ARENA_WS/src/arena/arena-rosnav SCRIPTS=$SF/harness/arena bash install_tg_patch.sh
 ```
 
 `arena_launch.sh` starts every container with the right mounts. Its modes are `host` (command on the host), `job` (command in the
 image), `xjob` (in the image under xvfb) and `scot` (one closed-loop episode); `FG=1` runs in the foreground, otherwise in a tmux window.
-`install_tg_patch.sh` adds an event-driven start-up to Arena's task generator (active only with `SCOT_TG_EVENT_START=1`, which the
-harness sets). Worlds, pedestrian skins and the robot model are installed by the harness at the start of every episode.
+The harness uses the Arena workspace for its assets (maps and worlds, actor skins and their Gazebo plugin, the odometry script); it does not start
+Arena's own bring-up (task generator, pedsim, map server, move_base_flex). Worlds and pedestrian skins are linked into the workspace by the harness at the start of every episode.
 
 ## 5. Overlay workspaces
 
