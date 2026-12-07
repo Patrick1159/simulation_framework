@@ -75,7 +75,7 @@ def main(argv=None):
         sys.exit("output dir %s exists and is not empty" % a.out_dir)
     os.makedirs(a.out_dir, exist_ok=True)
 
-    buf = tf2_ros.Buffer(cache_time=rospy.Duration(1e6))
+    buf = tf2_ros.Buffer(cache_time=rospy.Duration(1e6), debug=False)   # debug=True (the default) advertises a service: it would need a ROS master
     with rosbag.Bag(a.bag) as bag:
         for topic, msg, _ in bag.read_messages(topics=["/tf", "/tf_static"]):
             for tr in msg.transforms:

@@ -4,7 +4,7 @@
 # Runs arena_metrics.py with the arguments arena_scot_run.sh wrote to <run-dir>/metrics_args.txt, then stamps map / world / lighting / rtf / map_check /
 # frontend into planning_metrics.json (arena_metrics.py does not know them), and records `metrics_done` in phase_times.{tsv,json}.
 # A run dir that already has planning_metrics.json is skipped (FORCE=1 recomputes; delete csv/ yourself for a fresh bag_to_csv).
-# tf2_ros.Buffer (bag_to_csv) needs a master even offline: a throw-away roscore is started when none answers.
+# No ROS master is needed (bag_to_csv.py reads /tf into a tf2 buffer without the debug service).
 # Per-episode extras of the full batch (extras/, moved from omen scratch/fb/fb_episode.sh), after the metrics, into <run-dir>/extras/:
 #   coverage.json (fb_cov.py; every run), and for GT-front-end runs dancetrack.json (dancetrack_difficulty.py, A2/A3/A4) and a1.json (a1_appearance.py, A1; needs the
 #   run recorded with --rec-rgb and the appearance venv at /venvs). EXTRAS=auto (default): on when the run's scene is a scenes/fb scene; EXTRAS=1 on for every
@@ -23,13 +23,6 @@ done
 [[ ${#DIRS[@]} -gt 0 ]] || { echo "no run dir with raw.bag under: $*" >&2; exit 2; }
 # study maps scot_m1..m4: arena_metrics.py loads the map through map_check.load (worlds/<map>/map); a metrics container that never ran arena_scot_run.sh needs the links too
 SCRIPTS=$SD bash $SD/install_worlds.sh >&2 || log "WARNING: install_worlds.sh failed"
-ROSCORE_PID=""
-if ! rostopic list >/dev/null 2>&1; then
-  [[ -n "${ROS_LOG_DIR:-}" ]] || export ROS_LOG_DIR=/tmp/roslog_process_run
-  mkdir -p "$ROS_LOG_DIR"
-  roscore -p 11311 > "$ROS_LOG_DIR/roscore_metrics.log" 2>&1 & ROSCORE_PID=$!
-  for w in $(seq 1 100); do rostopic list >/dev/null 2>&1 && break; sleep 0.2; done   # condition wait (was: sleep 5)
-fi
 # ---- extras (verbatim scripts of fb_episode.sh; run dir instead of /r/$rel, a per-run temp dir instead of /tmp/dt and /tmp/crops.npz)
 SCOT_PY=${SCOT_PY:-/opt/conda/envs/scot/bin/python}; EXTRAS=${EXTRAS:-auto}
 extras_wanted() {   # extras_wanted <run-dir>
@@ -101,5 +94,4 @@ PYEOF
   fi
   awk 'BEGIN{printf "{"} {printf "%s\"%s\": %s", (NR>1?", ":""), $1, $2} END{print "}"}' "$R/phase_times.tsv" > "$R/phase_times.json"
 done
-[[ -n "$ROSCORE_PID" ]] && kill -INT $ROSCORE_PID 2>/dev/null
 exit $RC
