@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Host-side metrics queue: runs the post-processing (process_run.sh = arena_metrics.py + stamping) of FINISHED Arena runs in their own container, pinned to
+# Host-side metrics queue: runs the post-processing (process_run.sh = arena_metrics.py + extras) of FINISHED Arena runs in their own container, pinned to
 # the E-cores and niced, so that it does not occupy a simulation slot. Run it in its own tmux window of session `scot`.
 #   post_queue.sh <tag> [--follow FILE]    follow FILE (default $RUNS_DIR/queue-<tag>.post): one run id per line (a run that has ended, EXIT= in its
 #                                          run.log); the line `DONE` ends the follower. run_queue_arena_par.sh POST=queue feeds this file.

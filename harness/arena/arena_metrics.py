@@ -3,14 +3,16 @@
 
   arena_metrics.py --run-dir RUN --scene scene.yaml --frontend FE [--map MAP] [--goal-tol 0.6] [--goal-settle 1.0] [--vref V] ...
 
-Reads RUN/raw.bag (csv/ via scot_bench bag_to_csv) and writes
+Reads RUN/raw.bag once (load_bag) for the three readers: scot_bench bag_to_csv (csv/, skipped when csv/ exists), export_run_logs (csv/robot.csv, csv/cmd.csv,
+camera_extrinsic.json) and read_bag (below), and writes
   planning_metrics.json  path length, goal, clearance/collisions vs GT pedestrians, static boxes and the static map, perception and planner
                          message counts, MPC solve time, `valid` + `invalid_reasons`, `success` (goal reached and no pedestrian collision).
                          Goal rule (2026-11-07): success = min distance to the goal <= goal_tol at ANY time (`min_goal_distance_m`,
                          `t_goal_reached_s` after go); the run ends goal_settle s after the first entry (arena_wait.py), `t_after_goal_s`
                          records what was actually left. Per kind (scene `pedestrians[].kind`; "ped" = every scripted agent): `agent_kind`,
                          `collision_events_by_kind`, `min_clearance_by_kind_m`. Also `encounter_happened` / `encounter_detail` (below) and
-                         `difficulty` (summary of difficulty.json).
+                         `difficulty` (summary of difficulty.json, only with --difficulty), and the run's records the script does not compute itself
+                         (stamp_run_info: rtf, map, world_file, lighting, world_info, map_check, frontend, frontend_variant, pilot, ref_path_astar).
   tracking_metrics.json  on the VISIBLE GT (FOV, axial depth, not occluded): `mot_all_published` (MOTA/IDF1/IDSW over every published track,
                          incl. TENTATIVE), `detection_rate_by_kind` {all_published, confirmed_only (CONFIRMED + COASTING)}, `visible_gt_by_kind`,
                          `gt_to_track_frame_counts`, `n_visible_gt_samples`, labeller `labels` / `events`, and `latency_chain` per GT pedestrian
@@ -18,7 +20,8 @@ Reads RUN/raw.bag (csv/ via scot_bench bag_to_csv) and writes
   encounter.json         `encounter_happened` + `detail` per agent (from the GT frames: some agent with min centre distance < 2.0 m and in the
                          camera view >= 1.0 s of the 5.0 s before it; per agent min_dist_m, t_closest_*, in_view_s_pre, flags); csv/view_count.csv
                          (persons in the view wedge per frame); events.json (`t_go_sim`).
-  difficulty.json        dynamic-scene difficulty (survivability + association measures) from the GT, with the pre-run script value.
+  difficulty.json        only with --difficulty (off by default since 2026-12-07: the paper has no difficulty axis, and the block costs about 2 s a run):
+                         dynamic-scene difficulty (survivability + association measures) from the GT, with the pre-run script value.
   scene_check.json       validator report of the scenario + realised crossings (offset, time) from the recorded GT + Gazebo actor poses vs GT.
   csv/                   gt.csv tracker.csv camera.csv detections.csv ... (bag_to_csv); mpc_status.csv (this script: one row per /mpc/status
                          message: t_rel_go, success, solve_ms, exit_flag, exit_text and the T-MPC columns).
@@ -30,19 +33,16 @@ import argparse
 import json
 import math
 import os
-import subprocess
 import sys
 
 import numpy as np
 import yaml
 
-from scot_bench import geometry as geo
 from scot_bench.evaluation import EvalConfig, build_frames, evaluate
 from scot_bench.io_csv import filter_tracker_frames, load_camera_csv, load_detections_csv, load_gt_csv, load_tracker_csv
 from scot_bench.latency import STATUS_TENTATIVE, latency_chain, motion_onsets
 from scot_bench.labeler import FovParams, label_run, labels_to_dict
-from scot_bench.scenario import load_scenario
-from scot_bench.trajectory import build_trajectories
+from scot_bench.scenario import scenario_from_dict
 from scot_bench.validator import validate_scenario
 
 
@@ -75,70 +75,100 @@ def episodes_below(t, v, thr):
 TRACKS_TOPIC = "/frontend/tracks"      # every front end (gt | dodt | dodtl | fapp | v11velrm | v11velgeo) publishes frontend_msgs/ScotTrackArray here
 
 
-def read_bag(bag_path, tracks_topic=TRACKS_TOPIC):
-    import rosbag      # lazy: the pure functions of this module are importable (and unit-tested) without ROS
+CSV_ARGS = ["--world-frame", "odom", "--camera-frame", "scot_disc/rgbd_camera_link", "--camera-info-topic", "/scot_disc/rgbd/depth/camera_info",
+            "--tracks-topic", TRACKS_TOPIC]                                     # bag_to_csv.py arguments of an Arena run
+READ_BAG_TOPICS = ["/scot_disc/odom", "/scot_arena/goal", TRACKS_TOPIC, "/umap/3D_bounding_boxes", "/doa_obstacles_tmpc", "/mpc/status", "/scot/perception_ok",
+                   "/scot/safety_stop", "/mpc/cmd_vel_raw", "/scot_disc/cmd_vel", "/scot/tracker_ms", "/scot_arena/model_states_20hz", "/scot/export_dropped",
+                   "/scot/static_filter_stats", "/mpc/decomp_stats", "/mpc/costmap_stats"]
+BAG_TOPICS = READ_BAG_TOPICS + ["/tf", "/tf_static", "/umap/2D_bounding_boxes", "/scot_disc/rgbd/depth/camera_info", "/pedsim_simulator/simulated_agents",
+                                "/scot/tracks_debug", "/scot/freespace_stats", "/scot_arena/static_costmap_3hz"]   # + what bag_to_csv.py and export_run_logs.py read
+
+
+def load_bag(bag_path, topics=BAG_TOPICS):
+    """One pass over the bag for every reader. Returns read, (bag start, bag end): read(sub) yields (topic, msg, t) of the topics `sub` in the order of rosbag's
+    read_messages(topics=sub) (it merges the connections by time, equal times in connection order, so the messages of a subset keep their order in the merge of a
+    superset). A topic that was not loaded is an error, not an empty result."""
+    import rosbag.bag      # lazy: the pure functions of this module are importable (and unit-tested) without ROS
+    import roslib.message
+    msgs = []
+    with rosbag.Bag(bag_path) as bag:
+        span = (bag.get_start_time(), bag.get_end_time())
+        # rosbag generates a class per message type from the definition in the bag (0.13 s, and a module per type in /tmp, which the bytecode cache would keep
+        # for ever): it gets the installed class where that has the bag's definition (same md5sum)
+        for c in bag._connections.values():
+            cls = roslib.message.get_message_class(c.datatype) if c.topic in topics else None
+            if cls is not None and cls._md5sum == c.md5sum:
+                rosbag.bag._message_types.setdefault(c.md5sum, cls)
+        for x in bag.read_messages(topics=topics):
+            if hasattr(x[1], "mask"):
+                x[1].mask = []       # BoundingBoxes3D: one image per box (2.3 MB a message, 0.8 GB a run), read by nobody here
+            msgs.append(x)
+
+    def read(sub):
+        missing = set(sub) - set(topics)
+        if missing:
+            raise KeyError("topics not loaded from the bag (add them to BAG_TOPICS): %s" % sorted(missing))
+        sub = set(sub)
+        return (x for x in msgs if x[0] in sub)
+    return read, span
+
+
+def read_bag(read):
     d = {k: [] for k in ("odom", "goal", "tracks", "track_rows", "boxes", "obs", "obs_rows", "status", "ok", "stop", "cmd_raw",
                          "cmd", "ms", "ms_model", "dropped",
                          "filt", "decomp", "costmap")}
     models = {}
-    with rosbag.Bag(bag_path) as bag:
-        t_first = bag.get_start_time()
-        t_last = bag.get_end_time()
-        for topic, m, t in bag.read_messages(topics=[
-                "/scot_disc/odom", "/scot_arena/goal", tracks_topic, "/umap/3D_bounding_boxes", "/doa_obstacles_tmpc",
-                "/mpc/status", "/scot/perception_ok", "/scot/safety_stop", "/mpc/cmd_vel_raw", "/scot_disc/cmd_vel",
-                "/scot/tracker_ms", "/scot_arena/model_states_20hz", "/scot/export_dropped",
-                "/scot/static_filter_stats", "/mpc/decomp_stats", "/mpc/costmap_stats"]):
-            ts = t.to_sec()
-            if topic == "/scot_disc/odom":
-                p, q = m.pose.pose.position, m.pose.pose.orientation
-                yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
-                d["odom"].append((m.header.stamp.to_sec(), p.x, p.y, yaw, m.twist.twist.linear.x))
-            elif topic == "/scot_arena/goal":
-                d["goal"].append((m.header.stamp.to_sec(), m.pose.position.x, m.pose.position.y))
-            elif topic == tracks_topic:
-                d["tracks"].append((m.header.stamp.to_sec(), len(m.tracks)))
-                for k in m.tracks:
-                    x = k.modes[0].x if len(k.modes) else (float("nan"),) * 4
-                    d["track_rows"].append((m.header.stamp.to_sec(), int(k.id), int(k.status), bool(k.mover),
-                                            float(k.existence), float(x[0]), float(x[1])))
-            elif topic == "/umap/3D_bounding_boxes":
-                d["boxes"].append((m.header.stamp.to_sec(), len(m.box_ids)))
-            elif topic == "/doa_obstacles_tmpc":
-                d["obs"].append((ts, len(m.obstacles)))
-                for o in m.obstacles:
-                    d["obs_rows"].append((m.header.stamp.to_sec(), int(o.id), o.pose.position.x, o.pose.position.y))
-            elif topic == "/mpc/status":
-                # exit_flag / exit_text: solver exit code of the solve (mpc_nav/MPCStatus since 2026-11-24; bags before have none: None)
-                # T-MPC diagnostics (mpc_nav/MPCStatus since 2026-11-24, second extension): guidance classes found, selected solver / class, per-solver
-                # exit code / class / objective (None / empty for bags of an older planner binary)
-                d["status"].append((ts, bool(m.success), float(m.solve_time_ms), getattr(m, "exit_flag", None), getattr(m, "exit_text", None),
-                                    getattr(m, "n_guidance", None), getattr(m, "best_solver", None), getattr(m, "best_class", None),
-                                    list(getattr(m, "solver_exit_codes", None) or []), list(getattr(m, "solver_classes", None) or []),
-                                    list(getattr(m, "solver_objectives", None) or [])))
-            elif topic == "/scot/perception_ok":
-                d["ok"].append((ts, bool(m.data)))
-            elif topic == "/scot/safety_stop":
-                d["stop"].append((ts, bool(m.data)))
-            elif topic == "/mpc/cmd_vel_raw":
-                d["cmd_raw"].append((ts, m.linear.x, m.angular.z))
-            elif topic == "/scot_disc/cmd_vel":
-                d["cmd"].append((ts, m.linear.x, m.angular.z))
-            elif topic == "/scot/export_dropped":
-                d["dropped"].append((ts, int(m.data)))
-            elif topic == "/scot/static_filter_stats":      # [cloud_stamp, publish_time, n_in, n_removed, n_centres, proc_ms]
-                d["filt"].append(tuple(float(v) for v in m.data))
-            elif topic == "/mpc/decomp_stats":              # [stamp, n_occupied_cells, rows_used, rows_available, update_ms, n_truncated]
-                d["decomp"].append(tuple(float(v) for v in m.data))
-            elif topic == "/mpc/costmap_stats":             # [now, age_at_solve_s, receive_delay_s, n_lethal_cells]
-                d["costmap"].append(tuple(float(v) for v in m.data))
-            elif topic == "/scot/tracker_ms":
-                d["ms"].append((ts, float(m.data)))
-            elif topic == "/scot_arena/model_states_20hz":
-                for n, pose in zip(m.name, m.pose):
-                    if n.startswith("ped") or n == "scot_disc" or n.startswith("scot_occ"):
-                        models.setdefault(n, []).append((ts, pose.position.x, pose.position.y))
-    return d, models, (t_first, t_last)
+    for topic, m, t in read(READ_BAG_TOPICS):
+        ts = t.to_sec()
+        if topic == "/scot_disc/odom":
+            p, q = m.pose.pose.position, m.pose.pose.orientation
+            yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
+            d["odom"].append((m.header.stamp.to_sec(), p.x, p.y, yaw, m.twist.twist.linear.x))
+        elif topic == "/scot_arena/goal":
+            d["goal"].append((m.header.stamp.to_sec(), m.pose.position.x, m.pose.position.y))
+        elif topic == TRACKS_TOPIC:
+            d["tracks"].append((m.header.stamp.to_sec(), len(m.tracks)))
+            for k in m.tracks:
+                x = k.modes[0].x if len(k.modes) else (float("nan"),) * 4
+                d["track_rows"].append((m.header.stamp.to_sec(), int(k.id), int(k.status), bool(k.mover),
+                                        float(k.existence), float(x[0]), float(x[1])))
+        elif topic == "/umap/3D_bounding_boxes":
+            d["boxes"].append((m.header.stamp.to_sec(), len(m.box_ids)))
+        elif topic == "/doa_obstacles_tmpc":
+            d["obs"].append((ts, len(m.obstacles)))
+            for o in m.obstacles:
+                d["obs_rows"].append((m.header.stamp.to_sec(), int(o.id), o.pose.position.x, o.pose.position.y))
+        elif topic == "/mpc/status":
+            # exit_flag / exit_text: solver exit code of the solve (mpc_nav/MPCStatus since 2026-11-24; bags before have none: None)
+            # T-MPC diagnostics (mpc_nav/MPCStatus since 2026-11-24, second extension): guidance classes found, selected solver / class, per-solver
+            # exit code / class / objective (None / empty for bags of an older planner binary)
+            d["status"].append((ts, bool(m.success), float(m.solve_time_ms), getattr(m, "exit_flag", None), getattr(m, "exit_text", None),
+                                getattr(m, "n_guidance", None), getattr(m, "best_solver", None), getattr(m, "best_class", None),
+                                list(getattr(m, "solver_exit_codes", None) or []), list(getattr(m, "solver_classes", None) or []),
+                                list(getattr(m, "solver_objectives", None) or [])))
+        elif topic == "/scot/perception_ok":
+            d["ok"].append((ts, bool(m.data)))
+        elif topic == "/scot/safety_stop":
+            d["stop"].append((ts, bool(m.data)))
+        elif topic == "/mpc/cmd_vel_raw":
+            d["cmd_raw"].append((ts, m.linear.x, m.angular.z))
+        elif topic == "/scot_disc/cmd_vel":
+            d["cmd"].append((ts, m.linear.x, m.angular.z))
+        elif topic == "/scot/export_dropped":
+            d["dropped"].append((ts, int(m.data)))
+        elif topic == "/scot/static_filter_stats":      # [cloud_stamp, publish_time, n_in, n_removed, n_centres, proc_ms]
+            d["filt"].append(tuple(float(v) for v in m.data))
+        elif topic == "/mpc/decomp_stats":              # [stamp, n_occupied_cells, rows_used, rows_available, update_ms, n_truncated]
+            d["decomp"].append(tuple(float(v) for v in m.data))
+        elif topic == "/mpc/costmap_stats":             # [now, age_at_solve_s, receive_delay_s, n_lethal_cells]
+            d["costmap"].append(tuple(float(v) for v in m.data))
+        elif topic == "/scot/tracker_ms":
+            d["ms"].append((ts, float(m.data)))
+        elif topic == "/scot_arena/model_states_20hz":
+            for n, pose in zip(m.name, m.pose):
+                if n.startswith("ped") or n == "scot_disc" or n.startswith("scot_occ"):
+                    models.setdefault(n, []).append((ts, pose.position.x, pose.position.y))
+    return d, models
 
 
 def occluding_ids(scn):
@@ -289,6 +319,38 @@ def difficulty_block(scene_path, scn, off, gt, t_go, start_xy, goal_xy, omap, po
     return out
 
 
+def load_yaml(path, _parsed={}):
+    """The parsed yaml file, parsed once per content: the scene yaml (~300 kB, 0.2 s) is read under two paths, the scene and the run's copy of it."""
+    b = open(path, "rb").read()
+    if b not in _parsed:
+        _parsed[b] = yaml.load(b, Loader=yaml.CSafeLoader)
+    return _parsed[b]
+
+
+def write_planning_metrics(R, pm):
+    """planning_metrics.json = the metrics + the run's own records (files arena_scot_run.sh wrote into the run dir), which the metrics do not compute: rtf,
+    map / world_file / lighting / world_info, map_check, frontend (the run flag), frontend_variant (gt | scot_v11velrm | scot_v11velgeo | dodt | dodt_l | fapp),
+    pilot (scene.yaml pilot: block), ref_path_astar (the pre-computed A* path on the known static map). A record that cannot be read is a warning, its key stays absent."""
+    pm = jsonable(pm)
+    js = lambda f: json.load(open(os.path.join(R, f)))
+    txt = lambda f: open(os.path.join(R, f)).read().strip()
+
+    def world(f):
+        wi = js(f)
+        pm.update(map=wi["map"], world_file=wi["world_file"], lighting=wi["lighting"])
+        return {k: wi.get(k) for k in ("map", "world_arg", "world_file", "variant", "lighting", "scene", "source_scene", "source_world", "world_md5", "robot_radius")}
+    astar = ("length_m", "straight_m", "min_clearance_m", "plan_ms", "n_expanded", "start_moved_m", "goal_moved_m", "n_clutter_polygons", "smooth_sigma_m")
+    for key, f, get in (("rtf", "rtf.json", js), ("world_info", "world_info.json", world), ("map_check", "map_check.json", js), ("frontend", "frontend.txt", txt),
+                        ("frontend_variant", "frontend_variant.txt", txt),
+                        ("pilot", "scene.yaml", lambda f: (load_yaml(os.path.join(R, f)) or {}).get("pilot")),
+                        ("ref_path_astar", "ref_path_astar.json", lambda f: {k: js(f).get(k) for k in astar})):
+        try:
+            pm[key] = get(f)
+        except Exception as e:
+            print("WARNING: %s missing or unreadable (%s: %s); field not stamped into planning_metrics.json" % (f, type(e).__name__, e), file=sys.stderr)
+    json.dump(pm, open(os.path.join(R, "planning_metrics.json"), "w"), indent=1)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--run-dir", required=True)
@@ -301,11 +363,12 @@ def main():
                     help="robot disc radius [m] = planner settings.yaml robot_radius (arena_scot_run.sh passes it); default: the scene yaml robot.radius")
     ap.add_argument("--map", default="", help="Arena map name (or dir): its non-free cells enter the static clearance")
     ap.add_argument("--frontend", required=True, help="perception front end of the run (gt|dodt|dodtl|fapp|v11velrm|v11velgeo); recorded in planning_metrics.json")
+    ap.add_argument("--difficulty", action="store_true", help="also compute the dynamic-scene difficulty block (difficulty.json, planning_metrics `difficulty`)")
     a = ap.parse_args()
     R = a.run_dir
     bag_path = os.path.join(R, "raw.bag")
-    scn = load_scenario(a.scene)
-    raw = yaml.load(open(a.scene), Loader=yaml.CSafeLoader)
+    raw = load_yaml(a.scene)
+    scn = scenario_from_dict(raw)      # (reads raw, does not change it)
     arena = raw.get("arena", {}) or {}
     off = np.array(arena.get("offset", [0.0, 0.0]), float)
     robot_r = float(a.robot_radius) if a.robot_radius is not None else float(scn.robot.radius)   # ONE robot radius (planner settings.yaml)
@@ -314,16 +377,19 @@ def main():
     ped_ids = sorted(ped_r)
     goal_xy = np.array(scn.robot.goal[:2]) + off
 
-    # ---- csv export (scot_bench)
+    # ---- the bag, once; csv export (scot_bench bag_to_csv; an existing csv/ is kept) and the small logs (export_run_logs)
+    read, (b0, b1) = load_bag(bag_path)
     csv_dir = os.path.join(R, "csv")
     if not os.path.isdir(csv_dir):
-        subprocess.run([sys.executable, os.path.join(os.environ.get("SCOT_BENCH_SCRIPTS", "/scot_ws/src/scot_bench/scripts"), "bag_to_csv.py"),
-                        bag_path, "--out-dir", csv_dir, "--world-frame", "odom",
-                        "--camera-frame", "scot_disc/rgbd_camera_link", "--camera-info-topic", "/scot_disc/rgbd/depth/camera_info",
-                        "--tracks-topic", TRACKS_TOPIC],
-                       check=True)
-
-    d, models, (b0, b1) = read_bag(bag_path)
+        sys.path.insert(0, os.environ.get("SCOT_BENCH_SCRIPTS", "/scot_ws/src/scot_bench/scripts"))
+        import bag_to_csv
+        bag_to_csv.main([bag_path, "--out-dir", csv_dir] + CSV_ARGS, read)
+    try:
+        import export_run_logs
+        export_run_logs.main(R, read)
+    except Exception as e:
+        print("WARNING: export_run_logs failed (%s: %s)" % (type(e).__name__, e), file=sys.stderr)
+    d, models = read_bag(read)
     reasons = []
     if not d["goal"]:
         reasons.append("no-goal-msg")
@@ -335,7 +401,7 @@ def main():
           "frontend": a.frontend, "tracks_topic": TRACKS_TOPIC}   # scot_tracks_* keys below count TRACKS_TOPIC (the front end's own output)
     if len(odom) < 2:
         pm.update(valid=False, invalid_reasons=reasons + ["no-odom"])
-        json.dump(jsonable(pm), open(os.path.join(R, "planning_metrics.json"), "w"), indent=1)
+        write_planning_metrics(R, pm)
         print("no odometry"); return 1
     ot, oxy = odom[:, 0], odom[:, 1:3]
     step = np.linalg.norm(np.diff(oxy, axis=0), axis=1)
@@ -649,21 +715,22 @@ def main():
                 rm[nm] = {"gazebo_vs_gt_rmse_m": float(np.sqrt((e ** 2).mean())), "max_m": float(e.max()), "n": int(mm.sum()),
                           "kind": next((p.kind for p in scn.pedestrians if p.id == pid), "person")}
     sc["gazebo_actor_vs_gt"] = rm
-    # ---- dynamic-scene difficulty (survivability + association measures), post-run from GT with the pre-run script value alongside
+    # ---- dynamic-scene difficulty (survivability + association measures), post-run from GT with the pre-run script value alongside; only with --difficulty
     dif = None
-    try:
-        dif = difficulty_block(a.scene, scn, off, gt, t_go, oxy[0], goal_xy, omap, polys, robot_r, ped_r, csv_dir, ot, oxy)
-        json.dump(jsonable(dif), open(os.path.join(R, "difficulty.json"), "w"), indent=1)
-        pm["difficulty"] = {k: dif.get(k) for k in ("S", "S_norm", "difficulty_0_10", "n_cells", "n_region", "frac_cells_hit", "half_width_W", "t_max",
-                                                    "d_sample", "pre_run_S", "pre_minus_post_S")}
-        pm["difficulty"]["association"] = dif.get("association")
-    except Exception:
-        dif = None
-        block_error("difficulty")
+    if a.difficulty:
+        try:
+            dif = difficulty_block(a.scene, scn, off, gt, t_go, oxy[0], goal_xy, omap, polys, robot_r, ped_r, csv_dir, ot, oxy)
+            json.dump(jsonable(dif), open(os.path.join(R, "difficulty.json"), "w"), indent=1)
+            pm["difficulty"] = {k: dif.get(k) for k in ("S", "S_norm", "difficulty_0_10", "n_cells", "n_region", "frac_cells_hit", "half_width_W", "t_max",
+                                                        "d_sample", "pre_run_S", "pre_minus_post_S")}
+            pm["difficulty"]["association"] = dif.get("association")
+        except Exception:
+            dif = None
+            block_error("difficulty")
     pm["valid"] = not reasons
     pm["invalid_reasons"] = reasons
     json.dump(jsonable(sc), open(os.path.join(R, "scene_check.json"), "w"), indent=1)
-    json.dump(jsonable(pm), open(os.path.join(R, "planning_metrics.json"), "w"), indent=1)
+    write_planning_metrics(R, pm)
     dif = dif or {}
     print("VALID" if pm["valid"] else "INVALID " + ",".join(reasons), "coll_ped=%s (ped-induced %s, robot-moving %s) coll_static=%s" % (
         pm["collision_events_ped"], pm["collisions_ped_induced"], pm["collisions_robot_moving"], pm["collision_events_static"]),

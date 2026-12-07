@@ -60,7 +60,7 @@ ablation queues, each with the old `--v11-arg` list removed.
 
 ### Per-episode extras (`extras/`, run by `process_run.sh`)
 
-After the metrics, `process_run.sh` writes `<run-dir>/extras/` for full-batch runs: `coverage.json` (`fb_cov.py`: `cov_n`, `mov_n`, `fp_slots`,
+Beside the metrics (as soon as `csv/` is written; for a GT run after them), `process_run.sh` writes `<run-dir>/extras/` for full-batch runs: `coverage.json` (`fb_cov.py`: `cov_n`, `mov_n`, `fp_slots`,
 `slot_msgs`, `vis_movers`; every run), and for GT-front-end runs `dancetrack.json` (`dancetrack_difficulty.py`: A2 adjacent IoU, A3 relative-position
 switches, A4 occlusion) and `a1.json` (`a1_appearance.py`: A1, DINOv2 ViT-S/14 appearance similarity; needs the run recorded with `--rec-rgb`, the
 appearance venv `APPFEAT_VENV` mounted at `/venvs`, and a GPU or CPU torch). The scripts are the omen ones (`scratch/fb/fb_cov.py`,
@@ -90,7 +90,7 @@ on the host GPU through X display `:1`; without it `arena_launch.sh` falls back 
 4. GO: the trigger publishes the goal and the stored path; the scripted pedestrians start per sync group when the robot's route progress
    reaches the group's trigger point (`--start-mode progress`). The run ends `GOAL_SETTLE` s after the robot first reached the goal, or at
    `--duration`.
-5. Closes the bag and computes the metrics (`process_run.sh` -> `arena_metrics.py`), unless `--no-process`.
+5. Closes the bag and computes the metrics (`process_run.sh` -> `arena_metrics.py`: one process, one pass over the bag), unless `--no-process`.
 
 Every wait has a timeout; a timeout is fatal and names its reason (`EXIT_REASON=` in `events.txt`). A start-up failure before GO with
 `scene spawn failed` or a ROS transport error is retried once by the queue (`retry_rule.sh`), never after GO.
@@ -108,7 +108,8 @@ Run dir `<RUNS_DIR>/<run-id>/data/<scene_id>/scot_v2/run_<seed>/` (scripts find 
 | `raw.bag` | the recorded topics (front-end tracks, adapter output, planner status, GT agents, odometry, ...); deleted by `CLEAN_RUN=1` |
 | `planning_metrics.json` | goal, path, clearance and collisions (per kind), message counts, MPC solve time, `valid`, `invalid_reasons`, `success` |
 | `tracking_metrics.json` | MOTA / IDF1 / IDSW on the visible GT, `detection_rate_by_kind`, `latency_chain` per pedestrian |
-| `encounter.json`, `difficulty.json`, `scene_check.json`, `events.json` | encounter flag, dynamic-scene difficulty, scenario validation, GO time |
+| `encounter.json`, `scene_check.json`, `events.json` | encounter flag, scenario validation, GO time |
+| `difficulty.json` | dynamic-scene difficulty; only with the run flag `--difficulty` (off by default) |
 | `csv/` | `gt.csv`, `tracker.csv`, `camera.csv`, `detections.csv`, `mpc_status.csv`, `view_count.csv` (`src/scot_bench/README.md`) |
 | `cmd.txt`, `run.log`, `events.txt`, `slots.txt`, `phase_times.json`, `roslaunch_*.log` | provenance, exit reason, timing, logs |
 

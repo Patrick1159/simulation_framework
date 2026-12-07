@@ -53,7 +53,16 @@ from scot_bench.ros_mapping import (FREESPACE_STATS_HEADER, SLOTS_HEADER, STATIC
                                     obstacle_slots_to_rows, occupancy_lethal_rows, scot_tracks_to_rows, transform_to_rt, yaw_from_quaternion)
 
 
-def main(argv=None):
+def bag_reader(path):
+    """read(topics): the messages of `topics` as rosbag's read_messages gives them (the bag is opened once per call)."""
+    def read(topics):
+        with rosbag.Bag(path) as bag:
+            yield from bag.read_messages(topics=topics)
+    return read
+
+
+def main(argv=None, read=None):
+    """read: a replacement of bag_reader(bag) with the same message order (arena_metrics.py passes the messages of its one pass over the bag)."""
     ap = argparse.ArgumentParser()
     ap.add_argument("bag")
     ap.add_argument("--out-dir", required=True)
@@ -75,11 +84,11 @@ def main(argv=None):
         sys.exit("output dir %s exists and is not empty" % a.out_dir)
     os.makedirs(a.out_dir, exist_ok=True)
 
+    read = read or bag_reader(a.bag)
     buf = tf2_ros.Buffer(cache_time=rospy.Duration(1e6), debug=False)   # debug=True (the default) advertises a service: it would need a ROS master
-    with rosbag.Bag(a.bag) as bag:
-        for topic, msg, _ in bag.read_messages(topics=["/tf", "/tf_static"]):
-            for tr in msg.transforms:
-                (buf.set_transform_static if topic == "/tf_static" else buf.set_transform)(tr, "bag")
+    for topic, msg, _ in read(["/tf", "/tf_static"]):
+        for tr in msg.transforms:
+            (buf.set_transform_static if topic == "/tf_static" else buf.set_transform)(tr, "bag")
     gt_rows, trk_rows, cam_rows = [], [], []
     det_rows, opt_rows, app_rows = [], [], []
     meta = {"bag": os.path.basename(a.bag), "world_frame": a.world_frame, "boxes3d_topic": a.boxes3d_topic,
@@ -88,14 +97,12 @@ def main(argv=None):
     # pre-pass: 2D boxes by stamp and the first camera_info (the 3D list may precede its 2D list in the bag)
     boxes2d_by_stamp, intrinsics = {}, None
     pre = [x for x in (a.boxes2d_topic, a.camera_info_topic) if x]
-    if pre:
-        with rosbag.Bag(a.bag) as bag:
-            for topic, msg, _ in bag.read_messages(topics=pre):
-                if topic == a.boxes2d_topic:
-                    boxes2d_by_stamp[msg.header.stamp.to_sec()] = msg
-                elif intrinsics is None:
-                    k = msg.K
-                    intrinsics = (k[0], k[4], k[2], k[5])
+    for topic, msg, _ in read(pre) if pre else ():
+        if topic == a.boxes2d_topic:
+            boxes2d_by_stamp[msg.header.stamp.to_sec()] = msg
+        elif intrinsics is None:
+            k = msg.K
+            intrinsics = (k[0], k[4], k[2], k[5])
     topics = [a.tracks_topic, a.gt_topic, a.boxes3d_topic]
     topics += [x for x in (a.camera_info_topic, a.appearance_topic) if x]
     # free-space evidence logs: optional topics (read_messages yields nothing for a topic that is not in the bag); name -> (topic, rows, seen)
@@ -108,75 +115,74 @@ def main(argv=None):
     fs_bad = {k: 0 for k in fs_topics}
     topics += list(fs_topics.values())
     fs_by_topic = {v: k for k, v in fs_topics.items()}
-    with rosbag.Bag(a.bag) as bag:
-        for topic, msg, _ in bag.read_messages(topics=topics):
-            if topic in fs_by_topic and topic not in (a.boxes3d_topic, a.tracks_topic, a.gt_topic):
-                kind = fs_by_topic[topic]
-                fs_seen[kind] = True
-                try:
-                    if kind == "tracks_debug":
-                        names, rows = float64_matrix(msg)
-                        if names and "tracks_debug" not in fs_names:
-                            fs_names["tracks_debug"] = names           # also from an empty frame: the file then has a header and no rows
-                        elif names and names != fs_names["tracks_debug"]:
-                            raise ValueError("column layout changed within the bag")
-                        fs_rows[kind] += rows
-                    elif kind == "freespace_stats":
-                        fs_rows[kind] += freespace_stats_rows(msg)
-                    elif kind == "slots":
-                        fs_rows[kind] += obstacle_slots_to_rows(msg)
-                    else:
-                        fs_rows[kind] += occupancy_lethal_rows(msg)
-                except Exception as e:       # a malformed frame of an optional log must not kill the conversion of the required files
-                    fs_bad[kind] += 1
-                    rospy.logwarn_once("%s: frame skipped (%s)" % (topic, e))
+    for topic, msg, _ in read(topics):
+        if topic in fs_by_topic and topic not in (a.boxes3d_topic, a.tracks_topic, a.gt_topic):
+            kind = fs_by_topic[topic]
+            fs_seen[kind] = True
+            try:
+                if kind == "tracks_debug":
+                    names, rows = float64_matrix(msg)
+                    if names and "tracks_debug" not in fs_names:
+                        fs_names["tracks_debug"] = names           # also from an empty frame: the file then has a header and no rows
+                    elif names and names != fs_names["tracks_debug"]:
+                        raise ValueError("column layout changed within the bag")
+                    fs_rows[kind] += rows
+                elif kind == "freespace_stats":
+                    fs_rows[kind] += freespace_stats_rows(msg)
+                elif kind == "slots":
+                    fs_rows[kind] += obstacle_slots_to_rows(msg)
+                else:
+                    fs_rows[kind] += occupancy_lethal_rows(msg)
+            except Exception as e:       # a malformed frame of an optional log must not kill the conversion of the required files
+                fs_bad[kind] += 1
+                rospy.logwarn_once("%s: frame skipped (%s)" % (topic, e))
+            continue
+        if topic == a.boxes3d_topic:
+            src = msg.header.frame_id or a.world_frame
+            try:
+                tf = buf.lookup_transform(a.world_frame, src, msg.header.stamp)
+            except Exception as e:  # tf2 exceptions: extrapolation / lookup
+                meta["n_det_frames_tf_failed"] += 1
+                rospy.logwarn_once("3D boxes TF lookup failed (%s); frame skipped" % e)
                 continue
-            if topic == a.boxes3d_topic:
-                src = msg.header.frame_id or a.world_frame
-                try:
-                    tf = buf.lookup_transform(a.world_frame, src, msg.header.stamp)
-                except Exception as e:  # tf2 exceptions: extrapolation / lookup
-                    meta["n_det_frames_tf_failed"] += 1
-                    rospy.logwarn_once("3D boxes TF lookup failed (%s); frame skipped" % e)
-                    continue
-                R, tr = transform_to_rt(tf)
-                b2 = boxes2d_by_stamp.get(msg.header.stamp.to_sec())
-                try:
-                    rows = boxes3d_to_det_rows(msg, R, tr, b2, intrinsics)
-                except BoxMisalignment as e:
-                    meta["n_det_frames_box_misaligned"] += 1
-                    print("WARNING: %s; box columns reconstructed from the 3D box" % e, file=sys.stderr)
-                    rows = boxes3d_to_det_rows(msg, R, tr, None, intrinsics)
-                    b2 = None
-                meta["n_det_frames_box_from_2d" if b2 is not None else "n_det_frames_box_from_3d"] += 1
-                if rows is None:
-                    meta["n_det_frames_bad_sizes"] += 1
-                    continue
-                det_rows += rows
-                opt_rows.append(camera_optical_row(msg.header.stamp.to_sec(), R, tr))
-                meta["n_det_frames"] += 1
-                meta["optical_frame"] = src
-                meta["image_width"], meta["image_height"] = int(msg.image_width), int(msg.image_height)
+            R, tr = transform_to_rt(tf)
+            b2 = boxes2d_by_stamp.get(msg.header.stamp.to_sec())
+            try:
+                rows = boxes3d_to_det_rows(msg, R, tr, b2, intrinsics)
+            except BoxMisalignment as e:
+                meta["n_det_frames_box_misaligned"] += 1
+                print("WARNING: %s; box columns reconstructed from the 3D box" % e, file=sys.stderr)
+                rows = boxes3d_to_det_rows(msg, R, tr, None, intrinsics)
+                b2 = None
+            meta["n_det_frames_box_from_2d" if b2 is not None else "n_det_frames_box_from_3d"] += 1
+            if rows is None:
+                meta["n_det_frames_bad_sizes"] += 1
                 continue
-            if a.camera_info_topic and topic == a.camera_info_topic:
-                if "fx" not in meta:
-                    k = msg.K
-                    meta.update({"fx": k[0], "fy": k[4], "cx": k[2], "cy": k[5],
-                                 "width": int(msg.width), "height": int(msg.height)})
-                continue
-            if a.appearance_topic and topic == a.appearance_topic:
-                app_rows += appearance_result_to_rows(msg)
-                continue
-            if topic == a.gt_topic:
-                gt_rows += agent_states_to_gt_rows(msg)
-            else:
-                trk_rows += scot_tracks_to_rows(msg)
-                try:
-                    tf = buf.lookup_transform(a.world_frame, a.camera_frame, msg.header.stamp)
-                    p, q = tf.transform.translation, tf.transform.rotation
-                    cam_rows.append((msg.header.stamp.to_sec(), p.x, p.y, yaw_from_quaternion(q)))
-                except Exception as e:  # tf2 exceptions: extrapolation / lookup
-                    rospy.logwarn_once("camera pose lookup failed (%s); frame skipped" % e)
+            det_rows += rows
+            opt_rows.append(camera_optical_row(msg.header.stamp.to_sec(), R, tr))
+            meta["n_det_frames"] += 1
+            meta["optical_frame"] = src
+            meta["image_width"], meta["image_height"] = int(msg.image_width), int(msg.image_height)
+            continue
+        if a.camera_info_topic and topic == a.camera_info_topic:
+            if "fx" not in meta:
+                k = msg.K
+                meta.update({"fx": k[0], "fy": k[4], "cx": k[2], "cy": k[5],
+                             "width": int(msg.width), "height": int(msg.height)})
+            continue
+        if a.appearance_topic and topic == a.appearance_topic:
+            app_rows += appearance_result_to_rows(msg)
+            continue
+        if topic == a.gt_topic:
+            gt_rows += agent_states_to_gt_rows(msg)
+        else:
+            trk_rows += scot_tracks_to_rows(msg)
+            try:
+                tf = buf.lookup_transform(a.world_frame, a.camera_frame, msg.header.stamp)
+                p, q = tf.transform.translation, tf.transform.rotation
+                cam_rows.append((msg.header.stamp.to_sec(), p.x, p.y, yaw_from_quaternion(q)))
+            except Exception as e:  # tf2 exceptions: extrapolation / lookup
+                rospy.logwarn_once("camera pose lookup failed (%s); frame skipped" % e)
     with open(os.path.join(a.out_dir, "gt.csv"), "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["t", "id", "x", "y", "vx", "vy"])

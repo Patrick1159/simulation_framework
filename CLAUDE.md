@@ -21,7 +21,7 @@ and built into the same overlay; its parameters are the launch defaults of that 
 | `harness/arena/arena_launch.sh` | the one host entry: `scot <run-id> <args>` (one episode in a container + tmux window, `cmd.txt`, `run.log`), `job`, `xjob`, `host` |
 | `harness/arena/arena_scot_run.sh` | one episode inside the container (flags in its header); SCOT gets only the arm's config yaml / crop_mode and `--v11-arg` overrides, everything else is a SCOT launch default |
 | `harness/arena/run_queue_arena_par.sh`, `post_queue.sh`, `process_run.sh` | queues of episodes (`SLOTS`, retry rule, per-run cleanup `CLEAN_RUN`), deferred metrics |
-| `harness/arena/arena_metrics.py` | metrics of a run (`planning_metrics.json`, `tracking_metrics.json`, `encounter.json`, `difficulty.json`); a failing block makes the run invalid (`metrics_error:<block>`) |
+| `harness/arena/arena_metrics.py` | metrics of a run in one process and one pass over the bag (`csv/`, `planning_metrics.json`, `tracking_metrics.json`, `encounter.json`; `difficulty.json` only with `--difficulty`); a failing block makes the run invalid (`metrics_error:<block>`) |
 | `harness/realbag/` | real-bag replay + scoring for every arm (`realbag_launch.sh <run-id> --arm scot/dodt/dodtl/fapp --bag <name>`, sweeps; bags from `REALBAG_DIR`); README there |
 | `harness/arena/study/make_scenes.py` + `fb_cells.yaml`, `make_queue.py` | the one scene generator + the queue generator (`make_queue.py`): builds `scenes/fb` (60 cells, 387 scenes) and prints their run arguments (`--args`) |
 | `harness/arena/scenes/fb` | the scene set of the paper's batch (`MANIFEST.md5`); `study_v1`, `pilot_v1` = older sets (source records) |

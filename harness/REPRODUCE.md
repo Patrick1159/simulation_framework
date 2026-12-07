@@ -163,8 +163,8 @@ scripts are not part of this repository; this section describes them so that the
 1. Scenes: the scene families of the study (base set, crowd density N = 4/8/12/16, long static occlusion, crowd copies), test seeds only
    (the two lowest seeds of every cell were used for development). Seeds are ordered round-robin over cells, so a partial batch stays balanced.
 2. Driver: as `mini_batch.sh`, one queue line per episode, a start-up failure before GO retried once, metrics after every episode.
-3. Episode record: after the metrics only `cmd.txt`, `run.log` and the episode JSONs (planning, tracking, difficulty, encounters, events,
-   coverage) are kept and the bag is deleted. An episode is reproduced by re-running its `cmd.txt`.
+3. Episode record: after the metrics only `cmd.txt`, `run.log` and the episode JSONs (planning, tracking, encounters, events, coverage;
+   difficulty only for runs with `--difficulty`) are kept and the bag is deleted. An episode is reproduced by re-running its `cmd.txt`.
 4. Analysis: the front ends are paired per scene, invalid runs dropped, and success, collisions, coverage and IDF1 reported. The main
    view counts the scenes the ground-truth front end solves, the secondary view all scenes, both per difficulty tertile and on average.
    Baseline parameters are the values frozen after tuning on one real-world recording: the defaults of

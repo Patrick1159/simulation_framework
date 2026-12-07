@@ -69,12 +69,15 @@ TMPOPT=""; TMPD=""
 if [ "$MODE" != host ]; then
   TMPD=$(dirname "$RUNS_DIR")/tmp/$R; mkdir -p "$TMPD/tmp" "$TMPD/gazebo" "$TMPD/ros" || { echo "cannot create $TMPD" >&2; exit 1; }
   TMPOPT="-v $TMPD/tmp:/tmp -v $TMPD/gazebo:/home/user/.gazebo -v $TMPD/ros:/home/user/.ros"
+  # Python bytecode cache shared by all runs (the source trees are mounted read-only, and most packages of the image carry no bytecode: without it every
+  # process compiles what it imports, 0.4 s for the metrics alone). A module is recompiled when its source changes (mtime, size).
+  PYC=$(dirname "$RUNS_DIR")/pycache; mkdir -p "$PYC" && TMPOPT="$TMPOPT -v $PYC:/pycache -e PYTHONPYCACHEPREFIX=/pycache"
 fi
 # videos (arena_scot_run.sh --videos): host $VIDEOS_ROOT -> /videos; the run writes /videos/<run id>/{overview,robot}.mp4. Created as the user (docker -v would create it as root); recorded in cmd.txt.
 VIDOPT=""
 if [ "$MODE" = scot ] && [[ " $* " == *" --videos "* ]]; then VIDEOS_ROOT=${VIDEOS_ROOT:?VIDEOS_ROOT (scot.env)}; mkdir -p "$VIDEOS_ROOT" && VIDOPT="-v $VIDEOS_ROOT:/videos" || { echo "cannot create $VIDEOS_ROOT" >&2; exit 1; }; fi
 DOCKER="docker run --rm --init --name $R $CPUOPT $GITOPTS --gpus all --ipc=host -e NVIDIA_DRIVER_CAPABILITIES=all -e RUN_DIR=/runs/$R \
- -v $ARENA_WS:/ws -v $OVERLAY:/scot_ws -v $SF:$SF:$SFM -e SF=$SF -e PYTHONDONTWRITEBYTECODE=1 -e VIDEOS_HOST_ROOT=${VIDEOS_ROOT:-} -v $RUNS_DIR:/runs -v $SCRIPTS:/scripts:ro -v $SF/harness/docker:/docker:ro -v ${CLIP_CACHE:?CLIP_CACHE (scot.env)}:/home/user/.cache/clip:ro $ASSETOPT $SCOTOPT $VIDOPT $TMPOPT -w /ws $XOPTS $IMG"
+ -v $ARENA_WS:/ws -v $OVERLAY:/scot_ws -v $SF:$SF:$SFM -e SF=$SF -e VIDEOS_HOST_ROOT=${VIDEOS_ROOT:-} -v $RUNS_DIR:/runs -v $SCRIPTS:/scripts:ro -v $SF/harness/docker:/docker:ro -v ${CLIP_CACHE:?CLIP_CACHE (scot.env)}:/home/user/.cache/clip:ro $ASSETOPT $SCOTOPT $VIDOPT $TMPOPT -w /ws $XOPTS $IMG"
 case $MODE in
   host) printf '#!/usr/bin/env bash\ncd %s\nbash -c %q\n' "$SCRIPTS" "$*" > "$L/cmd.sh" ;;
   job)  printf '#!/usr/bin/env bash\n%s bash -c %q\n' "$DOCKER" "$*" > "$L/cmd.sh" ;;

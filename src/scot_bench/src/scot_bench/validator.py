@@ -291,7 +291,10 @@ def validate_scenario(scn: Scenario, tol_offset: float = 0.05, tol_time: float =
                 acc[k_on - 1] = 0.0      # the step from rest to the start velocity at the onset is not counted
             if acc.max() > scn.limits.a_max + 1e-6:
                 rep.issues.append(Issue("accel", "ped %d max accel %.3f > %.3f" % (pid, acc.max(), scn.limits.a_max)))
+        lo, hi = tr.xy.min(axis=0), tr.xy.max(axis=0)
         for oid, poly in polys:
+            if np.maximum(poly.min(axis=0) - hi, lo - poly.max(axis=0)).max() > radius[pid] + 1e-6:
+                continue      # the bounding boxes of path and polygon are farther apart than the disc radius: no contact, whatever the exact distance
             dist = geo.segments_polygon_distance(tr.xy[:-1], tr.xy[1:], poly)
             if dist.min() < radius[pid]:
                 k = int(np.argmin(dist))

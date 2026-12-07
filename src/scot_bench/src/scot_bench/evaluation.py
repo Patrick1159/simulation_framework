@@ -28,15 +28,15 @@ def best_mode(rec: dict) -> dict:
 
 def build_frames(gt: GT, trk: TrackerFrames, cfg: EvalConfig) -> Tuple[List[dict], List[List[dict]]]:
     frames, kept = [], []
-    gids = sorted(gt)
-    for t, tracks in zip(trk.times, trk.tracks):
-        pos = [gt_at(gt, g, t, cfg.max_gt_gap)[0] for g in gids]
-        present = [(g, p) for g, p in zip(gids, pos) if not np.isnan(p).any()]
+    pos = {g: gt_at(gt, g, trk.times, cfg.max_gt_gap) for g in sorted(gt)}     # per GT id: its position at every frame time, NaN where it is absent
+    here = {g: ~np.isnan(p).any(axis=1) for g, p in pos.items()}
+    for k, (t, tracks) in enumerate(zip(trk.times, trk.tracks)):
+        present = [g for g in pos if here[g][k]]
         ok = [r for r in tracks if r["existence"] >= cfg.min_existence]
         frames.append({
             "t": t,
-            "gt_ids": [g for g, _ in present],
-            "gt_xy": np.array([p for _, p in present]).reshape(-1, 2),
+            "gt_ids": present,
+            "gt_xy": np.array([pos[g][k] for g in present]).reshape(-1, 2),
             "trk_ids": [r["track_id"] for r in ok],
             "trk_xy": np.array([best_mode(r)["x"][:2] for r in ok]).reshape(-1, 2),
         })
