@@ -113,6 +113,9 @@ if [[ $DRY_RUN == 0 ]]; then
   trap hard_kill EXIT   # until `cleanup` takes over below
   # the master alone (roscore adds the roslaunch layer and the rosout node and is up 0.3 s later), started with the one path it needs while the setup files are sourced (0.16 s)
   ( exec env PYTHONPATH=/opt/ros/noetic/lib/python3/dist-packages /opt/ros/noetic/bin/rosmaster --core ) > /tmp/rosmaster.log 2>&1 &
+  # one run id for every roslaunch of the run (roscore would have set /run_id): without it each roslaunch makes its own, and two that start within the same
+  # ~0.5 s both find /run_id unset, so the later one exits with "run_id on parameter server does not match declared run_id" (seen 2026-12-07, GT runs)
+  RID=$(cat /proc/sys/kernel/random/uuid)
   source /opt/ros/noetic/setup.bash; source /scot_ws/devel/setup.bash
   SCOT_TREE=${SCOT_TREE:?SCOT_TREE not set (start via arena_launch.sh)}
   $PY -c 'import os, sys, time, xmlrpc.client as x
@@ -149,7 +152,7 @@ if [[ $FRONTEND == v11 && $DRY_RUN == 0 ]]; then
   mkdir -p "$RUN_DIR/kf_log"
   # shellcheck disable=SC2206
   V11_ARGS=(config:=$V11_CONFIG depth_topic:=/scot_disc/rgbd/depth/image_raw rgb_topic:=/scot_disc/rgbd/rgb/image_raw kf_log_dir:=$RUN_DIR/kf_log $V11_LARGS)
-  ( exec roslaunch umap arena_v11.launch "${V11_ARGS[@]}" ) > "$RUN_DIR/roslaunch_v11.log" 2>&1 &
+  ( exec roslaunch --run_id $RID umap arena_v11.launch "${V11_ARGS[@]}" ) > "$RUN_DIR/roslaunch_v11.log" 2>&1 &
   V11_PID=$!; mark v11_launched
   roslaunch --dump-params umap arena_v11.launch "${V11_ARGS[@]}" > "$RUN_DIR/v11_params.yaml" 2> "$RUN_DIR/v11_params.err" &
   DUMP_PID=$!
@@ -233,7 +236,7 @@ mark prepared
   exec gzserver --verbose -e ode "$WORLD_FILE" -s /opt/ros/noetic/lib/libgazebo_ros_paths_plugin.so -s /opt/ros/noetic/lib/libgazebo_ros_api_plugin.so __name:=gazebo ) > "$RUN_DIR/gzserver.log" 2>&1 &
 GZ_PID=$!
 ( source /opt/arena_venv/bin/activate
-  exec roslaunch $SD/scot_world.launch x:=$SX y:=$SY yaw:=$SYAW ) > "$RUN_DIR/roslaunch_world.log" 2>&1 &
+  exec roslaunch --run_id $RID $SD/scot_world.launch x:=$SX y:=$SY yaw:=$SYAW ) > "$RUN_DIR/roslaunch_world.log" 2>&1 &
 WORLD_PID=$!; mark world_launched
 log "scene $SCEN_ID map $MAP lighting $LIGHTING world $WORLD_FILE start ($SX,$SY,$SYAW) goal ($GX,$GY) duration=${DURATION}s run_dir=$RUN_DIR"
 # ---- 5. the scene node: validates the scenario, waits until Gazebo reports the scene's objects, then publishes the scripted agents (held at their pre-GO poses until GO)
@@ -275,7 +278,7 @@ mark chores_done
 if [[ -n "$INJECT" ]]; then   # error injection between the oracle and the bridge (before the front end, so no oracle message is missed)
   $PY $SD/perturb_tracks.py _spec:="$INJECT" _seed:=$SEED _scene_key:="$SCENE_KEY" _stats_file:=$RUN_DIR/inject_stats.json > "$RUN_DIR/roslaunch_perturb.log" 2>&1 &
 fi
-roslaunch $SD/scot_arena.launch frontend:=$FRONTEND floor_z:=$FLOOR_Z vref:="$VREF" risk:=$RISK max_obstacles:=$MAXOBS v_max:=$VMAX r_robot:=$ROBOT_R r_obstacle:=$OBS_R dt:=$DT \
+roslaunch --run_id $RID $SD/scot_arena.launch frontend:=$FRONTEND floor_z:=$FLOOR_Z vref:="$VREF" risk:=$RISK max_obstacles:=$MAXOBS v_max:=$VMAX r_robot:=$ROBOT_R r_obstacle:=$OBS_R dt:=$DT \
   r_ped:=$R_PED v_ped_max:=$V_PED_MAX scene:=$RUN_DIR/scene.yaml static_map_dir:=$RUN_DIR/static_map clutter_csv:=$RUN_DIR/clutter.csv > "$RUN_DIR/roslaunch_scot.log" 2>&1 &
 SCOT_PID=$!; mark stack_launched
 rosrun topic_tools throttle messages /gazebo/model_states 20 /scot_arena/model_states_20hz > "$RUN_DIR/roslaunch_throttle.log" 2>&1 &
