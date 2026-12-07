@@ -134,19 +134,28 @@ def static_clearance_fn(occ_map=None, polygons: Sequence[np.ndarray] = ()) -> Ca
             if len(idx):
                 d[idx] = np.minimum(d[idx], geo.points_polygon_distance(pts[idx], poly))
         return d
+    if occ_map is not None:      # no point outside the map is free: (x0, x1, y0, y1) of the map plus one cell, for region_cells(bounds=)
+        r = occ_map.res
+        fn.bounds = (occ_map.origin[0] - r, occ_map.origin[0] + (occ_map.w + 1) * r, occ_map.origin[1] - r, occ_map.origin[1] + (occ_map.h + 1) * r)
     return fn
 
 
 # ----------------------------------------------------------------------------- region and sampling
 def region_cells(start_xy, goal_xy, half_width: float, d_sample: float, clearance: Callable,
-                 robot_radius: float) -> Tuple[np.ndarray, int]:
+                 robot_radius: float, bounds=None) -> Tuple[np.ndarray, int]:
     """World-aligned grid (cell centres at (k+0.5)*d_sample) of the capsule {dist(p, segment start-goal)
-    <= half_width}, kept where clearance(p) >= robot_radius.  Returns (points, n_in_region)."""
+    <= half_width}, kept where clearance(p) >= robot_radius.  Returns (points, n_in_region).
+    ``bounds`` (x0, x1, y0, y1): only grid lines inside it are built (same points when no point outside it
+    is free, e.g. clearance.bounds of a map; a 1 km half-width is 16 million cells otherwise); n_in_region
+    then counts only those."""
     s, g = np.asarray(start_xy, float)[:2], np.asarray(goal_xy, float)[:2]
     lo = np.minimum(s, g) - half_width
     hi = np.maximum(s, g) + half_width
     xs = (np.floor(lo[0] / d_sample) + 0.5 + np.arange(int(np.ceil((hi[0] - lo[0]) / d_sample)) + 2)) * d_sample
     ys = (np.floor(lo[1] / d_sample) + 0.5 + np.arange(int(np.ceil((hi[1] - lo[1]) / d_sample)) + 2)) * d_sample
+    if bounds is not None:
+        xs = xs[(xs >= bounds[0]) & (xs <= bounds[1])]
+        ys = ys[(ys >= bounds[2]) & (ys <= bounds[3])]
     X, Y = np.meshgrid(xs, ys)
     pts = np.stack([X.ravel(), Y.ravel()], axis=1)
     pts = pts[geo._point_segment_dist(pts, s, g) <= half_width + 1e-9] if len(pts) else pts
@@ -186,7 +195,7 @@ def survivability_region(gt: GT, radii, start_xy, goal_xy, clearance: Callable, 
                          t_origin: float, t_max: float = T_MAX, d_sample: float = D_SAMPLE,
                          half_width: Optional[float] = None, source: str = "gt",
                          map_name: Optional[str] = None, v_ped_max: float = V_PED_MAX,
-                         horizon: float = PLAN_HORIZON, max_gap: float = 1.0) -> SurvivabilityReport:
+                         horizon: float = PLAN_HORIZON, max_gap: float = 1.0, clip: bool = False) -> SurvivabilityReport:
     """Eq. (6) on the sampled free cells of the operating region.  ``gt``: id -> (t, xy) obstacle
     centres in the world frame (absolute time), held at their last sample afterwards; ``radii``: float
     or {id: radius}.  Cells overlapping an obstacle disc (centre distance <= r_obs + robot_radius, the
@@ -194,7 +203,7 @@ def survivability_region(gt: GT, radii, start_xy, goal_xy, clearance: Callable, 
     mean_r = float(np.mean(list(radii.values()))) if isinstance(radii, dict) and radii else (
         float(radii) if not isinstance(radii, dict) else 0.25)
     W = default_half_width(robot_radius, mean_r, v_ped_max, horizon) if half_width is None else float(half_width)
-    pts, n_region = region_cells(start_xy, goal_xy, W, d_sample, clearance, robot_radius)
+    pts, n_region = region_cells(start_xy, goal_xy, W, d_sample, clearance, robot_radius, getattr(clearance, "bounds", None) if clip else None)
     if len(pts) == 0:
         raise ValueError("no free cell in the operating region (W=%.2f)" % W)
     gt_win = {k: _window(t, xy, t_origin, t_origin + t_max, max_gap) for k, (t, xy) in gt.items()}
@@ -239,7 +248,7 @@ def sensitivity(gt: GT, radii, start_xy, goal_xy, clearance, robot_radius, t_ori
     """S for a list of half-widths (None = default W); 1e3 = the whole free map within reach."""
     out = []
     for w in widths:
-        r = survivability_region(gt, radii, start_xy, goal_xy, clearance, robot_radius, t_origin, t_max, d_sample, w)
+        r = survivability_region(gt, radii, start_xy, goal_xy, clearance, robot_radius, t_origin, t_max, d_sample, w, clip=True)   # n_region is not reported here
         out.append({"W": r.half_width_W, "S": r.S, "difficulty_0_10": r.difficulty_0_10, "n_cells": r.n_cells,
                     "frac_cells_hit": r.frac_cells_hit})
     return out
@@ -269,7 +278,7 @@ def score_scenario(scene, map_name: Optional[str] = None, maps_root: Optional[st
     """
     import yaml
     from .scenario import load_scenario, scenario_from_dict
-    raw = yaml.safe_load(open(scene)) if isinstance(scene, str) else scene
+    raw = yaml.load(open(scene), Loader=yaml.CSafeLoader) if isinstance(scene, str) else scene
     scn = load_scenario(scene) if isinstance(scene, str) else scenario_from_dict(raw)
     arena = raw.get("arena", {}) or {}
     off = np.array(arena.get("offset", [0.0, 0.0]), float)
