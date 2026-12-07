@@ -112,7 +112,7 @@ if [[ $DRY_RUN == 0 ]]; then
   source /opt/ros/noetic/setup.bash; source /scot_ws/devel/setup.bash
   SCOT_TREE=${SCOT_TREE:?SCOT_TREE not set (start via arena_launch.sh)}
   trap hard_kill EXIT   # until `cleanup` takes over below
-  ( exec roscore ) > /tmp/roscore.log 2>&1 &
+  ( exec rosmaster --core ) > /tmp/rosmaster.log 2>&1 &   # the master alone: roscore adds the roslaunch layer and the rosout node and is up 0.3 s later
   $PY -c 'import os, sys, time, xmlrpc.client as x
 m = x.ServerProxy(os.environ.get("ROS_MASTER_URI", "http://localhost:11311"))
 for i in range(3000):
@@ -150,9 +150,11 @@ if [[ -n "$INJECT" ]]; then   # --inject SPEC: levels + seeds of the error injec
 fi
 if [[ $DRY_RUN == 1 ]]; then log "dry run: $RUN_DIR; nothing launched"; exit 0; fi
 PIDS=(); BAG_PID=""; V11_PID=""; VID_PIDS=()
-close_bag() {   # SIGINT, wait for the recorder to finish writing, reindex if it was cut short
+close_bag() {   # SIGINT, wait for the recorder to finish writing (at most 20 s: it does not exit when /clock never ran), reindex if it was cut short
   [[ -n "$BAG_PID" ]] || return 0
-  kill -INT $BAG_PID 2>/dev/null; wait $BAG_PID 2>/dev/null; BAG_PID=""
+  kill -INT $BAG_PID 2>/dev/null
+  for w in $(seq 1 400); do kill -0 $BAG_PID 2>/dev/null || break; sleep 0.05; done
+  BAG_PID=""
   [[ -e "$RUN_DIR/raw.bag.active" ]] && { rosbag reindex "$RUN_DIR/raw.bag.active" >/dev/null 2>&1; mv "$RUN_DIR/raw.bag.active" "$RUN_DIR/raw.bag"; }
   true
 }
@@ -203,7 +205,7 @@ PREP_PID=$!
 # ---- 3. the SCOT nodes (frontend v11: umap/launch/arena_v11.launch of the SCOT tree, namespace /v11), in their own roslaunch: started first (model loading is the longest
 #      part of the start-up) and stopped first (SIGINT, so the K6 logs in $RUN_DIR/kf_log flush). The arguments are checked by `roslaunch --dump-params` in the
 #      background (v11_params.yaml: every parameter the SCOT nodes get; a launch that does not resolve is fatal before GO).
-wait $MASTER_PID || { echo "the ROS master did not start (see /tmp/roscore.log)" >&2; exit 3; }
+wait $MASTER_PID || { echo "the ROS master did not start (see /tmp/rosmaster.log)" >&2; exit 3; }
 V11_ARGS=(); DUMP_PID=""
 if [[ $FRONTEND == v11 ]]; then
   V11_UMAP=$(readlink -f /scot_ws/src/umap)
@@ -221,9 +223,11 @@ wait $PREP_PID; PREP_RC=$?
 [[ -s "$RUN_DIR/prepare.err" ]] && cat "$RUN_DIR/prepare.err" >&2
 eval "$(cat "$RUN_DIR/prepare.env")"   # MAP WORLD_FILE MODEL_PATH SX SY SYAW GX GY + planner_params.py: YAML_VREF RISK MAXOBS VMAX ROBOT_R OBS_R DT V_PED_MAX R_PED MARGIN_DELTA
 mark prepared
-# ---- 4. the world: gzserver with the run's world file, started directly (the same command gazebo_ros' empty_world.launch runs: ROS API plugin, node name gazebo), and
+# ---- 4. the world: gzserver with the run's world file, started as gazebo_ros' gzserver script starts it (Gazebo's setup.sh, the two ROS plugins, node name gazebo) but
+#      without the script, whose two catkin_find calls cost 0.3 s; and
 #      in parallel the robot at the scene's start with its controllers and odometry (scot_world.launch; venv python for the Arena scripts)
-GAZEBO_MODEL_PATH="$MODEL_PATH" /opt/ros/noetic/lib/gazebo_ros/gzserver --verbose -e ode "$WORLD_FILE" __name:=gazebo > "$RUN_DIR/gzserver.log" 2>&1 &
+( export GAZEBO_MODEL_PATH="$MODEL_PATH"; set +u; . /usr/share/gazebo/setup.sh
+  exec gzserver --verbose -e ode "$WORLD_FILE" -s /opt/ros/noetic/lib/libgazebo_ros_paths_plugin.so -s /opt/ros/noetic/lib/libgazebo_ros_api_plugin.so __name:=gazebo ) > "$RUN_DIR/gzserver.log" 2>&1 &
 GZ_PID=$!; PIDS+=($GZ_PID)
 ( source /opt/arena_venv/bin/activate
   exec roslaunch $SD/scot_world.launch x:=$SX y:=$SY yaw:=$SYAW ) > "$RUN_DIR/roslaunch_world.log" 2>&1 &
