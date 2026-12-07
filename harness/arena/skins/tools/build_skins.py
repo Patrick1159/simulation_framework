@@ -14,6 +14,8 @@ and gait numbers are untouched. In --hc mode the git files of the live set (enti
 entity (scot_actor1hc, the textured copy of the Arena built-in actor1) is added. man_red / man_green_s5 / man_red_s5 are not part of the pool and stay flat (not updated).
 --hc --brighten E (2026-11-25, spec_brighten.md): additionally gives every pedestrian material an emissive term E x base colour (brighten_dae; set_color_term inserts the <emission>/<ambient> element where
 an effect has none); table goes to skin_table_hc2.yaml, HC_TEXTURES.json records E. --heights-from / --heights-rig fill rendered_lit.height_m / foot_z_m of the table (flat probe values, or the rig's measured walk heights).
+Self-animated skins (Luca) are then pruned: joints that never move in the animation are merged into their nearest moving ancestor (tools/dae_prune.py, vertex change < 1 mm);
+Gazebo creates a link, a collision and visuals per joint when it loads an actor, so the scene loads faster.
 Gait parameters: animation_factor = 1/stance_u (tools/dae_gait.py); model_height from skins_src.yaml or computed; recolour partners by scot_bench.skin_variants.
 """
 import argparse
@@ -32,6 +34,7 @@ SKINS = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.abspath(os.path.join(SKINS, "..", "..", "..", "src", "scot_bench", "src")))
 import dae_gait  # noqa: E402
+import dae_prune  # noqa: E402
 import make_hc_textures as hc  # noqa: E402
 from scot_bench import skin_variants as sv  # noqa: E402
 
@@ -379,6 +382,11 @@ def main():
                     t_, n_ = brighten_dae(open(pth).read(), a.brighten)
                     open(pth, "w").write(t_)
                     bright["dae"]["%s/%s" % (ent_, f)] = n_
+    for s in src["skins"]:   # last mesh step: a self-animated skin loses the joints its animation never moves (dae_prune.py)
+        if s.get("anim") == "self":
+            pth = os.path.join(out, "models", s["entity"], "meshes", os.path.basename(s["src"]))
+            if not dae_prune.run(pth, pth):
+                raise SystemExit("dae_prune: %s differs from the unpruned mesh by more than %g m" % (pth, dae_prune.MAX_DEV))
     if a.heights_from or a.heights_rig:
         src_t = {r["skin_id"]: r for r in yaml.safe_load(open(a.heights_from))["skins"]} if a.heights_from else {}
         rig = json.load(open(a.heights_rig))["skins"] if a.heights_rig else {}

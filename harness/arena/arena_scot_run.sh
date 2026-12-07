@@ -47,7 +47,7 @@
 #   run dir gets videos.txt, videos.json and overview_cam.json.
 # --rec-depth / --rec-rgb: record the raw depth (32FC1) / raw RGB image of every frame in the bag (offline replays of the front ends).
 # --no-process: leave the metrics to process_run.sh / post_queue.sh; default: process_run.sh runs at the end.
-# --dry-run: parse the arguments, install the study worlds, check the map, create the run dir with scene.yaml, then exit 0 before anything is launched.
+# --dry-run: parse the arguments, install the study worlds, create the run dir, then exit 0 before anything is launched or the scene is read.
 # --duration S: sim seconds after GO; the run ends GOAL_SETTLE s after the robot first came within GOAL_TOL of the goal. --seed: labels the run dir
 #   (the scripted scene is deterministic, the sim is not bit-exact).
 #
@@ -105,11 +105,12 @@ write_phase_json() {
 PY=/opt/arena_venv/bin/python3   # numpy+scipy+rospy+rosbag (system python3 has no scipy)
 export PYTHONUNBUFFERED=1        # rospy logs to stderr; redirected to a file it is block-buffered and the harness greps it
 
-source /opt/ros/noetic/setup.bash; source /scot_ws/devel/setup.bash
-SF=${SF:?SF not set (start via arena_launch.sh)}; SCOT_TREE=${SCOT_TREE:?SCOT_TREE not set (start via arena_launch.sh)}
+SF=${SF:?SF not set (start via arena_launch.sh)}
 # ---- 0. ROS master, started first so that the SCOT nodes (the slow loaders) can start while the run is being prepared; /use_sim_time is set before any node starts
 MASTER_PID=""
 if [[ $DRY_RUN == 0 ]]; then
+  source /opt/ros/noetic/setup.bash; source /scot_ws/devel/setup.bash
+  SCOT_TREE=${SCOT_TREE:?SCOT_TREE not set (start via arena_launch.sh)}
   trap hard_kill EXIT   # until `cleanup` takes over below
   ( exec roscore ) > /tmp/roscore.log 2>&1 &
   $PY -c 'import os, sys, time, xmlrpc.client as x
@@ -147,6 +148,7 @@ echo "$INSTALL_SKINS_OUT" > "$RUN_DIR/install_skins.log"
 if [[ -n "$INJECT" ]]; then   # --inject SPEC: levels + seeds of the error injection (perturb_tracks.py --describe validates SPEC)
   $PY $SD/perturb_tracks.py --describe "$INJECT" "$SEED" "$SCENE_KEY" > "$RUN_DIR/inject.json" || { echo "bad --inject $INJECT" >&2; exit 2; }
 fi
+if [[ $DRY_RUN == 1 ]]; then log "dry run: $RUN_DIR; nothing launched"; exit 0; fi
 PIDS=(); BAG_PID=""; V11_PID=""; VID_PIDS=()
 close_bag() {   # SIGINT, wait for the recorder to finish writing, reindex if it was cut short
   [[ -n "$BAG_PID" ]] || return 0
@@ -201,9 +203,9 @@ PREP_PID=$!
 # ---- 3. the SCOT nodes (frontend v11: umap/launch/arena_v11.launch of the SCOT tree, namespace /v11), in their own roslaunch: started first (model loading is the longest
 #      part of the start-up) and stopped first (SIGINT, so the K6 logs in $RUN_DIR/kf_log flush). The arguments are checked by `roslaunch --dump-params` in the
 #      background (v11_params.yaml: every parameter the SCOT nodes get; a launch that does not resolve is fatal before GO).
-[[ $DRY_RUN == 1 ]] || wait $MASTER_PID || { echo "the ROS master did not start (see /tmp/roscore.log)" >&2; exit 3; }
+wait $MASTER_PID || { echo "the ROS master did not start (see /tmp/roscore.log)" >&2; exit 3; }
 V11_ARGS=(); DUMP_PID=""
-if [[ $FRONTEND == v11 && $DRY_RUN == 0 ]]; then
+if [[ $FRONTEND == v11 ]]; then
   V11_UMAP=$(readlink -f /scot_ws/src/umap)
   [[ $V11_UMAP == "$SCOT_TREE"/* && -f $V11_UMAP/launch/arena_v11.launch ]] || { echo "--frontend v11 needs the SCOT front end in the overlay (/scot_ws/src/umap -> $SCOT_TREE/src/umap, got '$V11_UMAP'); build_overlays.sh" >&2; exit 2; }
   mkdir -p "$RUN_DIR/kf_log"
@@ -219,7 +221,6 @@ wait $PREP_PID; PREP_RC=$?
 [[ -s "$RUN_DIR/prepare.err" ]] && cat "$RUN_DIR/prepare.err" >&2
 eval "$(cat "$RUN_DIR/prepare.env")"   # MAP WORLD_FILE MODEL_PATH SX SY SYAW GX GY + planner_params.py: YAML_VREF RISK MAXOBS VMAX ROBOT_R OBS_R DT V_PED_MAX R_PED MARGIN_DELTA
 mark prepared
-if [[ $DRY_RUN == 1 ]]; then log "dry run: $RUN_DIR (map $MAP); nothing launched"; exit 0; fi
 # ---- 4. the world: gzserver with the run's world file, started directly (the same command gazebo_ros' empty_world.launch runs: ROS API plugin, node name gazebo), and
 #      in parallel the robot at the scene's start with its controllers and odometry (scot_world.launch; venv python for the Arena scripts)
 GAZEBO_MODEL_PATH="$MODEL_PATH" /opt/ros/noetic/lib/gazebo_ros/gzserver --verbose -e ode "$WORLD_FILE" __name:=gazebo > "$RUN_DIR/gzserver.log" 2>&1 &

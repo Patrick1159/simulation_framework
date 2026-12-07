@@ -115,7 +115,7 @@ bash $SF/harness/fetch_assets.sh      # --check only verifies; needs the Arena w
 | FastSAM-s | SCOT segmentation | the FastSAM authors' release (Google Drive). Ultralytics' file of the same name is different. | sha256 |
 | CLIP ViT-B/32 | SCOT | OpenAI | sha256 |
 | DINOv2 ViT-S/14 weights and the dinov2 code at `81b2b641` | SCOT appearance | Meta, GitHub | sha256, commit |
-| pedestrian skin meshes (93 files) | every episode | release `skins-v1` of this repository (70 MB; sources and licences in its `LICENSES.md`: HuNavSim MIT, Gazebo Fuel Luca CC-BY-4.0, Gazebo Apache-2.0). The six meshes derived from osrf/gazebo_models, which asserts no licence, are not in the archive: `skins/tools/build_man_skins.py` rebuilds them byte for byte from the user's Arena checkout | sha256 of the archive, then `MANIFEST.md5` of the complete tree |
+| pedestrian skin meshes (93 files) | every episode | release `skins-v2` of this repository (70 MB; sources and licences in its `LICENSES.md`: HuNavSim MIT, Gazebo Fuel Luca CC-BY-4.0, Gazebo Apache-2.0). The six meshes derived from osrf/gazebo_models, which asserts no licence, are not in the archive: `skins/tools/build_man_skins.py` rebuilds them byte for byte from the user's Arena checkout | sha256 of the archive, then `MANIFEST.md5` of the complete tree |
 | YOLO weights of DODT-L | DODT-L | shipped with onboard_detector | git commit |
 
 ## 7. Mini batch (about ten minutes)

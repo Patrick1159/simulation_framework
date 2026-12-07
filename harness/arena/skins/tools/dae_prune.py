@@ -194,8 +194,8 @@ def prune(a):
     return len(F), len(fit)
 
 
-def main():
-    src, dst = sys.argv[1:3]
+def run(src, dst):
+    """prune src into dst (may be the same file) and print the summary; False when the pruned mesh is not within MAX_DEV of the original"""
     a = Actor(src)
     before, n0 = a.skinned(), len(a.order)
     pruned, reposed = prune(a)
@@ -204,8 +204,8 @@ def main():
     err = float(np.abs(b.skinned() - before).max())
     print("%s: joints %d -> %d, %d of %d vertices refitted, largest position difference %.2e m over %d keyframes"
           % (dst, n0, len(b.order), reposed, len(a.pos), err, before.shape[0]))
-    return 0 if err < MAX_DEV and len(b.order) == n0 - pruned else 1
+    return err < MAX_DEV and len(b.order) == n0 - pruned
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(0 if run(*sys.argv[1:3]) else 1)

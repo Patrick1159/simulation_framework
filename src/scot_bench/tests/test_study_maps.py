@@ -335,7 +335,7 @@ def test_start_mode_flag_and_retired_flags(tmp_path):
     req = ("--frontend", "gt", "--floor-z", "0.0")
     r, d = _dry(tmp_path, base, *req)                                                  # no --start-mode: progress (the only mode)
     assert r.returncode == 0, r.stderr
-    assert (d / "scene.yaml").exists() and not (d / "start_mode.txt").exists() and not (d / "export_level.txt").exists()
+    assert d.is_dir() and not (d / "start_mode.txt").exists() and not (d / "export_level.txt").exists()
     assert "4 study world(s)" in (d / "install_worlds.log").read_text()
     r, d = _dry(tmp_path, dict(base, scenario_id="t_m1b", study={"start_mode": "time"}), *req, "--start-mode", "progress", "--seed", "2")   # the flag is still accepted
     assert r.returncode == 0
@@ -350,8 +350,8 @@ def test_start_mode_flag_and_retired_flags(tmp_path):
 
 def test_run_script_wiring():
     txt = open(os.path.join(ARENA, "arena_scot_run.sh")).read()
-    assert '"${SCENE_NODE_ARGS[@]}"' in txt
-    assert txt.index("install_worlds.sh") < txt.index('unknown map $MAP')       # installed before the map existence check
+    assert "arena_scene_node.py _scenario:=$SCENE" in txt
+    assert txt.index("install_worlds.sh") < txt.index("arena_prepare.py --scene")       # installed before arena_prepare.py checks that the map exists
     pr = open(os.path.join(ARENA, "process_run.sh")).read()
     assert "install_worlds.sh" in pr
     assert subprocess.run(["bash", "-n", os.path.join(ARENA, "arena_scot_run.sh")]).returncode == 0

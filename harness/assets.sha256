@@ -7,6 +7,6 @@ b938bf1bc15cd2ec0feacfe3a1bb553fe8ea9ca46a7e1d8d00217f29aef60cd9  APPFEAT_VENV/m
 81b2b6419385a321287de91e00282ef7cbd26f94  APPFEAT_VENV/dinov2  git:https://github.com/facebookresearch/dinov2.git
 # pedestrian skin meshes: archive of the skin tree without the gazebo_models-derived meshes (no licence asserted upstream; fetch_assets.sh
 # rebuilds them from the user's Arena checkout with skins/tools/build_man_skins.py), then the complete tree is checked against its
-# MANIFEST.md5 (md5 f8c0e7338e02057da0fa42100e1d506b, 93 files). Licences: LICENSES.md in the archive. The YOLO weights of DODT-L come
+# MANIFEST.md5 (md5 ba0ee46fddd1f9db8bca68394464171f, 93 files). Licences: LICENSES.md in the archive. The YOLO weights of DODT-L come
 # with onboard_detector (fetch_third_party.sh). SKINS_URL in the environment overrides the URL.
-2fb97c9f282b5e6b81e03dca37316149672babbfb898209930e23a931b9e2fbe  SKINS_DIR/MANIFEST.md5=f8c0e7338e02057da0fa42100e1d506b  skins:https://github.com/Patrick1159/simulation_framework/releases/download/skins-v1/scot_skins_v1.tar.gz
+38632e811860b79fe79d0f2305f6aa5c39748b35b6b485e69e72dd6f2fa6bdbc  SKINS_DIR/MANIFEST.md5=ba0ee46fddd1f9db8bca68394464171f  skins:https://github.com/Patrick1159/simulation_framework/releases/download/skins-v2/scot_skins_v2.tar.gz

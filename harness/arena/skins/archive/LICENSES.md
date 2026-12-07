@@ -1,7 +1,7 @@
-# SCOT pedestrian skin assets (archive scot_skins_v1.tar.gz): sources and licences
+# SCOT pedestrian skin assets (archive scot_skins_v2.tar.gz): sources and licences
 
 This archive holds the Gazebo pedestrian models used in the SCOT experiments (`models/<entity>/`, installed by
-`harness/arena/scot/skins/install_skins.sh`). Each model keeps the licence of its source mesh:
+`harness/arena/skins/install_skins.sh`). Each model keeps the licence of its source mesh:
 
 | models | source | licence | attribution |
 |---|---|---|---|
@@ -14,7 +14,8 @@ Attribution for the SCOT-generated files (CC-BY-4.0): when you use or redistribu
 README for the citation).
 
 The HuNavSim and Luca meshes in this archive are modified: clothing textures contrast-enhanced and patterned, an emissive term added
-to every material (tools/build_skins.py --hc --brighten), and for the Luca models the root joint rotated.
+to every material (tools/build_skins.py --hc --brighten), and for the Luca models the root joint rotated and the joints that never move in the walking
+animation removed (tools/dae_prune.py; vertex positions change by less than 1 mm).
 
 Not in this archive: the meshes of scot_man_blue, scot_man_green, scot_man_red, scot_man_green_s5, scot_man_red_s5 and the walking
 animation scot_anim_walk_man. They derive from osrf/gazebo_models (actor), which asserts no licence, so they are not redistributed.
