@@ -39,7 +39,7 @@ def script(monkeypatch):
         return tf_msg(st.to_sec(), 1.0, 0.0, 0.0)
 
     class Buffer:
-        def __init__(self, cache_time=None): pass
+        def __init__(self, cache_time=None, debug=True): pass   # the signature of tf2_ros.Buffer
         def set_transform(self, tr, who): pass
         def set_transform_static(self, tr, who): pass
         def lookup_transform(self, target, source, st): return lookup(target, source, st)
