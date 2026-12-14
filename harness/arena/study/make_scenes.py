@@ -3,7 +3,7 @@
 
   $SCOT_PY make_scenes.py --all --out DIR [--jobs N] [--timeout S] [--check]
   $SCOT_PY make_scenes.py --cell A4-M1I7c,base-M1I1lowS1 --out DIR [--seeds 5,6] [--check]
-  $SCOT_PY make_scenes.py --args [--cell KEY] [--scene-root /scripts/scenes/fb]     # per-scene arena_scot_run.sh arguments, no build
+  $SCOT_PY make_scenes.py --args (--all | --cell KEY) [--scene-root /scripts/scenes/fb]     # per-scene arena_scot_run.sh arguments, no build
 
 The bytes of a scene depend on the numpy major version (measured: 12 of the 118 base scenes and 19 of the 22 B scenes change between numpy 1.x
 and 2.x). Each profile therefore names the numpy major its scenes are built with (fb_cells.yaml `numpy_major`): the extended cells (A, B, C) are built

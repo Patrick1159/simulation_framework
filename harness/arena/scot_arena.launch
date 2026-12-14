@@ -24,7 +24,7 @@
   <arg name="max_obstacles"/>
   <arg name="v_max"/>
   <arg name="r_robot"/>      <!-- THE robot disc radius = settings.yaml robot_radius -->
-  <arg name="r_obstacle"/>   <!-- planner obstacle_radius (settings.yaml): used only for an exported obstacle without its own radius (<= 0) -->
+  <arg name="r_obstacle"/>   <!-- planner obstacle_radius (settings.yaml): + 0.1 m = the static channel's removal radius for an exported obstacle without its own radius (<= 0) -->
   <arg name="dt"/>           <!-- planner stage step (settings.yaml integrator_step); with r_ped, v_ped_max it fixes the adapter's stage margin delta (scot_bridge.chord_margin) -->
   <arg name="r_ped"/>        <!-- pedestrian radius of the collision criterion (smallest of the scene yaml) -->
   <arg name="v_ped_max"/>    <!-- largest scripted pedestrian speed (scene generator SPEED_PERSON / SPEED_RANGE) -->

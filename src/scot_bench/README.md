@@ -1,7 +1,7 @@
 # scot_bench
 
 Scene, evaluation and metric modules of the closed-loop harness (ROS-free core, Python 3.8+; numpy, scipy, pyyaml).
-Run from `src/scot_bench/src` (or `pip install -e .`); pytest: `python -m pytest tests`.
+Import from `src/scot_bench/src` (or `pip install -e .`); tests: `python3 -m pytest src/scot_bench/tests` from the repository root (some of them read the scene set and maps under `harness/arena`).
 
 | Module | Purpose |
 |---|---|

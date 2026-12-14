@@ -20,7 +20,7 @@ with `cmd.txt` (exact command, tree shas, dirty state) and `run.log` in its run 
 | What | Command (host) | Reference |
 |---|---|---|
 | one episode | `arena_launch.sh scot <run-id> <arena_scot_run.sh args>` | `arena_launch.sh`, `arena_scot_run.sh` |
-| a queue of episodes | `run_queue_arena_par.sh <tag> <queue-file>` (`SLOTS`, `FORMAL=1`, `POST=queue`, `CLEAN_RUN=1`) | `run_queue_arena_par.sh` |
+| a queue of episodes | `run_queue_arena_par.sh <tag> <queue-file>` (`SLOTS`, `FORMAL=1`, `POST=inline` or `queue`, `CLEAN_RUN=1` only with `POST=inline`) | `run_queue_arena_par.sh` |
 | the full-batch queue (387 scenes x arms, ablations) | `python3 study/make_queue.py [--arms gt,scot,dodt,fapp] [--ablation box\|norematch --tag T] > queue.txt` | section "Queue generator" |
 | metrics later / again | `post_queue.sh --once <run-id>`; `FORCE=1` recomputes | `post_queue.sh`, `process_run.sh` |
 | a command in the container | `arena_launch.sh job|xjob <run-id> <command>` | `arena_launch.sh` |
@@ -64,7 +64,7 @@ appearance venv `APPFEAT_VENV` mounted at `/venvs`, and a GPU or CPU torch). Swi
 (default: on when the scene is under `scenes/fb`), `EXTRAS=1` (every run), `EXTRAS=0`; the container does not inherit host env, so write
 `EXTRAS=1 bash /scripts/process_run.sh /runs/<id>` as the job command to force it. A run whose metrics already exist still gets its missing extras
 (`FORCE=1` recomputes them). A failed step leaves its file missing and prints `WARNING: extras/<file> missing ... keep the bag`; extras need `raw.bag`
-and `csv/`, so they come before `CLEAN_RUN=1` deletes the bag (the cleanup does not check the extras: check the warning first).
+and `csv/`, so they come before `CLEAN_RUN=1` deletes the bag; a run with a missing extras output (`extras/INCOMPLETE`) keeps everything.
 `pytest extras/test_extras.py` covers the shell wiring and `batch/coverage.py`.
 
 Parallel runs: several containers run side by side (`SLOTS=N`, own ROS / Gazebo masters per container). N-up is not equivalent to 1-up

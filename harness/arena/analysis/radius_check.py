@@ -12,8 +12,8 @@ Sources (both read from raw.bag, only messages at/after the first /scot_arena/go
              mode-0 (x, y). Includes tentative tracks that the adapter may not export.
 GT: /pedsim_simulator/simulated_agents (ped<N> -> id N), positions linearly interpolated to the sample time; kind from scene.yaml
 (pedestrians[].kind, default person). A sample is matched to the GT agent nearest to it if that distance is <= --match-dist (0.5 m).
-Output per (front end, source, kind): n samples, n distinct track ids, median, p5, p95 of the radius. Alarm (stated before
-the runs): for kind person, median outside [0.20, 0.40] m or p95 > 0.60 m prints ALARM (nothing is tuned because of it).
+Output per (front end, source, kind): n samples, n distinct track ids, median, p5, p95 of the radius. Alarm rule:
+for kind person, median outside [0.20, 0.40] m or p95 > 0.60 m prints ALARM (nothing is tuned because of it).
 """
 import argparse
 import json
