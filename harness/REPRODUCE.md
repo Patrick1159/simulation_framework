@@ -34,7 +34,7 @@ bash harness/arena/batch/mini_batch.sh                 # 1 scene x 5 front ends,
 |---|---|---|---|
 | this repository | `$SF` | release commit | harness, planner (T-MPC), bridges, ground-truth front end, track messages (`frontend_msgs`), baselines wiring (`src/bf_baselines`, `pointcloud_generator`) |
 | SCOT | `$SCOT_TREE` (default `$SCOT_ROOT/SCOT`) | `harness/trees.lock` (line `scot`) | the method: SCOT front end (package `umap`, segmentation-first tracker with re-match; its parameters are the launch defaults of `umap/launch/arena.launch`) and the static channel (package `scot_static`, node `umap_extract`) |
-| third-party | `$SF/src/{FAPP,onboard_detector}` | `third_party_state/README.md` | FAPP, DODT and DODT-L (onboard_detector), with the recorded patches |
+| third-party | `$SF/src/{FAPP,onboard_detector,roadmap}` | `third_party_state/README.md` | FAPP, DODT and DODT-L (onboard_detector), with the recorded patches; `roadmap`, a dependency of the planner packages |
 | Arena-Rosnav 3.0 and 13 sibling repos | `$ARENA_WS/src` | `harness/arena/arena_pinned.repos` | simulator, task generator, worlds |
 
 `harness/fetch_trees.sh` checks out the SCOT tree and then runs `harness/docker/fetch_third_party.sh`, which clones the third-party repos at

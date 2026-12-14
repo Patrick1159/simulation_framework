@@ -13,7 +13,7 @@ CFG=${SCOT_ENV:-$H/scot.env}; [ -f "$CFG" ] || { echo "missing $CFG (cp $H/scot.
 SCOT_TREE=${SCOT_TREE:?SCOT_TREE (scot.env)}
 export SF OVERLAY SCOT_TREE RUNS_DIR ARENA_WS ARENA_ROOT IMG SCOT_ENV=$CFG
 L=$H/arena/arena_launch.sh; T=$(date +%Y%m%d-%H%M%S); mkdir -p "$RUNS_DIR" "$OVERLAY"
-[ -d "$SCOT_TREE/src/umap" ] && [ -d "$SCOT_TREE/src/scot_static" ] && [ -d "$SF/src/onboard_detector" ] || { echo "run harness/fetch_trees.sh first (SCOT_TREE=$SCOT_TREE)" >&2; exit 2; }
+[ -d "$SCOT_TREE/src/umap" ] && [ -d "$SCOT_TREE/src/scot_static" ] && [ -d "$SF/src/onboard_detector" ] && [ -d "$SF/src/roadmap" ] || { echo "run harness/fetch_trees.sh first (SCOT_TREE=$SCOT_TREE)" >&2; exit 2; }
 SF=$SF SCOT_TREE=$SCOT_TREE OV=$OVERLAY bash "$H/arena/link_overlay.sh" >/dev/null
 FG=1 bash "$L" job "build-solver-$T" "WS=$SF BUILD=0 bash /docker/select_planner.sh tmpc"
 FG=1 bash "$L" job "build-overlay-$T" "cd /scot_ws && bash /scripts/build_overlay.sh"

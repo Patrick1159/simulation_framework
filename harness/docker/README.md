@@ -10,7 +10,7 @@ at run time.
 |---|---|
 | `Dockerfile` | `scot:noetic`: ROS Noetic desktop-full, Gazebo 11, acados (`/opt/acados`), the perception env (`$SCOT_PY`: torch, FastSAM dependencies) and the planner env (`$MPC_PY`) |
 | `lock/` | package locks of the image's Python envs and its `dpkg` list |
-| `fetch_third_party.sh` | clones the third-party repos (onboard_detector, FAPP) at the commits of `third_party_state/` and applies the patches there |
+| `fetch_third_party.sh` | clones the third-party repos (onboard_detector, FAPP, roadmap) at the commits of `third_party_state/` and applies the patches there |
 | `select_planner.sh tmpc` | in the container: generates the T-MPC solver (`WS=<tree> BUILD=0` = generate only, as `../build_overlays.sh` does) |
 | `check_runs.py <dir>` | verdict per run from `planning_metrics.json` (`VALID` or the `invalid_reasons`) |
 
