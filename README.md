@@ -32,8 +32,9 @@ Third-party repositories that are not vendored (onboard_detector, FAPP, pedestri
 
 ## License
 
-The framework's own code (`harness/`, `src/mpc_nav`, `src/scot_bench`, `src/bf_baselines`, `src/frontend_msgs`) is released under the
-Apache License 2.0 (`LICENSE`). The vendored packages keep their own terms:
+Copyright 2026 The SCOT Authors. The framework's own code (`harness/`, `src/mpc_nav`, `src/scot_bench`, `src/bf_baselines`,
+`src/frontend_msgs`) is released under the Apache License 2.0 (`LICENSE`). The vendored packages keep their own terms; where a vendored
+manifest names no license, the license file of its package applies:
 
 | Path | License | Stated in |
 |---|---|---|
@@ -47,3 +48,8 @@ Apache License 2.0 (`LICENSE`). The vendored packages keep their own terms:
 Software that the build fetches and does not ship here has its own licenses, among them Arena-Rosnav (MIT), onboard_detector (MIT),
 FAPP (MIT), acados (BSD-2-Clause), DINOv2 (Apache-2.0) and FastSAM (AGPL-3.0). The pedestrian skins are listed with source and license
 in `harness/arena/skins/LICENSES_ASSETS.md`.
+
+The overlay that the build produces contains the SCOT method, and the Docker image `scot:noetic` contains a FastSAM checkout. SCOT's
+tracker binaries include GPL code and its segmentation node imports FastSAM (AGPL-3.0), so distributing the built overlay, alone or
+together with the image, is subject to the conditions in the "License" section of the SCOT repository's README; distributing the image
+is subject to the licenses of what it installs.
