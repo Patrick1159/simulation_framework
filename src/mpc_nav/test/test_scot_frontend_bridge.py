@@ -1,3 +1,4 @@
+import math
 import os
 import sys
 from types import SimpleNamespace as NS
@@ -17,7 +18,7 @@ def detail(conf=1.0, dims=(0.5, 1.7, 0.3), pos=(1.0, 2.0, 0.9), vel=(0.1, -0.2, 
 def test_fields_confirmed():
     f = b.detail_to_fields(detail())
     assert f["id"] == 7 and f["status"] == b.STATUS_CONFIRMED and f["mover"] and f["existence"] == 1.0
-    assert f["radius"] == pytest.approx(0.25) and f["height"] == pytest.approx(1.7) and f["z"] == pytest.approx(0.9)
+    assert f["radius"] == pytest.approx(0.2915, abs=1e-4) and f["height"] == pytest.approx(1.7) and f["z"] == pytest.approx(0.9)
     assert f["x"] == [1.0, 2.0, 0.1, -0.2] and f["last_update"] == 5.0
     assert [f["P"][i] for i in (0, 5, 10, 15)] == [0.01, 0.02, 0.3, 0.4] and sum(f["P"]) == pytest.approx(0.73)
 
@@ -26,9 +27,10 @@ def test_candidate_is_tentative():
     assert b.detail_to_fields(detail(conf=0.5))["status"] == b.STATUS_TENTATIVE
 
 
-def test_radius_uses_horizontal_extents_x_and_z_not_y():
-    assert b.detail_to_fields(detail(dims=(0.4, 1.8, 0.9)))["radius"] == pytest.approx(0.45)   # depth extent larger than width
-    assert b.detail_to_fields(detail(dims=(0.2, 3.0, 0.2)))["radius"] == pytest.approx(0.1)    # tall thin: height is ignored
+def test_radius_is_the_enclosing_circle_of_the_horizontal_extents_x_and_z():
+    assert b.detail_to_fields(detail(dims=(0.3, 1.8, 0.4)))["radius"] == pytest.approx(0.25)   # half the diagonal of 0.3 x 0.4 = 0.5 / 2
+    assert b.detail_to_fields(detail(dims=(0.6, 1.8, 0.0)))["radius"] == pytest.approx(0.3)    # no depth extent: half the width
+    assert b.detail_to_fields(detail(dims=(0.2, 3.0, 0.2)))["radius"] == pytest.approx(0.1 * math.sqrt(2))   # tall thin: height is ignored
 
 
 def test_nonfinite_values_are_sanitised():
