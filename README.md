@@ -40,6 +40,7 @@ vendored packages keep their own terms; where a vendored manifest names no licen
 |---|---|---|
 | `src/mpc_planner`, `src/guidance_planner`, `src/ros_tools` | Apache-2.0 | their `LICENSE` files |
 | `src/ros_tools/include/third_party/tkspline.h` (cubic spline, T. Kluge; implemented in `src/ros_tools/src/third_party/tkspline.cpp`) | GPL-2.0-or-later | header of the `.h` file |
+| `src/ros_tools/include/third_party/clothoid.h`, `src/ros_tools/src/third_party/clothoid.cpp` (clothoid fitting, E. Bertolazzi) | BSD-2-Clause | file headers |
 | `src/DecompUtil` | BSD-3-Clause | its `LICENSE` |
 | `src/asr_rapidxml` | BSD-3-Clause (package), MIT (RapidXml) | `License.txt`, `licenses/third_party_licenses.txt` |
 | `src/catkin_simple` | BSD | its `package.xml` |
