@@ -5,8 +5,11 @@
 #                         pose (src/bf_baselines/config/realbag_floor_calib.yaml): multi_3_occlusion (dev bag), multi_2, occlusion, pure_transverse_1
 #   --rate <r>            rosbag play rate; default scot 0.04, baselines 0.25
 # SCOT arm (scot_replay.sh; launch = the SCOT tree's realbag.launch with its defaults):
-#   --params <yaml>       rosparam load before the launch (node private params, e.g. segfirst_node: {v_min: 2}); repeatable, loaded in order
-#   --scot-arg K:=V        extra launch argument (EXTRA_LARGS); repeatable
+#   --params <yaml>       rosparam load before the launch (node private params, e.g. segfirst_node: {v_min: 2}); repeatable, loaded in order.
+#                         The file must lie inside this repository (a relative path is relative to harness/realbag): only the trees have
+#                         the same path on the host and in the container
+#                         (the box-tracker ablation: segfirst_node: {tracker: box, box_vel: kf})
+#   --scot-arg K:=V        extra argument of the SCOT tree's realbag.launch (EXTRA_LARGS); repeatable. roslaunch ignores a name the launch does not declare
 # Baseline arms (bf_replay.sh, one pass = one arm; launch = src/bf_baselines/launch/{dodt,fapp}_realbag.launch):
 #   --extra <yaml|none>   dodt/dodtl: the DODT override (BF_DODT_EXTRA), default config/dodt.yaml (dodt) or config/dodtl.yaml (dodtl);
 #                         fapp: the mot_mapping override (BF_MAP_EXTRA), default config/fapp_map.yaml. It REPLACES the default:
