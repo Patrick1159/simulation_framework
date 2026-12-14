@@ -87,7 +87,7 @@ class PedSpec:
     trajectory: Dict[str, Any]
     radius: float = 0.25  # [m] disc radius used for overlap / occlusion / clearance
     kind: str = "person"
-    model: Optional[str] = None            # non-person: "prim" or an SDF path (None = prim)
+    model: Optional[str] = None            # non-person: "prim" or an SDF path
     size: Optional[List[float]] = None     # non-person: [sx, sy, h] [m]
     color: Optional[List[float]] = None    # non-person prim: rgba
 
@@ -191,8 +191,6 @@ def scenario_from_dict(d: Dict[str, Any]) -> Scenario:
                 if len(color) != 4 or any(not 0.0 <= float(v) <= 1.0 for v in color):
                     raise ScenarioError("pedestrian %d: color must be rgba in [0, 1]" % pid)
                 color = [float(v) for v in color]
-            if model == "prim" and "model" not in p:
-                model = None      # absent stays absent (round trip); None means prim
         radius = float(p["radius"]) if "radius" in p else default_radius(kind, size)
         scn.pedestrians.append(PedSpec(id=pid, skin=str(p.get("skin", "")), trajectory=traj, radius=radius,
                                        kind=kind, model=model, size=size, color=color))

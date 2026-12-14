@@ -1,4 +1,4 @@
-"""Scripted non-human agents (scene type I10): schema, trajectories, validator, occlusion rule, unchanged default serialisation."""
+"""Scripted non-human agents (scene type I10): schema, trajectories, validator, occlusion rule."""
 import glob
 import os
 
@@ -28,11 +28,11 @@ def mixed_scene():
     }
 
 
-def test_mixed_round_trip():
+def test_mixed_scene_loads():
     scn = scenario_from_dict(mixed_scene())
     p_person, p_box = scn.pedestrians
     assert p_person.is_person and p_person.radius == 0.25 and p_person.size is None
-    assert p_box.kind == "box" and p_box.size == [0.4, 0.4, 0.3] and p_box.model is None
+    assert p_box.kind == "box" and p_box.size == [0.4, 0.4, 0.3] and p_box.model == "prim"
     assert p_box.radius == pytest.approx(0.5 * np.hypot(0.4, 0.4)) == pytest.approx(default_radius("box", [0.4, 0.4, 0.3]))
     assert p_box.color == [0.8, 0.2, 0.2, 1.0] and p_person.kind == "person" and p_person.model is None and p_person.color is None
     again = scenario_from_dict(yaml.safe_load(yaml.safe_dump(mixed_scene())))             # the same scene through a yaml file
