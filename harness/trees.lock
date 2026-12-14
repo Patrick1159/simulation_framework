@@ -6,4 +6,4 @@
 # crop_mode:=maskfill_letterbox for scot, and `--scot-arg K:=V` overrides (ablation row 1 = --scot-arg segfirst_tracker:=box, no own tree).
 # Past runs (until 2026-12-03) used the DOA repository instead: v2 umap f75c233e (submodule src/DOA), SCOT front end 16e1fbe1 (paper/scot-frontend),
 # ablation row 1 2d743bba (paper/ablation-row1-boxtrack); their cmd.txt records those shas (see git history of this file).
-scot  https://github.com/Patrick1159/SCOT.git  53a107bee2bdff5879992b0aa016031e7ce083ed  SCOT method: front end (umap) + static channel (scot_static)
+scot  https://github.com/Patrick1159/SCOT.git  ec03f1ef1f013df1c2c7acacb5c355480a23b69a  SCOT method: front end (umap) + static channel (scot_static)
