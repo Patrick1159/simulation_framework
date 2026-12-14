@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""cmd_vel safety gate for the SCOT v2 pipeline.
+"""cmd_vel safety gate for the closed loop.
 
 planner -> ~input_topic -> [gate] -> ~output_topic -> robot.
 Forwards the planner command only while /scot/perception_ok was received

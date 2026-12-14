@@ -12,7 +12,7 @@ camera_extrinsic.json) and read_bag (below), and writes
                          records what was actually left. Per kind (scene `pedestrians[].kind`; "ped" = every scripted agent): `agent_kind`,
                          `collision_events_by_kind`, `min_clearance_by_kind_m`. Also `encounter_happened` / `encounter_detail` (below) and
                          `difficulty` (summary of difficulty.json, only with --difficulty), and the run's records the script does not compute itself
-                         (stamp_run_info: rtf, map, world_file, lighting, world_info, map_check, frontend, frontend_variant, pilot, ref_path_astar).
+                         (stamp_run_info: rtf, map, world_file, lighting, world_info, map_check, frontend, frontend_variant, ref_path_astar).
   tracking_metrics.json  on the VISIBLE GT (FOV, axial depth, not occluded): `mot_all_published` (MOTA/IDF1/IDSW over every published track,
                          incl. TENTATIVE), `detection_rate_by_kind` {all_published, confirmed_only (CONFIRMED + COASTING)}, `visible_gt_by_kind`,
                          `gt_to_track_frame_counts`, `n_visible_gt_samples`, labeller `labels` / `events`, and `latency_chain` per GT pedestrian
@@ -329,7 +329,7 @@ def load_yaml(path, _parsed={}):
 def write_planning_metrics(R, pm):
     """planning_metrics.json = the metrics + the run's own records (files arena_scot_run.sh wrote into the run dir), which the metrics do not compute: rtf,
     map / world_file / lighting / world_info, map_check, frontend (the run flag), frontend_variant (gt | scot | scot_norematch | dodt | dodt_l | fapp),
-    pilot (scene.yaml pilot: block), ref_path_astar (the pre-computed A* path on the known static map). A record that cannot be read is a warning, its key stays absent."""
+    ref_path_astar (the pre-computed A* path on the known static map). A record that cannot be read is a warning, its key stays absent."""
     pm = jsonable(pm)
     js = lambda f: json.load(open(os.path.join(R, f)))
     txt = lambda f: open(os.path.join(R, f)).read().strip()
@@ -341,7 +341,6 @@ def write_planning_metrics(R, pm):
     astar = ("length_m", "straight_m", "min_clearance_m", "plan_ms", "n_expanded", "start_moved_m", "goal_moved_m", "n_clutter_polygons", "smooth_sigma_m")
     for key, f, get in (("rtf", "rtf.json", js), ("world_info", "world_info.json", world), ("map_check", "map_check.json", js), ("frontend", "frontend.txt", txt),
                         ("frontend_variant", "frontend_variant.txt", txt),
-                        ("pilot", "scene.yaml", lambda f: (load_yaml(os.path.join(R, f)) or {}).get("pilot")),
                         ("ref_path_astar", "ref_path_astar.json", lambda f: {k: js(f).get(k) for k in astar})):
         try:
             pm[key] = get(f)

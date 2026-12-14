@@ -26,7 +26,7 @@ Non-human agents (scene type I10): a ``pedestrians[]`` entry may carry ``kind`` 
 string without whitespace), and for a non-person ``size: [sx, sy, h]`` (required, metres), ``model`` (``prim`` = one box of ``size``, default; or the path
 of an SDF file), ``color`` (rgba, prim only). Its trajectory (waypoints / crossing / timed), clock, validator rules and GT export are those of a
 pedestrian; its ``radius`` defaults to half the footprint diagonal (:func:`default_radius`) instead of 0.25 m and ``size[2]`` is its height for the
-occlusion rule (:attr:`PedSpec.occludes`). A scene without these keys serialises exactly as before.
+occlusion rule (:attr:`PedSpec.occludes`). A scene without these keys serialises without them.
 
 A pedestrian pair that crosses shares one entry of ``crossings`` (the primitive):
 
@@ -79,12 +79,12 @@ class CameraSpec:
     # Defaults are placeholders; override from the sim camera config.
     # min_depth / max_depth: sensing range as AXIAL depth z (distance along the optical axis), as the
     # depth camera clips and as the detector's max_dist limits (NOT a Euclidean range). The scene yaml
-    # keys were called min_range / max_range before 2026-11-07 (same values); both are read, both written.
+    # keys min_range / max_range are aliases (same values); both are read, both written.
     h_fov_deg: float = 87.0
     min_depth: float = 0.3
     max_depth: float = 8.0
 
-    min_range = property(lambda self: self.min_depth)   # legacy attribute names
+    min_range = property(lambda self: self.min_depth)   # alias attribute names
     max_range = property(lambda self: self.max_depth)
 
 
@@ -163,7 +163,7 @@ class Scenario:
                       "radius": float(self.robot.radius)},
             "camera": {"h_fov_deg": self.camera.h_fov_deg, "min_depth": self.camera.min_depth,
                        "max_depth": self.camera.max_depth,
-                       # legacy keys (same values) for readers older than 2026-11-07
+                       # alias keys (same values)
                        "min_range": self.camera.min_depth, "max_range": self.camera.max_depth},
             "limits": {"v_max": self.limits.v_max, "a_max": self.limits.a_max},
             "map_bounds": None if self.map_bounds is None else list(self.map_bounds),
@@ -178,7 +178,7 @@ class Scenario:
 
 
 def _ped_dict(p: PedSpec) -> Dict[str, Any]:
-    """One pedestrians[] entry. A person serialises exactly as before 2026-11-21 (no kind/model/size/color keys)."""
+    """One pedestrians[] entry. A person serialises without kind/model/size/color keys."""
     d = {"id": int(p.id), "skin": p.skin, "radius": float(p.radius)}
     if not p.is_person:
         d["kind"] = p.kind

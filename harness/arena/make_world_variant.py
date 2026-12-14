@@ -11,7 +11,7 @@ The variant dir `<root>/scot_<world>__<preset>/` holds
 
 --world: an Arena world name (dir under --root with worlds/<name>.world), an Arena-style world dir path (contains worlds/*.world), or a path to a
 single .world file (then --map names the world dir whose models/ are used).
-Presets (see the table in docker/arena/README.md, "Maps, worlds, lighting"):
+Presets (see the table in harness/arena/README.md, "Maps, worlds, lighting"):
   arena_default  the world exactly as shipped (no copy; world_file = the original name; EXCEPT arena_rooms1: copy with a repaired models path)
   dark           ambient 0 0 0, shadows off, directional sun kept (this IS the shipped map_empty look; for other worlds it darkens them)
   lit            ambient 0.4, directional sun diffuse 0.8 kept/added, shadows OFF

@@ -21,8 +21,11 @@ model weights, and a mini batch that reruns episodes of the paper's batch with a
 | `src/scot_bench` | metrics, labeller, difficulty measures, scene library (ROS-free Python) |
 | `src/bf_baselines` | DODT / DODT-L / FAPP baselines (live front ends and real-bag runs) |
 | `src/mpc_planner`, `src/guidance_planner`, `src/roadmap`, `src/ros_tools`, `src/DecompUtil` | T-MPC planner and its dependencies |
-| `src/frontend_msgs`, `src/pointcloud_generator` | the track messages every front end publishes; FAPP's point-cloud processor |
+| `src/frontend_msgs`, `src/pointcloud_generator` | the track messages every front end publishes; the point-cloud processor in front of FAPP (third-party, MIT) |
 | `harness/trees.lock` | the one external tree: the SCOT repository (the method: front end `umap`, static channel `scot_static`) at a pinned commit, checked out at `SCOT_TREE` and built into the same overlay |
+
+Names: `bf_` marks the baseline front ends (DODT, DODT-L, FAPP) and their files; `fb` is the scene set of the paper's full batch
+(`harness/arena/scenes/fb`).
 
 Third-party repositories that are not vendored (onboard_detector, FAPP, pedestrian simulator, ...) are fetched by
 `harness/docker/fetch_third_party.sh`; their commits and local patches are in `third_party_state/`.

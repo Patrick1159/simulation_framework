@@ -115,7 +115,7 @@ def scene_world(raw, scn, base_world, out_dir, entities, skin_table, skins_csv):
             person = "kind" not in p
             h = skin_table.get(p.get("skin", "")) if person else None
             w.writerow([i, p.get("kind", "person"), p.get("skin", ""), sdf_used.get(i, ""), p.get("radius", ""), h if h is not None else "",
-                        st.get("skin_mode", ""), (raw.get("pilot") or {}).get("variant", st.get("variant", ""))])
+                        st.get("skin_mode", ""), st.get("variant", "")])
     return world, [m[0] for m in models]
 
 

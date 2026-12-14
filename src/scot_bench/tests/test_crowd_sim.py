@@ -1,4 +1,4 @@
-"""crowd_sim (scenes round WP-E): offline social-force crowd background replayed open loop."""
+"""crowd_sim: offline social-force crowd background replayed open loop."""
 import numpy as np
 import pytest
 import yaml

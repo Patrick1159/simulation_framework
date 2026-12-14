@@ -3,13 +3,12 @@
 
   python3 make_queue.py [--cell KEY,...] [--seeds 5,6] [--arms gt,scot,dodt,fapp] [--date 20261130] [--prefix fb] [--ablation box|norematch --tag nopt] > queue.txt
 
-Replaces .planning/2026-11-30-fullbatch/make_queue_fb.py (omen scratch/fb/make_queue_fb.py). That script found scenes in the build directories on omen;
-the scene set is now scenes/fb described by fb_cells.yaml (make_scenes.py), so the cells, seeds and per-scene arguments come from there. Order is the
-old one: cells sorted by (family, matrix cell [+ _id]), then seed rank round-robin over the cells (rank 0 of every cell, then rank 1, ...), so a
+The cells, seeds and per-scene arguments come from scenes/fb as described by fb_cells.yaml (make_scenes.py). Order:
+cells sorted by (family, matrix cell [+ _id]), then seed rank round-robin over the cells (rank 0 of every cell, then rank 1, ...), so a
 partial batch stays balanced; per scene the arms in --arms order.
 Line = "<prefix>-<cell key>-s<seed>-<arm>-<date> <run_args of make_scenes> --export-level det --ref-path astar --vref 1.2 --lighting lit <arm args> --no-process".
-Arm args: gt = "--frontend gt --rec-rgb" (the 11-29 rule); scot = "--frontend scot" with NO --scot-arg list (the parameters are the launch defaults of the
-SCOT tree; the old generator's 8-argument list is dropped); dodt / dodtl / fapp = "--frontend <arm>".
+Arm args: gt = "--frontend gt --rec-rgb"; scot = "--frontend scot" with no --scot-arg list (the parameters are the launch defaults of the
+SCOT tree); dodt / dodtl / fapp = "--frontend <arm>".
 Ablation rows (SCOT arm only, the other args = the batch SCOT; the id gets the row tag: <prefix>-<key>-s<seed>-<tag>-scot-<date>):
   --ablation box        row 1: --scot-arg segfirst_tracker:=box --scot-arg segfirst_box_vel:=kf  (extra switches: --scot-arg K:=V, repeatable; the
                         box-tracker parameters box_q / box_r / box_sigma_v0 will become launch defaults once tuned)
@@ -30,7 +29,7 @@ ABLATIONS = {"box": ("--frontend scot", ["segfirst_tracker:=box", "segfirst_box_
 
 
 def fam_cell(e):
-    """Sort key of the old generator: (family tag, matrix cell [+ '_id'])."""
+    """Sort key: (family tag, matrix cell [+ '_id'])."""
     return (e["key"].split("-")[0], e["cell"] + ("_id" if e.get("skin_mode") == "identical" else ""))
 
 
@@ -50,7 +49,7 @@ def lines(arms, date, prefix="fb", cell_keys=None, seeds=None, ablation=None, ta
             if ablation:
                 fe, sargs = ABLATIONS[ablation]
                 sargs = list(sargs) + list(extra_args)
-                a = fe + " --no-process" + "".join(" --scot-arg " + x for x in sargs)    # the order of the 12-02 ablation queues
+                a = fe + " --no-process" + "".join(" --scot-arg " + x for x in sargs)
                 out.append("%s-%s-%s-scot-%s %s %s %s" % (prefix, head, tag, date, rest, COMMON, a))
                 continue
             for arm in arms:

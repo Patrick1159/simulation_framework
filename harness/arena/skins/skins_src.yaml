@@ -1,11 +1,11 @@
 # skins_src.yaml: hand-written source of the pedestrian skin set (build_skins.py reads it and writes skin_table.yaml, the entity dirs and the asset tree).
 # Skin id in a scene yaml = arena_<entity>; entity dir = skins/<entity>/{sdf,yaml}. Mesh files live OUTSIDE git on the compute machine in
 # ~/SCOT/assets/skins/models/<entity>/meshes (see install_skins.sh, LICENSES_ASSETS.md).
-#   src       path under --incoming (assets_incoming/ on the laptop) or `man:` = Arena gazebo_models/actor/meshes (copied from omen)
+#   src       path under --incoming (the downloaded mesh sources) or `man:` = Arena gazebo_models/actor/meshes
 #   anim      walk_hunav | walk_man | self   (animation DAE; `self` = animation inside the skin DAE)
 #   clothing_texture: png whose mean colour is reported as the nominal colour (textured skins)
 #   model_height / animation_factor: PedsimGazeboActorPlugin parameters; null = computed (animation_factor = 1/stance_u from dae_gait.py,
-#       model_height = 2*(hips_h + ankle_to_sole 0.09)); a number overrides (calibrated on omen, see skins_report.md)
+#       model_height = 2*(hips_h + ankle_to_sole 0.09)); a number overrides (calibrated on rendered images)
 common:
   walk_hunav: {src: hunav_gazebo_wrapper/media/models/walk.dae, name: walk.dae}
   walk_man: {src: "man:ANIMATION_walking.dae", name: walk.dae}
@@ -25,6 +25,6 @@ skins:
   - {id: luca_female_visitor, entity: scot_luca_female_visitor, pool: true, model_height: 0.0, src: fuel_actors/Luca__FemaleVisitorWalk/content/meshes/FemaleVisitorWalk.dae, anim: self, clothing_texture: FemaleVisitor.png,       source: "Gazebo Fuel Luca/FemaleVisitorWalk v1.0 (fetched 2026-11-07)", licence: "CC-BY-4.0", attribution: "Wan Yi Seow (Open Robotics), Gazebo Fuel Luca/FemaleVisitorWalk"}
   - {id: luca_visitor_kid,    entity: scot_luca_visitor_kid,    pool: true, model_height: 0.0, src: fuel_actors/Luca__VisitorKidWalk/content/meshes/VisitorKidWalk.dae,     anim: self, clothing_texture: VisitorKid.png,         source: "Gazebo Fuel Luca/VisitorKidWalk v1.0 (fetched 2026-11-07)",    licence: "CC-BY-4.0", attribution: "Wan Yi Seow (Open Robotics), Gazebo Fuel Luca/VisitorKidWalk"}
   # similar-appearance partners: same mesh and animation as `recolour_of`; sweater and jeans colours (ambient AND diffuse) moved by skin_variants.find_variant (hue rotation at constant L*, C*) by the FILE CIEDE2000
-  # in target_dE (per material), chosen so that the RENDERED CIEDE2000 under `lit` is ~5 (calibration ladder: skins_report.md, probe skinprobe-20261122-p4); man_blue has no partner (its stock jeans colour 0.5 1.5 1.5 is out of range and renders red)
+  # in target_dE (per material), chosen so that the RENDERED CIEDE2000 under `lit` is ~5; man_blue has no partner (its stock jeans colour 0.5 1.5 1.5 is out of range and renders red)
   - {id: man_green_s5, entity: scot_man_green_s5, pool: false, recolour_of: man_green, materials: [sweater, jeans], target_dE: {sweater: 7.3, jeans: 6.7}, rendered_target_dE: 5.0, source: "recolour of man_green (skin_variants.py hue rotation; ambient AND diffuse set)", licence: "as man_green", attribution: ""}
   - {id: man_red_s5,   entity: scot_man_red_s5,   pool: false, recolour_of: man_red,   materials: [sweater, jeans], target_dE: {sweater: 15.5, jeans: 6.8}, rendered_target_dE: 5.0, source: "recolour of man_red (skin_variants.py hue rotation; ambient AND diffuse set)", licence: "as man_red", attribution: ""}

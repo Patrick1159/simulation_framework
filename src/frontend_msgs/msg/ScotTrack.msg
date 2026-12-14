@@ -1,4 +1,4 @@
-# One tracked obstacle (SCOT v2 interface). 1 mode unless the track is inside
+# One tracked obstacle. 1 mode unless the track is inside
 # an open ambiguity episode, then 1..K modes (one per kept joint hypothesis).
 int32 id
 uint8 STATUS_TENTATIVE=0

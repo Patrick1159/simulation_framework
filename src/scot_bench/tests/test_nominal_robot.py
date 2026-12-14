@@ -1,4 +1,4 @@
-"""Per-map nominal robot (scenes round WP-D): matrix key nominal_robot changes only the design-time robot (Nominal, duration), absent = old behaviour."""
+"""Per-map nominal robot: matrix key nominal_robot changes only the design-time robot (Nominal, duration), absent = the default robot."""
 import os
 import sys
 

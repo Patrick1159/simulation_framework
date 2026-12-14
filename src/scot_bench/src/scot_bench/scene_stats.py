@@ -1,4 +1,4 @@
-"""Nominal-robot scene statistics for the study scenes (scene matrix, plan scene_build_plan.md sec. 4.2-4.5, 6).
+"""Nominal-robot scene statistics for the study scenes (scene matrix).
 
 Everything here is a deterministic function of a scene (a :class:`~scot_bench.scenario.Scenario` plus the raw yaml dict for the ``design`` / ``study``
 blocks): no ROS, no map needed (map walls and tall objects are the scene's ``occluders``, the generator copies them there).
@@ -7,13 +7,13 @@ NOMINAL ROBOT: straight start -> goal, at rest until ``t_lag`` (0.75 s), then ``
 All pedestrian scripts are designed against this robot (design time = script time, GO = 0).
 
 * visibility: ``labeler.ped_visibility`` with the nominal camera, FOV 87 deg and axial depth 0.3-7 m (``STUDY_FOV``), static occluders only
-  (``occluding_ids=set()``: pedestrians do not hide each other here, plan D11).
+  (``occluding_ids=set()``: pedestrians do not hide each other here).
 * density level (D11): n(t) = number of persons (``kind: person``) visible at t; level = 1-s sustained peak = max_t min_{[t, t+1 s]} n(t).
 * occlusion pattern: per agent, the in-FOV samples are ``V`` (visible) or ``B`` (blocked). ``I4``: V run >= 0.5 s -> B run -> V run >= 0.5 s.
   ``I9``: the B run immediately before the first V sample (0 s when the agent is first seen already visible).
 * held pose (progress-trigger compatibility): an agent that has not started to move must be invisible from every nominal camera pose with route
   progress in [0, s_limit] and lateral offset in +-lat_tol (D17), not only from the start pose.
-* shift robustness (plan 4.4 constraint 3): each sync group is delayed or advanced by up to +-3 s independently; undesignated pairs must keep the
+* shift robustness: each sync group is delayed or advanced by up to +-3 s independently; undesignated pairs must keep the
   validator's gap (``PED_GAP_MARGIN``).
 """
 import math
@@ -49,7 +49,7 @@ class Nominal(object):
         self.cum = np.concatenate([[0.0], np.cumsum(self.seg_len)])
         self.L = float(self.cum[-1])
         self.p0 = self.pts[0].copy()
-        self.e = self.dirs[0].copy()                      # initial heading (legacy attribute)
+        self.e = self.dirs[0].copy()                      # initial heading
         self.n = np.array([-self.e[1], self.e[0]])
         self.yaw = float(math.atan2(self.e[1], self.e[0]))
         self.vref, self.t_lag = float(vref), float(t_lag)
@@ -131,7 +131,7 @@ def nominal_visibility(trajs: Dict[int, Trajectory], nom: Nominal, polys, fov: F
 
 def person_occlusion(trajs: Dict[int, Trajectory], nom: Nominal, polys, ids: Optional[Iterable[int]] = None, radius=0.25, fov: FovParams = STUDY_FOV,
                      t: Optional[np.ndarray] = None, min_run: float = 0.2, dt: float = DT, occluding_ids: Optional[Iterable[int]] = None) -> Dict[int, List[dict]]:
-    """Person-aware occlusion on the nominal path (plan M-D): per agent in ``ids`` the runs of consecutive samples in which it is in the nominal FOV, blocked, and
+    """Person-aware occlusion on the nominal path: per agent in ``ids`` the runs of consecutive samples in which it is in the nominal FOV, blocked, and
     at least one blocker is another agent (``ped:<id>`` in the labeler's ``by`` set). ``occluding_ids=None``: every agent in ``trajs`` hides the others (as the
     run-time labeler does); static polygons also count as blockers of the same samples, but a run needs a person among them.
     Returns {id: [{t0, t1, dur, by}]} with runs >= ``min_run`` s, ``by`` = ids of the persons that block during the run (sorted)."""
@@ -350,17 +350,14 @@ def shift_robust(trajs: Dict[int, Trajectory], groups: Dict[int, str], radius: D
                 bad.append({"ids": [a, b], "gap": d, "shifts": {g: dr[g] for g in (groups[a], groups[b])}})
     return {"ok": not bad, "worst_gap": float(worst) if np.isfinite(worst) else None, "n_draws": len(draws) - 1, "bad": bad[:5]}
 
-
-# ------------------------------------------------------------------------------------------------ coast times of the front ends and the occlusion bands
-# Source of every number (plan decision 5, coordinator 2026-11-21: bands derived from the front ends' coast / deletion times):
-#  DODT  0 s:  unmatched histories are dropped in the same frame (.planning/2026-11-06-n1-impl/baseline_failrate/ports/port_dodt.py:44-46, the port of
-#              trackingCB l.635-640 / boxAssociation; the C++ source itself is not on the laptop).
-#  FAPP  deletion when age - update_num > 20 (port_fapp.py:147, :277; PORT NOTES N6 :84-90). ``age`` grows by one per DETECTION of the frame for every
-#              tracker, so an unmatched tracker dies after 21 / n_det frames: n_det = 1 gives 21 frames = 1.4 s at the 15 Hz detector rate (port_dodt.py:57),
-#              n_det = 3 gives 7 frames = 0.47 s; in frames without detection nothing ages (never deleted).
-#  SCOT-v2 a track is deleted when its existence r < r_min = 0.05 or its larger position std > sigma_pos_max = 3.0 m (DOA/src/umap/config/scot_tracker.yaml:25-26,
-#              track_store.h:375). Under occlusion the miss update uses p_d_occluded = 0.05 (scot_tracker.yaml:103) and r decays by p_survive^dt (0.98 /s,
-#              :21; track_store.h:578, :1057-1060); the position std grows with sigma_a = 0.15 (:7). Own numerical integration (not a measurement; assumed frame
+# Source of the numbers (the bands are derived from the front ends' coast / deletion times):
+#  DODT  0 s:  unmatched track histories are dropped in the same frame (tracking callback, box association).
+#  FAPP  deletion when age - update_num > 20. ``age`` grows by one per DETECTION of the frame for every tracker, so an unmatched tracker
+#              dies after 21 / n_det frames: n_det = 1 gives 21 frames = 1.4 s at the 15 Hz detector rate, n_det = 3 gives 7 frames = 0.47 s;
+#              in frames without detection nothing ages (never deleted).
+#  SCOT  a track is deleted when its existence falls below 0.05 or its larger position std exceeds 3.0 m. A numerical integration of
+#              the occluded miss update (frame rates 15 / 30 Hz, initial existence 0.8-0.99, initial velocity std 0.1-0.3 m/s) gives a
+#              coast time of 2.8-7.9 s.
 #              rates 15 / 30 Hz, initial r 0.8-0.99, initial velocity std 0.1-0.3 m/s): r < r_min after 2.8-7.9 s, std > 3 m after 7.8-10.2 s, so the
 #              coast time is 2.8-7.9 s. Ambiguity episodes (t_episode_max 5 s, scot_tracker.yaml:52) can protect a track for longer: unmodelled.
 COAST_S = {"dodt": 0.0, "fapp_n1": 1.4, "fapp_n3": 0.47, "scot_min": 2.8, "scot_max": 7.9}

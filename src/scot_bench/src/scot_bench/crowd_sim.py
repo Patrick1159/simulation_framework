@@ -1,7 +1,7 @@
-"""Crowd background by an offline social-force simulation, replayed open loop (scenes round, WP-E).
+"""Crowd background by an offline social-force simulation, replayed open loop.
 
 Why. Independent scripted background walks cannot reach N = 12 / 16: every pair must keep the 0.35 m gap over the whole scene, and placement saturates at
-8-10 persons (wpA). User decision (Feishu 2026-11-26): the background crowd comes from an offline crowd simulation and is replayed open loop, as the
+8-10 persons. The background crowd comes from an offline crowd simulation and is replayed open loop, as the
 Arena simulator replays pedsim's social-force agents. The crowd does not react to the robot (paired comparison across front ends); the robot-start
 keep-out and every other scene rule are still checked.
 
@@ -45,9 +45,9 @@ Mechanism.
 
 New problems and the answer inside the method:
 * The social force gives no hard gap guarantee -> the effective radius (equilibrium beyond the limit) plus the post-check repair loop (5).
-* The crowd does not react to the robot -> unchanged user decision (open loop); the robot-start keep-out is still checked, the in-view level is a label.
+* The crowd does not react to the robot (open loop); the robot-start keep-out is still checked, the in-view level is a label.
 * The crowd may wander into the designed interaction -> scripted agents are hard obstacles for the crowd; the I7 level and person-occlusion statistics are
-  recomputed on the final scene by ``study_checks`` as before.
+  recomputed on the final scene by ``study_checks``.
 * All crowd persons share the scene clock, so the earliest crowd onset sets the group trigger s*; the designed core keeps its script time.
 """
 import math

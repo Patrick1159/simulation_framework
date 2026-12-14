@@ -1,7 +1,7 @@
 """Static layers of a scene: the `arena.clutter` schema, polygons, per-scene statistics and the reproducible random layout sampler.
 
 ROS-free (numpy, plus scipy only inside the connectivity check).  Shared by the scene node (spawn), arena_metrics (per-class clearance,
-detection), survivability (polygons) and the study scene generator.  Plan: .planning/2026-11-20-harness-speedup/scene_build_plan.md section 3.
+detection), survivability (polygons) and the study scene generator.
 
 Schema of one `arena.clutter` entry (scenario-local coordinates, world = local + arena.offset, exactly as the old list form):
 
@@ -126,7 +126,7 @@ def entry_to_yaml(e: Dict) -> Dict:
 
 
 def spawn_name(e: Dict) -> str:
-    """Gazebo model name of an entry: ``clutter_<n>`` for the list form (as before 2026-11-21), ``clutter_<id>`` for the dict form."""
+    """Gazebo model name of an entry: ``clutter_<n>`` for the list form, ``clutter_<id>`` for the dict form."""
     if e.get("form") == "list" or str(e["id"]).startswith("clutter_"):
         return str(e["id"])
     return "clutter_%s" % e["id"]
@@ -201,7 +201,7 @@ def _static_clear(pts, map_clear: Optional[Callable], fixed_polys: Sequence[np.n
 # ----------------------------------------------------------------------------- per-scene statistics
 def layout_stats(arena: Optional[Dict], off=(0.0, 0.0), occ_map=None, route: Optional[Sequence] = None, half_width: float = 3.0,
                  fixed_polys: Sequence[np.ndarray] = (), robot_radius: float = 0.25, res: float = 0.05) -> Dict:
-    """Per-scene static report (plan 3.3).  `occ_map`: anything with ``signed_clearance(xy)`` and ``bounds()`` (map_check.OccMap, survivability.OccGrid);
+    """Per-scene static report.  `occ_map`: anything with ``signed_clearance(xy)`` and ``bounds()`` (map_check.OccMap, survivability.OccGrid);
     `route` = [start_xy, goal_xy] (world) defines the operating region (band of +-half_width across the segment, along its length); `fixed_polys` = extra structure
     polygons (world).  Keys: counts (per class, role, total), coverage_region / coverage_map (area of the union of the object footprints over the
     free area, the free area being map-free cells not inside `fixed_polys`), min_gap_objects_m (min distance between two objects), min_gap_wall_m
@@ -275,7 +275,7 @@ def layout_stats(arena: Optional[Dict], off=(0.0, 0.0), occ_map=None, route: Opt
     return out
 
 
-# ----------------------------------------------------------------------------- reproducible random layout (plan 3.2)
+# ----------------------------------------------------------------------------- reproducible random layout
 def layout_rng(master_seed: int, cell_id: str, seed: int) -> np.random.Generator:
     """RNG stream of the static layer, separate from the pedestrian stream: default_rng([master_seed, crc32(cell_id), seed, crc32('static')])."""
     return np.random.default_rng([int(master_seed), zlib.crc32(cell_id.encode()), int(seed), zlib.crc32(b"static")])
@@ -360,7 +360,7 @@ def sample_layout(rng, route: Sequence, counts: Dict[str, int], map_clear: Optio
                   avoid_paths: Sequence[np.ndarray] = (), path_clear: float = 0.45, reach: Sequence = (), robot_radius: float = 0.25,
                   conn_margin: float = 0.05, accept: Optional[Callable[[List[Dict]], bool]] = None, tries_per_object: int = 400,
                   max_layout_attempts: int = 200, role_of_class: Optional[Dict[str, str]] = None) -> Tuple[List[Dict], Dict]:
-    """One random static layout per call (plan 3.2).  Returns (entries, log): normalised dict entries (ids ``<id_prefix>_<cls><nn>``) and the
+    """One random static layout per call.  Returns (entries, log): normalised dict entries (ids ``<id_prefix>_<cls><nn>``) and the
     rejection counts by reason (summed over the attempts).  Never returns fewer objects than `counts`: raises LayoutError instead.
 
     route = [start_xy, goal_xy] (world/scenario coordinates, the same frame as map_clear / polygons).  counts = objects per class to place IN

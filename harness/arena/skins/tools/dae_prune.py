@@ -2,7 +2,7 @@
 """dae_prune.py IN.dae OUT.dae: remove the joints of a COLLADA actor that never move; every pose stays the same within MAX_DEV.
 
 Gazebo builds one link with collision and debug visuals per skeleton joint of every actor, in the physics world and again in the
-camera's scene, so an actor's load and first-render time grow with its joint count (measured on omen, 12 actors: 49 -> 19 joints
+camera's scene, so an actor's load and first-render time grow with its joint count (measured, 12 actors: 49 -> 19 joints
 = 1.1 s less from server start to first camera frame). A joint whose animation channel is constant, like all its descendants
 (the fingers of a walking pedestrian), only carries a fixed offset from its nearest moving ancestor K: with L = the product of
 the constant local transforms from K down to the joint, its skinning matrix is world_K(t) * L * IBM_joint. Its weights go to K,

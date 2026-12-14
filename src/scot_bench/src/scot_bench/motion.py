@@ -1,4 +1,4 @@
-"""Smooth pedestrian paths and speed programs (motion library, task 2 of spec_motion_library.md).
+"""Smooth pedestrian paths and speed programs (motion library).
 
 A pedestrian = ROUTE (polyline on free space) x SPEED PROGRAM x SCHEDULE (start time). This module turns a polyline into a C1 path (arcs at turns)
 and a speed program (accelerate / cruise / turn-slow / decelerate / dwell) with cubic (smoothstep) speed transitions, and samples both on the scene

@@ -1,4 +1,4 @@
-# pip freeze / dpkg list read from image scot-arena:noetic (ID sha256:428c8a7b87a0, built 2026-11-07 on omen) on 2026-12-01. Record of what is installed, not hand-edited.
+# pip freeze / dpkg list read from the image scot-arena:noetic (ID sha256:428c8a7b87a0). Record of what is installed, not hand-edited.
 actionlib==1.14.3
 alabaster==0.7.8
 angles==1.9.14

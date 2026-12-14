@@ -1,4 +1,4 @@
-"""scene_stats.person_occlusion (scenes round, plan M-D): person-blocked-by-person runs on the nominal path."""
+"""scene_stats.person_occlusion: person-blocked-by-person runs on the nominal path."""
 import os
 
 import numpy as np
@@ -47,7 +47,7 @@ def test_synthetic_one_behind_another():
     assert not r[1] and not r[3]
 
 
-# ------------------------------------------------------------------------------------------------ n_peds / scene clock (scenes round, M-B, M-C)
+# ------------------------------------------------------------------------------------------------ n_peds / scene clock
 def test_n_peds_scene_clock_map_empty():
     from test_study_primitives import MAP_EMPTY, _ctx, _scene, empty_clutter
     from scot_bench.survivability import load_map

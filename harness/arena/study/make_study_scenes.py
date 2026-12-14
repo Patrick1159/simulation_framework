@@ -1,11 +1,11 @@
 """Scene generator core (library): one (cell, seed) -> one scene yaml. The CLI is make_scenes.py next to it, which builds the scenes/fb set from fb_cells.yaml.
 
-Matrices: matrix.yaml (study_v1 / base family) and matrix_v2.yaml (scenes round, families A, B, C). A matrix holds every value that changes a scene.
+Matrices: matrix_base.yaml (base family) and matrix_extended.yaml (families A, B, C). A matrix holds every value that changes a scene.
 Deterministic from master_seed: pedestrian stream rng = [master, crc32(dyn cell id), seed, attempt], static stream = layout_rng(master, id, seed) (separate),
 skins from a third stream (crc32("skins")) applied AFTER the build, so a new skin table changes skin fields only, never a trajectory. A cell x seed that
 cannot be built within `outer_attempts` is a reported failure; it is never silently resampled. No wall-clock value enters a scene: a job timeout only
 decides whether a scene is built, never what it contains.
-Byte identity holds in the scot-arena:noetic image ($SCOT_PY, numpy 1.26); another numpy / CPU can move I4 candidate choices and floats (round 3 report).
+Byte identity holds in the scot-arena:noetic image ($SCOT_PY, numpy 1.26); another numpy / CPU can move I4 candidate choices and floats.
 """
 import os
 for _k in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
@@ -42,7 +42,7 @@ def _alarm(sig, frm):
 
 
 def design_index(seed):
-    """Index 1..10 into the I2 design grid. Study seeds 1-10 map to themselves; dev seeds (pilot: 1001-1003 pilot, 1011-1013 calibration) map to 1-3 / 4-6
+    """Index 1..10 into the I2 design grid. Study seeds 1-10 map to themselves; development seeds (1001-1003, 1011-1013) map to 1-3 / 4-6
     (block = tens digit, j = unit digit), so a dev seed set covers different (delta, theta) designs and the test seeds 1-10 stay as they were."""
     if seed <= 10:
         return seed
@@ -84,7 +84,7 @@ def plan(cell, seed, mx, b, rng):
         return "I1", sp.build_i1, {}
     if I == "I2":
         d, th, sim = i2_design(seed)
-        if mx.get("i2_force_distinct"):     # pilot: the skin factor is applied to every person by make_pilot_scenes.py, not by the I2 design
+        if mx.get("i2_force_distinct"):     # the skin factor is applied to every person by the caller, not by the I2 design
             sim = False
         kw = dict(delta=d, theta=th, similar=sim)
         opn = b.open_anchors(mx.get("open_crossing", {}).get(cell["map"], []))
@@ -114,11 +114,11 @@ def plan(cell, seed, mx, b, rng):
             kw.update(anchor_s=a["s"], side=a["side"], exit_along=cell["map"] in mx["exit_along_maps"])
         return "I5", sp.build_i5, kw
     if I == "I6":
-        if bg_conf(mx, cell).get("mode") == "crowd":      # scenes round WP-E: no designed core, the crowd supplies all N persons
+        if bg_conf(mx, cell).get("mode") == "crowd":      # no designed core, the crowd supplies all N persons
             from scot_bench import crowd_sim
             return "I6", crowd_sim.build_i6_crowd, {}
         return "I6", sp.build_i6, dict(dens=dens, accept_below=(dens == "high"))
-    if I == "I7":     # scenes round: group crossing the route, then splitting; level cycles with the seed (as I4), size by seed parity (as I3) unless the cell has i7_size
+    if I == "I7":     # group crossing the route, then splitting; level cycles with the seed (as I4), size by seed parity (as I3) unless the cell has i7_size
         kw = dict(level=["short", "medium", "long"][(seed - 1) % 3], bands=bands, size=int(cell["i7_size"]) if cell.get("i7_size") else (2 if seed % 2 else 3), mode=cell.get("i7_mode", "across"))
         opn = b.open_anchors(mx.get("open_crossing", {}).get(cell["map"], []))
         if opn:        # M3 lobby / M4 junction: the crossing point is drawn inside the open region
@@ -138,7 +138,7 @@ def plan(cell, seed, mx, b, rng):
 
 
 def interactions_of(scn):
-    """``study.interactions`` for the metrics' encounter flag (scene_B_report.md): [{name, type, ids (core agents), designed_min_dist_m (I1/I5/I10: the nominal
+    """``study.interactions`` for the metrics' encounter flag: [{name, type, ids (core agents), designed_min_dist_m (I1/I5/I10: the nominal
     robot's closest approach to the core agent), junction_xy (I9: the core agent's position at its designed emergence), band_lo (I6)}]. I6 lists every person
     (every sync group must fire) and band_lo is the designed band floor, or the achieved nominal level where the band is not strict (I6 high)."""
     from scot_bench.trajectory import Trajectory
@@ -211,7 +211,7 @@ def _polyline_distance_fast(path, poly):
 
 
 def make_layout(mx, cell_id, seed, attempt, b, counts, preplaced=(), id_prefix="S1", near=True, avoid_paths=(), near_range=None):
-    """Static layout (plan 3.2). Two stages so the route keepout can differ per class: stage 1 the occluding classes (tall, pole; keepout 0.9 m), stage 2 the
+    """Static layout. Two stages so the route keepout can differ per class: stage 1 the occluding classes (tall, pole; keepout 0.9 m), stage 2 the
     others (low, mid; keepout 0 = may sit on the route). The 2 designated near-route objects (1 low, 1 pole) are drawn in their stage. Returns entries."""
     rng = sl.layout_rng(mx["master_seed"], cell_id if attempt == 0 else "%s#%d" % (cell_id, attempt), seed)
     ko = route_keepout(mx)
@@ -286,7 +286,7 @@ def scene_rel(cell_id, seed):
 
 
 def _with_clutter(mx, cell, seed, b, base, preplaced, counts_add, static_spec, id_prefix, near, partner=None, draws=20):
-    """Pedestrians first, clutter second (plan 3.2 order 3 turned around, because straight hidden-source walks need free lanes): draw layouts whose objects
+    """Pedestrians first, clutter second (because straight hidden-source walks need free lanes): draw layouts whose objects
     keep every pedestrian path >= 0.45 m away (``avoid_paths``), copy the occluding objects into ``occluders``, and run the full study checks on the result
     (density band, occlusion interval, events, validator, keepouts, counts, S1 pairing); a draw that fails any check is rejected and a new one is made."""
     paths = [np.array(p["trajectory"]["xy"], float)[::4] for p in base["pedestrians"]]       # every 0.2 s (<= 0.28 m of path); path_clear 0.6 below = 0.45 + that gap
@@ -343,7 +343,7 @@ def _set_layout(ctx, entries):
 
 
 def _layout_after_core(builder, mx, cell_id, seed, attempt, b, counts):
-    """Crowd cells (scenes round WP-E): the core builder runs on the empty map, then a layout is drawn that keeps every core path >= 0.45 m away, then the crowd is
+    """Crowd cells: the core builder runs on the empty map, then a layout is drawn that keeps every core path >= 0.45 m away, then the crowd is
     simulated among the objects (``make_scene`` calls ``add_crowd`` after the builder). A layout that cannot be drawn is a BuildFailed (a fresh core is tried)."""
     state = {"k": 0}
 
@@ -392,18 +392,18 @@ def build_job(args):
                 lay0 = make_layout(mx, cell_id, seed, attempt, b, counts) if first else []
                 ctx = sp.StudyCtx(rng, occ=b.occ, structure=b.structure, clutter=entries_yaml(lay0), map_name=mx["maps"][cell["map"]]["name"], duration=duration_s,
                                   vref=b.nom_vref, t_lag=b.nom_t_lag,             # nominal robot of the map (matrix nominal_robot; absent = global vref / t_lag)
-                                  allow_hidden_dwell=bool(mx.get("occlusion", {}).get("allow_hidden_dwell", False)))      # WP-C: I4 long by walk - dwell - walk in a shadow (key absent = off, old scenes unchanged)
+                                  allow_hidden_dwell=bool(mx.get("occlusion", {}).get("allow_hidden_dwell", False)))      # I4 long by walk - dwell - walk in a shadow (key absent = off)
                 ctx.min_exit = float(mx["min_exit_m"][cell["map"]])
                 ctx.route_extension = mx.get("route_extension", "retrace")
-                ctx.ext_guard = mx.get("post_encounter_guard")      # pilot: {keep_m, allowance_s}; absent (study matrix) = the unguarded sink leg
+                ctx.ext_guard = mx.get("post_encounter_guard")      # {keep_m, allowance_s}; absent = the unguarded sink leg
                 ctx.d_in = float(mx.get("d_in_m", {}).get(cell["map"], 2.0))
                 bg = mx.get("background", {})
                 ctx.bg_max_cand, ctx.bg_t_in_min, ctx.bg_lanes = int(bg.get("max_cand", 200)), float(bg.get("t_in_min", 0.0)), bool(bg.get("lanes", False))
                 ctx.bg_window_s = bg.get("window_s")
                 ctx.bg_axis_only = bool(bg.get("axis_only", False))
-                ctx.bg_mode = "crowd" if crowd else "walkers"           # scenes round WP-E: background persons from an offline social-force simulation (crowd_sim.add_crowd)
+                ctx.bg_mode = "crowd" if crowd else "walkers"           # background persons from an offline social-force simulation (crowd_sim.add_crowd)
                 ctx.crowd_routes = bgc.get("routes", "any")
-                ctx.clock = cell.get("clock", mx.get("clock", "person"))              # scenes round: "scene" = one sync group / trigger for every person of the scene (absent: study_v1 behaviour)
+                ctx.clock = cell.get("clock", mx.get("clock", "person"))              # "scene" = one sync group / trigger for every person of the scene (absent: one per person)
                 npd = cell.get("n_peds", mx.get("n_peds"))      # total persons (core + background); make_scenes.py sets the cell key for the A family (N = 4/8/12/16)
                 ctx.n_peds = None if npd in (None, "") else int(npd)
                 ctx.person_occ_stats = bool(mx.get("person_occlusion_stats", False))
@@ -503,7 +503,7 @@ def manifest_row(mx, cell, seed, scn, stat, md5, attempt, text):
 
 def draw_skins(pool, persons_ids, seed, mode):
     """Skin per person id. distinct: a permutation of the pool, cycled when there are more persons than skins. identical: one skin, the first of the permutation.
-    Own rng stream (crc32 'pilot_skins', seed): the pilot variants and the identical-skin copies of the A family draw from it."""
+    Own rng stream (crc32 'pilot_skins', seed): the identical-skin copies of the A family draw from it."""
     rng = np.random.default_rng([zlib.crc32(b"pilot_skins"), int(seed)])
     perm = [str(x) for x in rng.permutation(pool)]
     ids = sorted(persons_ids)
@@ -518,7 +518,7 @@ def draw_skins(pool, persons_ids, seed, mode):
 def identical_copy(text):
     """Identical-skin copy of a built scene (A family I7c cells, `_id`): same geometry, every person the same skin (draw_skins mode 'identical' over the
     scene's skin pool), scenario_id + '_id'. Removes appearance as a cue; the original is the 'distinct' variant. Only `skin:` of person entries and the skin
-    metadata change. (Was wpF/wpG mk_identical.py of the scenes round, 2026-11-26.)"""
+    metadata change."""
     raw = yaml.safe_load(text)
     seed = int(raw["study"]["seed"])
     pool = list(raw["study"]["skin_pool"])

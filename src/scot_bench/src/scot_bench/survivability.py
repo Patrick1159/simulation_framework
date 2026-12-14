@@ -1,6 +1,6 @@
 """Survivability of a dynamic scene on a static map (Shi, Chen et al., IROS 2024, arXiv 2404.14848).
 
-What the paper defines (quotes from the arXiv v1 text, Sec. IV-A.5 and Sec. V):
+What the paper defines (Sec. IV-A.5 and Sec. V):
   * "We assume that static robots are placed at sampled positions and calculate their average
     survival time. The survival time is defined as the duration from the initial time step until one
     obstacle moves into and collides with the static robot".

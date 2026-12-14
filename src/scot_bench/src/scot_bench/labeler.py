@@ -18,7 +18,7 @@ class FovParams(object):
     """Camera field of view: horizontal opening angle and the sensing range as AXIAL DEPTH z, the
     distance along the optical axis (what the depth camera clips and what the detector's max_dist
     limits). A point at z = 6.9 m, bearing 40 deg (Euclidean 9.0 m) is inside a camera with max_depth 7.
-    ``min_range`` / ``max_range`` are the legacy names of ``min_depth`` / ``max_depth`` (same values)."""
+    ``min_range`` / ``max_range`` are aliases of ``min_depth`` / ``max_depth`` (same values)."""
 
     def __init__(self, h_fov_deg: float = 87.0, min_depth: float = 0.3, max_depth: float = 8.0, *,
                  min_range: Optional[float] = None, max_range: Optional[float] = None):

@@ -1,4 +1,4 @@
-# One Gaussian mode of a tracked obstacle (SCOT v2 interface).
+# One Gaussian mode of a tracked obstacle.
 # State x = [px, py, vx, vy] in the parent array's header.frame_id (odom),
 # valid at the parent array's header.stamp (sensor time, NOT publish time).
 float64 weight      # posterior weight of this mode; weights of one track sum to 1

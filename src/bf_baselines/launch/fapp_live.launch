@@ -3,7 +3,7 @@
        fapp_live node = FAPP's own tracker sources built with third_party_state/FAPP_rate.patch, additionally publishing
        frontend_msgs/ScotTrackArray on /frontend/tracks (the trackers matched in each callback = /states, per sensor frame, cloud stamp).
        rate_correct:=true (default): the hard-coded 0.02 s of FAPP's velocity measurement / EKF predict is the actual frame interval
-       (variant "fapp_rate" of baseline_failrate/ports/port_fapp.py); false = native FAPP timing.
+       (third_party_state/FAPP_rate.patch); false = native FAPP timing.
        floor_z (REQUIRED): z of the floor in the map frame (see dodt_live.launch); static_ground_z_max = floor_z + ground_offset.
        csv_prefix: if non-empty also write the logger CSVs (<prefix>_native.csv, _frames.csv, _states.csv, _diag.txt). -->
   <arg name="floor_z"/>
@@ -11,10 +11,9 @@
   <!-- age_fix:=true (default): one tracker age step per frame instead of FAPP's per-detection
        ageing (third_party_state/FAPP_age.patch); false = native FAPP ageing -->
   <arg name="age_fix" default="true"/>
-  <!-- Tuned FAPP params (default): chosen on the real dev bag multi_3_occlusion only
-       (max world-frame IDF1; sweeps f* = mot_mapping, p* = RGB-D front end), then frozen: f2 thresh_dist 0.04 (v1 0.005), p11 Euclidean
-       denoise 0.10 m / min 60 points (v1 0.01 / 1, a no-op under the 0.05 m voxel) and ground cut 0.10 m above the floor (v1 0.05).
-       Old (v1) behaviour: thresh_dist:=0.005 eud_range:=0.01 eud_min_points:=1 ground_offset:=0.05. -->
+  <!-- Tuned FAPP params (default): chosen on the real development bag multi_3_occlusion only (largest world-frame IDF1):
+       thresh_dist 0.04, Euclidean denoise 0.10 m / min 60 points, ground cut 0.10 m above the floor.
+       Untuned values: thresh_dist:=0.005 eud_range:=0.01 eud_min_points:=1 ground_offset:=0.05. -->
   <arg name="thresh_dist" default="0.04"/>
   <arg name="eud_range" default="0.10"/>
   <arg name="eud_min_points" default="60"/>

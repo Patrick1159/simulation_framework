@@ -3,7 +3,7 @@
        (pose mode on the mocap /camera/current_pose, aligned depth, colour K). Loaded by path ($(dirname)) so it can run against the
        binaries of an existing overlay without rebuilding. out_prefix: <out_dir>/dodt -->
   <arg name="out_prefix" default="/tmp/bf_dodt"/>
-  <!-- 2026-11-30: pose_topic = /bf_realbag/pose (floor-plane corrected mocap pose, scripts/pose_fix.py, started by the replay script);
+  <!-- pose_topic = /bf_realbag/pose (floor-plane corrected mocap pose, scripts/pose_fix.py, started by the replay script);
        dodt_extra = override yaml loaded after the base (dev-bag tuning; default no change) -->
   <arg name="dodt_extra" default="$(dirname)/../config/bf_extra_none.yaml"/>
   <arg name="pose_topic" default="/bf_realbag/pose"/>
@@ -14,7 +14,7 @@
     <param name="out_prefix" value="$(arg out_prefix)"/>
     <param name="log_period" value="0.005"/>
   </node>
-  <!-- 2026-11-30 DODT-L: yolo:=true adds onboard_detector's OWN learning module (scripts/yolo_detector/yolo_detector_node.py,
+  <!-- DODT-L: yolo:=true adds onboard_detector's OWN learning module (scripts/yolo_detector/yolo_detector_node.py,
        unmodified: COCO person, threshold 0.65, cpu) on the bag colour stream, as upstream detector_with_learning_module.launch.
        The YOLO branch reads aligned_depth_image_topic (the bag's aligned depth) and color_intrinsics (the bag colour K) of
        detector_param_realbag.yaml. cwd="node": the script loads ./module/shufflenetv2.pth; $SCOT_PY: the image env with torch. -->

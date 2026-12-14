@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Parametric generator of the four study maps M1-M4 of the large-scale Arena closed-loop study (scene_build_plan.md section 2).
+"""Parametric generator of the four study maps M1-M4 of the large-scale Arena closed-loop study.
 
   make_study_maps.py [--out harness/arena/worlds] [--maps scot_m1_corridor ...] [--check]
 

@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 """build_skins.py: skins_src.yaml (+ the downloaded mesh sources) -> entity dirs, skin_table.yaml, LICENSES_ASSETS.md, and the OUTSIDE-GIT asset tree.
 
-  python3 -I tools/build_skins.py --incoming /home/tina-pat/SCOT_re/assets_incoming --man DIR_WITH_SKIN_man_DAEs --assets-out /home/tina-pat/SCOT_re/assets_skins_build
+  python3 -I tools/build_skins.py --incoming DIR_WITH_MESH_SOURCES --man DIR_WITH_SKIN_man_DAEs --assets-out OUT_DIR
 Writes (all deterministic, idempotent):
   <skins>/<entity>/sdf/<entity>.sdf, yaml/<entity>.yaml   git: small; actor + PedsimGazeboActorPlugin, skin = model://<entity>/meshes/<dae>
   <skins>/skin_table.yaml                                  the table the study generator takes as input (id, base mesh, colour, licence, similar partners, gait)
   <skins>/LICENSES_ASSETS.md                               per asset: source, licence, attribution
-  <assets-out>/models/<entity>/{model.config,meshes/*}     NOT in git: rsync to omen ~/SCOT/assets/skins/ (see install_skins.sh)
+  <assets-out>/models/<entity>/{model.config,meshes/*}     not in git: the tree SKINS_DIR points to (see install_skins.sh)
   <assets-out>/MANIFEST.md5                                md5 of every file (checked by install_skins.sh --verify)
---hc (spec .planning/2026-11-25-hc-skins/spec.md): high-contrast clothing textures. The normal build runs first, then every pool skin's clothing texture is replaced in the asset tree
+--hc: high-contrast clothing textures. The normal build runs first, then every pool skin's clothing texture is replaced in the asset tree
 (flat man_* / actor1: generated sweater + jeans PNG injected into the DAE; HuNav / Luca: atlas contrast-enhanced and overpatterned, tools/make_hc_textures.py). Meshes, skeletons, animations, SDFs
 and gait numbers are untouched. In --hc mode the git files of the live set (entity SDFs, LICENSES_ASSETS.md, skin_table.yaml) are NOT rewritten: the table goes to skin_table_hc.yaml, and the one new
 entity (scot_actor1hc, the textured copy of the Arena built-in actor1) is added. man_red / man_green_s5 / man_red_s5 are not part of the pool and stay flat (not updated).
---hc --brighten E (spec_brighten.md): additionally gives every pedestrian material an emissive term E x base colour (brighten_dae; set_color_term inserts the <emission>/<ambient> element where
+--hc --brighten E: additionally gives every pedestrian material an emissive term E x base colour (brighten_dae; set_color_term inserts the <emission>/<ambient> element where
 an effect has none); table goes to skin_table_hc2.yaml, HC_TEXTURES.json records E. --heights-from / --heights-rig fill rendered_lit.height_m / foot_z_m of the table (flat probe values, or the rig's measured walk heights).
 Self-animated skins (Luca) are then pruned: joints that never move in the animation are merged into their nearest moving ancestor (tools/dae_prune.py, vertex change < 1 mm);
 Gazebo creates a link, a collision and visuals per joint when it loads an actor, so the scene loads faster.
@@ -79,7 +79,7 @@ CONFIG = """<?xml version="1.0"?>
 
 
 # Luca/Fuel skins are modelled upright (Z up, facing +x) for Gazebo's own script mode (actor roll 0). PedsimGazeboActorPlugin sets roll pi/2 and yaw+pi/2 (it was written for walk.dae,
-# whose Hips matrix carries the basis change), which lays such a model on its side (probe skinprobe-20261122-p3). Pre-multiplying the ROOT JOINT (rest matrix and every animation key)
+# whose Hips matrix carries the basis change), which lays such a model on its side. Pre-multiplying the ROOT JOINT (rest matrix and every animation key)
 # by P = Rx(-pi/2) followed by the forward alignment (e_x->e_z, e_y->e_x, e_z->e_y) turns the whole skinned mesh by P (the inverse bind matrices stay): up and forward survive the plugin's rotation.
 P_ROOT = np.array([[0, 1, 0, 0], [0, 0, 1, 0], [1, 0, 0, 0], [0, 0, 0, 1]], float)
 
@@ -133,7 +133,7 @@ def set_ambient(text, effect_id, rgb):
 
 
 def brighten_dae(text, level):
-    """pedestrian brightening (spec_brighten.md): give every material of one skin DAE an EMISSIVE term of `level` x its base colour (base colour = the diffuse colour of a coloured effect, white for a
+    """pedestrian brightening: give every material of one skin DAE an EMISSIVE term of `level` x its base colour (base colour = the diffuse colour of a coloured effect, white for a
     textured one). In the Gazebo / Ogre fixed-function render the emissive colour enters the vertex light that the texture (or the colour) then multiplies, so it is a pure gain on the stock light
     (probe: textured clothing renders with light factor ~0.28 = ambient 0.4 x default ambient 0.4 + diffuse 0.5 x sun; relative colour and texture contrast are kept, no pixel can exceed its
     texel because the factor stays below 1). Ambient colours must stay <= 1: with an ambient > 1 the textured clothing rendered black (probe). Diffuse, specular, geometry and the world lighting are

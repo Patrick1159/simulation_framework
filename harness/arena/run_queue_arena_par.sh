@@ -26,7 +26,7 @@
 # All runs of one queue use the SAME solver (it lives in the shared tree): never switch planners or check out another commit while a queue runs.
 #
 # Policy: parallel containers = validation and preliminary results; formal results one at a time (FORMAL=1).
-#   N-up is NOT equivalent to 1-up by default (measured 3-up on an 8 GB laptop GPU: MPC solve 45 -> 56-86 ms); numbers from different SLOTS / RENDER are never mixed.
+#   N-up is NOT equivalent to 1-up by default (measured 3-up on an 8 GB GPU: MPC solve 45 -> 56-86 ms); numbers from different SLOTS / RENDER are never mixed.
 #   Every run dir gets slots.txt (SLOTS, render, concurrent count at start / end / mean, host load); a run that overlapped fewer jobs than SLOTS
 #   (queue tail) says so there (conc_mean < slots).
 # Start-up retry (retry_rule.sh): a run that ended with EXIT!=0 BEFORE GO and whose run.log has `FATAL: scene spawn failed` or a ROS service transport

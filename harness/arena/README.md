@@ -116,7 +116,7 @@ are still written. `harness/docker/check_runs.py` prints the verdict of a run (V
 
 `scenes/fb` holds the 387 scenes (60 cells) of the paper's batch; `study/fb_cells.yaml` lists the cells and seeds and
 `study/make_scenes.py` regenerates them (`--all` or `--cell`, `--check` against `scenes/fb/MANIFEST.md5`). Scene bytes depend on the numpy
-major version, so the base cells (profile v1) are built with numpy 2 and the crowd cells (profile v2) inside the image (numpy 1); cells of the
+major version, so the base cells are built with numpy 2 and the cells of the extended profile (A, B, C) inside the image (numpy 1); cells of the
 other numpy are skipped with exit 3. A scene yaml gives the map, start and goal, the scripted agents (person or other kinds, skins, sync
 groups with trigger points) and the static clutter; its coordinates are local, world = local + `arena.offset`.
 

@@ -1,4 +1,4 @@
-// live_common.h -- ScotTrackArray builder shared by the live DODT / FAPP front ends (interface: .planning/2026-11-20-harness-speedup/impl_spec.md).
+// live_common.h -- ScotTrackArray builder shared by the live DODT / FAPP front ends.
 //   one array per processed sensor frame (also empty), header.stamp = sensor time the states refer to, frame_id = param (odom);
 //   per track: id = the front end's own id, CONFIRMED, mover, existence 1, radius = LiveTrack::radius (default 0.3; DODT / FAPP fill the enclosing circle of their own box / cluster), last_update = header stamp, episode_id -1,
 //   exactly one mode with weight 1, state (x, y, vx, vy) and an all-zero covariance.  Unused fields: ambiguity_mass 0, n_candidates 0,

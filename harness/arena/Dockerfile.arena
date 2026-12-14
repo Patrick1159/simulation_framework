@@ -24,7 +24,7 @@ RUN cd /tmp/arena_py && export VIRTUAL_ENV=/opt/arena_venv && $POETRY_HOME/bin/p
     && $POETRY_HOME/bin/poetry install --no-root --no-interaction --only main
 RUN chown -R user:user /opt/arena_venv
 
-# Late additions: apt deps from `rosdep install --simulate` on the imported workspace (see docker/arena/apply_skips.sh).
+# Late additions: apt deps from `rosdep install --simulate` on the imported workspace (see harness/arena/apply_skips.sh).
 # (crowdsim's package.xml names a stale key `crowdnav_msgs`; the repo itself ships crowdsim_msgs, so it is ignored.)
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ros-noetic-control-box-rst ros-noetic-teb-local-planner ros-noetic-turtlebot3-navigation ros-noetic-lms1xx \

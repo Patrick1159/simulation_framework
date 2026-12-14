@@ -1,4 +1,4 @@
-"""scenes/fb set (round 3): fb_cells.yaml describes every fb file, MANIFEST.md5 matches the files, make_scenes.py rebuilds a base scene and an identical-skin copy
+"""scenes/fb set: fb_cells.yaml describes every fb file, MANIFEST.md5 matches the files, make_scenes.py rebuilds a base scene and an identical-skin copy
 byte-identically. The full 387-scene regeneration is `make_scenes.py --all --out DIR --check` in the image (crowd scenes take minutes each)."""
 import hashlib
 import os
@@ -41,7 +41,7 @@ def test_identical_copy_matches_fb():
 
 
 def test_make_scenes_rebuilds_a_scene_and_skips_the_other_numpy(tmp_path):
-    # base (profile v1) was built with numpy 2.x, the v2 families in the image (numpy 1.x): rebuild one scene of this python's profile, skip the other
+    # the base profile was built with numpy 2.x, the extended profile in the image (numpy 1.x): rebuild one scene of this python's profile, skip the other
     v1_here = int(np.__version__.split(".")[0]) == 2
     base, b = ("base-M1I1lowS1", "3", "base-M1I1lowS1/study1_M1_I1_low_S1_s3.yaml"), ("B-M2I4lowS1", "9", "B-M2I4lowS1/study1_M2_I4_low_S1_s9.yaml")
     (key, seed, rel), (other, oseed, _) = (base, b) if v1_here else (b, base)

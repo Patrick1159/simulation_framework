@@ -17,7 +17,7 @@ for _p in (os.path.join(SF, "src", "scot_bench", "src"), SCOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 WORLDS = os.path.join(SCOT, "worlds")
-MATRIX_DEFAULT = os.path.join(HERE, "matrix.yaml")
+MATRIX_DEFAULT = os.path.join(HERE, "matrix_base.yaml")
 
 from scot_bench import scene_stats as ss            # noqa: E402
 from scot_bench import study_primitives as sp       # noqa: E402
@@ -109,7 +109,7 @@ class MapBundle(object):
 
     def duration_for(self, margin_s=12.0):
         """Scene length [s] = ceil((nominal route time + margin) / 0.05) * 0.05 + slack. ``margin_s`` 12.0 (matrix key ``duration_margin_s``, top level or per cell;
-        crowd cells of matrix_v2 use 25.0 so that a robot slowed by the crowd is not scored as a timeout) is the D14 rule of every older scene."""
+        crowd cells of matrix_extended.yaml use 25.0 so that a robot slowed by the crowd is not scored as a timeout)."""
         base = math.ceil((self.nom.t_goal + float(margin_s)) / 0.05 - 1e-9) * 0.05
         return round(base + self.slack_s, 2)
 
@@ -175,7 +175,7 @@ _BUNDLES = {}
 
 def bundle(name, mx):
     """Map bundle, cached per map AND per the matrix values a bundle depends on (nominal robot, slack, keepout inflation), so one process can build
-    cells of different matrices (make_scenes.py: matrix.yaml and matrix_v2.yaml in one worker pool)."""
+    cells of different matrices (make_scenes.py: matrix_base.yaml and matrix_extended.yaml in one worker pool)."""
     key = (name, nominal_params(mx, name), float(mx["duration_slack_s"]), float(mx["static"]["keepout_inflate_regions_m"]),
            float(mx["static"]["keepout_inflate_doors_m"]))
     if key not in _BUNDLES:

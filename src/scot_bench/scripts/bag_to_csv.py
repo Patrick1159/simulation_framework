@@ -28,7 +28,7 @@ camera_optical.csv t,x,y,yaw,z,pitch   pose of the detections' optical frame at 
 meta.json   fx,fy,cx,cy,width,height from --camera-info-topic (if given and present), image size
             from the boxes message, frame ids, counts. calibrate.py reads fx from here.
 appearance.csv  t,det_id,valid,e0..  from --appearance-topic (default: off), AppearanceResult
-Free-space evidence logs (plan 2026-11-21-freespace-evidence; each file only if its topic is in the bag, none is required):
+Free-space evidence logs (each file only if its topic is in the bag, none is required):
 tracks_debug.csv     from --tracks-debug-topic (default /scot/tracks_debug, Float64MultiArray): one row per track and frame, the column names come
             from layout.dim[1].label (comma list), data row-major; frames without tracks write nothing
 freespace_stats.csv  t,mode,depth_ok,n_rays,n_vox_touched,n_ever_free_total,n_dets_classified,ms_classify,ms_integrate,ms_total

@@ -1,10 +1,10 @@
-"""Pedestrian motion primitives P1-P8 and their composition (spec_motion_library.md, survey lit/ped_motion_primitives_survey.md sec. 3.2).
+"""Pedestrian motion primitives P1-P8 and their composition.
 
 Per pedestrian: ROUTE (polyline on the waypoint graph) x SPEED PROGRAM (motion.py) x ABSOLUTE SCHEDULE (script time 0 = GO, the same for every method;
 no robot-relative triggers). Robot-related primitives (P6, P7) are placed relative to the robot's NOMINAL path (straight start -> goal at v_ref after
 the start-up lag, i.e. the reference path the trigger publishes) but scheduled in absolute time.
 
-Rules that hold for EVERY primitive (generalisation of the part-1 pre-roll, spec_scene_motion.md):
+Rules that hold for EVERY primitive:
   * every pedestrian starts to move at or before GO (onset t_start <= 0, at most PRE_ROLL_MAX before): it is held at the first route point until t_start
     and that point is invisible from the robot start pose (FOV / depth / occluders, validator.visible_before_motion); so no pedestrian is ever seen
     standing, and none waits in view while the robot drives;
@@ -21,7 +21,7 @@ Primitives (provenance of the numbers: survey 3.2 table; [design] = no source, s
   P6 corridor transit with (alpha = 0) / against (alpha = 180) the robot's main flow, lateral offset 0.8-1.4 m [design], side-by-side at the nominal
                      robot position at the design time
   P7 cross           crosses the nominal path at 45 / 90 / 135 deg, from the left or right (near / far side), passing the crossing point when the robot is
-                     ``lead`` = 1.5-3.5 m [design; the pilot crossing used d_pre 2.5 m] before it
+                     ``lead`` = 1.5-3.5 m before it
   P8 pairs           follow (same route, lag 1-3 s), group (lateral offset 0.6-1.0 m), ped-ped cross (60 / 90 / 120 deg, designed gap between the disc boundaries
                      0.3 / 0.6 / 1.0 m)
 """
@@ -36,7 +36,7 @@ from .labeler import FovParams
 from .waypoint_graph import WaypointGraph, segment_min_clearance
 
 PRE_ROLL_MAX = 15.0       # [s] longest pre-roll [design]: the scene node delays the robot's GO by it
-SPEED_RANGE = (1.0, 1.4)  # [m/s] decided (user 2026-11-08; Brown 2021 1.35, ETH 1.38)
+SPEED_RANGE = (1.0, 1.4)  # [m/s] (Brown 2021: 1.35, ETH: 1.38)
 HESITATION = (0.5, 2.0)   # [s] survey P4
 CONVERSATION = (5.0, 10.0)  # [s] Arena TALKING_BASE_TIME 5 / 10 s
 P_STOP = (0.10, 0.25)     # per goal, Arena default_actor_config CHATTING_PROBABILITY

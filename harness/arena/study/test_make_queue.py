@@ -1,5 +1,5 @@
-"""pytest for make_queue.py: the generated lines equal the old generator's output (omen scratch/fb/make_queue_fb.py -> queue_fb.txt, and the 12-02
-ablation / baseline queues) with the old SCOT --scot-arg list removed. Fixtures in tests_data/ are those omen files with the 8-argument list stripped.
+"""pytest for make_queue.py: the generated lines equal the stored queues of the paper's batch (tests_data/: the main queue, the DODT-L
+baseline queue and both ablation queues).
 Needs only pyyaml + numpy (make_scenes imports them) and scenes/fb (the generator reads duration/seed from the scene files)."""
 import gzip
 import os

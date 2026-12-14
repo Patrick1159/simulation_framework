@@ -1,4 +1,4 @@
-# conda / git revisions in the image (2026-12-01)
+# conda / git revisions in the image
 conda 26.9.4
 Python 3.14.10
 /home/user/FastSAM b4ed20c2fed75eadc5aa7d8b09fedd137b873b52 2024-06-25T21:43:58+08:00

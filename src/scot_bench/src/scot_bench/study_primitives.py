@@ -1,4 +1,4 @@
-"""Scripted-pedestrian builders for the study scene matrix (plan scene_build_plan.md sec. 4, 6, 8.2; Agent C).
+"""Scripted-pedestrian builders for the study scene matrix.
 
 One builder per interaction I1-I6, I9, I10. The motion library (``motion_library``) is NOT edited and mostly not used (it carries its pre-roll in
 ``t0 < 0``, which a progress-trigger start cannot retime); the path / speed-program machinery of ``motion`` is reused.
@@ -10,8 +10,8 @@ Conventions (see also ``scene_stats``):
 * every agent carries ``start: {sync_group, s_trigger_m, tau_trigger_s}`` (ped entry key AND ``trajectory.meta.start``); members of one designed
   interaction share one sync group. ``study.sync_groups`` lists them.
 * designed against the nominal robot (straight start -> goal, rest until t_lag = 0.75 s, then v_ref = 1.2 m/s). The camera sees 87 deg, axial depth 0.3-7 m.
-* static input: a :class:`Structure` (``structure.json`` of agent A) plus clutter entries in the schema of plan sec. 3.1; polygons come from
-  ``scot_bench.static_layout`` when agent B's module is importable, else from a local stub with the same contract.
+* static input: a :class:`Structure` (``structure.json``) plus clutter entries; polygons come from
+  ``scot_bench.static_layout`` when that module is importable, else from a local stub with the same contract.
 
 Every builder returns a :class:`Built` (agents, pairs, events, info) or raises :class:`BuildFailed`. :func:`make_scene` retries a builder with fresh draws,
 assembles the scene dict and validates it (``validate_scenario(..., held_onset=True)`` plus the study checks).
@@ -33,7 +33,7 @@ from .trajectory import Trajectory
 from .validator import PED_GAP_MARGIN, validate_scenario
 from .waypoint_graph import WaypointGraph, free_bounds, segment_min_clearance
 
-try:                                     # agent B's module (plan 3.1); a local stub with the same contract is used until it lands
+try:                                     # a local stub with the same contract is used when the module cannot be imported
     from . import static_layout as _SL
 except Exception:                        # pragma: no cover
     _SL = None
@@ -68,7 +68,7 @@ def _rect(cx, cy, sx, sy, yaw):
 # ------------------------------------------------------------------------------------------------ static input
 @dataclass
 class Structure:
-    """``structure.json`` as agent A writes it (plan 2.1): polygons with height / kind, fixed route, named regions, floor_z. Tolerant reader."""
+    """``structure.json`` as make_study_maps.py writes it: polygons with height / kind, fixed route, named regions, floor_z. Tolerant reader."""
     polys: List[dict] = field(default_factory=list)       # {id, kind, height, polygon}
     start: Optional[List[float]] = None                   # x, y, yaw
     goal: Optional[List[float]] = None
@@ -116,7 +116,7 @@ class Structure:
 
 
 def clutter_entries(clutter) -> List[dict]:
-    """Normalised clutter dicts (plan 3.1). The legacy list form [cx, cy, sx, sy, h, yaw] is accepted."""
+    """Normalised clutter dicts. The list form [cx, cy, sx, sy, h, yaw] is accepted."""
     if _SL is not None and hasattr(_SL, "clutter_entries"):
         try:
             return _SL.clutter_entries({"clutter": list(clutter)})
@@ -233,9 +233,9 @@ class StudyCtx(object):
         self.bg_max_cand, self.bg_t_in_min, self.bg_lanes, self.i6_max_cand = 200, 0.0, False, 300     # background-density loop settings (the matrix overrides them)
         self.route_extension = "retrace"      # "sink": an agent whose script is shorter than the scene walks on to far graph nodes instead of retracing its last leg (see _sink_leg)
         self.rel_shifts = REL_SHIFTS          # relative group shifts a background candidate must survive (see _pair_ok); the matrix relaxes it for I6 high
-        self.clock = "person"                 # "person" (default, study_v1 / pilot_v1): one sync group per background person; "scene": every agent of the scene shares one sync group / trigger
+        self.clock = "person"                 # "person" (default): one sync group per background person; "scene": every agent of the scene shares one sync group / trigger
         self.scene_group = "g1"               # the group name of the scene clock
-        self.n_peds = None                    # total number of persons in the scene (core + background); None = the density band decides (study_v1)
+        self.n_peds = None                    # total number of persons in the scene (core + background); None = the density band decides
         self.person_occ_stats = False         # opt-in: study.params.person_occlusion_designed_s / n_person_occl_gt1s (scene_stats.person_occlusion)
         self.bg_mode = "walkers"              # background persons: "walkers" (add_background, scripted one-person walks) or "crowd" (crowd_sim.add_crowd: offline
                                               # social-force simulation among the background persons, replayed open loop; needs clock "scene" and n_peds)
@@ -336,7 +336,7 @@ class Built:
 
 
 def _guard(ctx):
-    """the post-encounter guard of the walker being built (anchored_walk switches it off for background pedestrians: they only fill the density band and are covered by the scene rule of pilot_validity.py)."""
+    """the post-encounter guard of the walker being built (anchored_walk switches it off for background pedestrians: they only fill the density band)."""
     g = getattr(ctx, "ext_guard", None)
     return g if (g and getattr(ctx, "_ext_guard_on", False)) else None
 
@@ -444,7 +444,7 @@ def _sink_leg(ctx: StudyCtx, pts, anchor_idx: int, t_cur: Optional[float] = None
         return None
     if guard and t_cur is not None and not _leg_guard_ok(ctx, route, t_cur, v, guard):
         # the leg the unguarded generator would take fails the guard: take the first admissible leg in the same preference order (ju selects among up to 4 of them); none -> keep it (soft guard:
-        # the scene rule of pilot_validity.py then rejects the seed, and the rng chain of every scene whose legs pass the guard is untouched)
+        # the scene rule then rejects the seed, and the rng chain of every scene whose legs pass the guard is untouched)
         acc = []
         for jj in ord_all[:int(guard.get("max_cand", 24))]:
             try:
@@ -651,7 +651,7 @@ REL_SHIFTS = tuple(np.arange(-6.0, 6.01, 1.5))
 
 
 def _pair_ok(ctx, agents, cand: Agent, margin=PED_GAP_MARGIN + 0.05, skip_ids=()) -> bool:
-    """Gap >= margin between the disc boundaries at the nominal timing AND for every relative group shift in +-6 s (plan 4.4 constraint 3: two groups of
+    """Gap >= margin between the disc boundaries at the nominal timing AND for every relative group shift in +-6 s (two groups of
     a progress-mode run are each delayed or advanced by up to 3 s)."""
     tc = cand.traj()
     for o in agents:
@@ -840,7 +840,7 @@ def _i7_sinks(ctx, P_list, u, min_turn_deg=35.0, max_first_turn_deg=110.0, min_s
 
 def build_i7(ctx: StudyCtx, level: str, bands: Optional[dict] = None, size: int = 2, mode: str = "across", s_range: Optional[Tuple[float, float]] = None,
              side: Optional[float] = None, max_cand: int = 400) -> Built:
-    """I7 (scenes round, plan M-A): ``size`` (2 or 3) persons side by side (centre spacing U(0.55, 1.0) m, along the route heading, as I3 'across') walk ACROSS the
+    """I7: ``size`` (2 or 3) persons side by side (centre spacing U(0.55, 1.0) m, along the route heading, as I3 'across') walk ACROSS the
     route in one sync group at one speed, so the member nearer to the robot hides the farther one; after the crossing (``d_s`` U(1.5, 2.5) m past the route) the
     members split to different sinks (first-leg headings >= 35 deg apart, sink nodes >= 2 m apart), so a hidden member re-emerges on its own path.
     Level: the longest person-person run of a core member on the nominal path (``scene_stats.person_occlusion``, all agents occlude) lies in the band of ``level``.
@@ -979,7 +979,7 @@ def add_background(ctx: StudyCtx, agents: List[Agent], band: Tuple[int, int], ax
                    group_prefix: str = "bg", t_in_min: float = 0.0, lanes: bool = False, window_s: Optional[float] = None, n_peds: Optional[int] = None) -> dict:
     """Add one-person interactions until the 1-s sustained in-view level reaches band[0]; a candidate that makes the level exceed band[1] or violates a
     pairwise gap is rejected. Candidates are placed where they enter the wedge during the encounter window (D11). Returns {level, added, tried}.
-    ``n_peds`` (scenes round, M-C): stop when the scene has that many persons in total; the band is then no stop rule and no rejection rule (``level`` is
+    ``n_peds``: stop when the scene has that many persons in total; the band is then no stop rule and no rejection rule (``level`` is
     reported). ``ctx.clock == "scene"``: the candidate joins the scene's sync group, so ``_pair_ok`` checks its gaps at the nominal timing only."""
     nom, r = ctx.nom, ctx.rng
     n = current_n(ctx, agents)
@@ -1029,7 +1029,7 @@ def add_background(ctx: StudyCtx, agents: List[Agent], band: Tuple[int, int], ax
 
 def build_i6(ctx: StudyCtx, dens: str, accept_below: bool = False, max_cand: Optional[int] = None) -> Built:
     """I6 bidirectional flow: persons along the route axis, both directions alternating, added until the in-view band is reached. The count is whatever
-    reaches the band (plan decision 4)."""
+    reaches the band."""
     band = BANDS_DENSITY[dens]
     agents: List[Agent] = []
     st = add_background(ctx, agents, band, axis_only=True, max_cand=max_cand or ctx.i6_max_cand, group_prefix="f", t_in_min=ctx.bg_t_in_min, lanes=ctx.bg_lanes, window_s=ctx.bg_window_s,
@@ -1048,16 +1048,16 @@ def _straight(ctx, Q, u, v, T):
     return Trajectory(t, Q[None, :] + (t - T)[:, None] * v * u[None, :])
 
 
-# ------------------------------------------------------------------------------------------------ I4 long: walk - dwell - walk behind a static occluder (scenes round, WP-C)
-# Mechanism (plan.md "WP-C", wpC/probe_report.md family (a)): a pedestrian walks visibly to a spot in the shadow of a tall occluder (as seen from the nominal
+# ------------------------------------------------------------------------------------------------ I4 long: walk - dwell - walk behind a static occluder
+# Mechanism: a pedestrian walks visibly to a spot in the shadow of a tall occluder (as seen from the nominal
 # robot), stops there for the shadow interval (designed dwell: picking / waiting), and walks out visibly. A straight walk cannot stay in a moving shadow for
 # 2.8 s (the moving camera sees round the occluder), a stop can. Search = exhaustive over dwell point, entry / exit heading, speed and dwell start / end on
 # a field of V / B / OUT states of a standing point on the nominal path; every candidate is realised with the ordinary anchored walk and re-evaluated exactly.
-I4L_PRE_MIN, I4L_POST_MIN = 1.0, 0.5       # visible run before / after the block [s] (user, Feishu sec. 10: pre >= 1.0 s)
+I4L_PRE_MIN, I4L_POST_MIN = 1.0, 0.5       # visible run before / after the block [s]
 I4L_SPEEDS = (1.0, 1.2, 1.4)               # cruise speeds of the walk [m/s] (SPEED_PERSON range)
 I4L_NHEAD = 16                             # entry / exit headings
 I4L_WIN = 60                               # entry / exit window [samples of 0.1 s] searched around the dwell
-I4L_A_T = 1.5                              # peak acceleration of the person's stop / start ramps [m/s^2] (probe: 1.5; motion.A_TAN = 1.0 is the library default; limits.a_max = 2.0)
+I4L_A_T = 1.5                              # peak acceleration of the person's stop / start ramps [m/s^2] (motion.A_TAN = 1.0 is the library default; limits.a_max = 2.0)
 I4L_V_VIS_MIN = 0.7                        # minimum walking speed in the visible runs before / after the block [m/s] (None: on the cruise plateau only; own choice, above the usual 0.3-0.5 m/s dynamic gates)
 I4L_MIN_STAND = 1.2                        # a dwell point must be blocked as a standing point for at least this long [s]
 _I4L_CACHE = {}
@@ -1349,7 +1349,7 @@ def build_i4(ctx: StudyCtx, level: str, bands: Optional[dict] = None, max_cand: 
     speed; a straight-line proxy filters, the realised walk is re-evaluated. ``long`` falls back to a designed hidden dwell when walking cannot reach the band
     and ``ctx.allow_hidden_dwell``."""
     bands = bands or ss.occlusion_bands()
-    if level == "long" and ctx.allow_hidden_dwell:       # scenes round WP-C: designed walk - dwell - walk in the shadow of a tall occluder (off by default: the old path below)
+    if level == "long" and ctx.allow_hidden_dwell:       # designed walk - dwell - walk in the shadow of a tall occluder (off by default: the path below)
         return _build_i4_long(ctx, level, bands, max_cand)
     lo, hi = bands[level]
     nom, r = ctx.nom, ctx.rng
@@ -1485,7 +1485,7 @@ def build_i5(ctx: StudyCtx, mode: str, approach: Optional[str] = None, anchor_s:
 # ------------------------------------------------------------------------------------------------ I9 corner emergence
 def build_i9(ctx: StudyCtx, level: str, bands: Optional[dict] = None, max_cand: int = 500) -> Built:
     """I9: one pedestrian walks up a hidden arm (the T-junction stem) and crosses the route ahead of the robot. Level = blocked-in-FOV time directly before
-    its first visibility (``scene_stats.emergence``, plan decision 5 / coordinator: blocked time is the stratum); emergence distance and nominal
+    its first visibility (``scene_stats.emergence``: blocked time is the stratum); emergence distance and nominal
     TTC are logged. Search: crossing point on the route, passing time (robot lead U(-1, 6) m), side, speed; hold position = the hidden source."""
     bands = bands or ss.occlusion_bands()
     lo, hi = bands[level]
@@ -1596,7 +1596,7 @@ def assemble_scene(ctx: StudyCtx, sid: str, seed: int, interaction: str, built: 
     dens = ss.density_level(trajs, scn, ctx.nom)
     lo, hi = BANDS_DENSITY[level_name]
     info = dict(built.info)
-    if ctx.person_occ_stats or interaction == "I7":      # opt-in (always for I7) (scenes round, M-D): person-aware occlusion of every person on the nominal path; the longest run per designed core member
+    if ctx.person_occ_stats or interaction == "I7":      # opt-in (always for I7): person-aware occlusion of every person on the nominal path; the longest run per designed core member
         pids = [a.id for a in ags if a.is_person]
         po = ss.person_occlusion(trajs, ctx.nom, ss.static_polys(scn), ids=pids)
         core_ids = [i for i in info.get("design_core_ids", []) if i in po]
@@ -1641,7 +1641,7 @@ def make_scene(ctx: StudyCtx, interaction: str, builder, sid: str, seed: int, le
                     a_.group = ctx.scene_group
             if ctx.n_peds is not None and n_persons(built.agents) > ctx.n_peds:
                 raise BuildFailed("n_peds %d < %d persons of the designed interaction" % (ctx.n_peds, n_persons(built.agents)))
-            if add_density and ctx.bg_mode == "crowd":     # scenes round WP-E: the whole background comes from one offline crowd simulation
+            if add_density and ctx.bg_mode == "crowd":     # the whole background comes from one offline crowd simulation
                 if ctx.clock != "scene" or ctx.n_peds is None:
                     raise ValueError("bg_mode crowd needs clock 'scene' and n_peds")
                 from . import crowd_sim

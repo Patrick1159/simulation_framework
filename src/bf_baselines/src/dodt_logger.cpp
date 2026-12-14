@@ -8,7 +8,7 @@
       t,track_id,x,y,vx,vy,wx,wy
 
   t        ros::Time::now() (sim time under rosbag play --clock) of the logger tick that first saw this output
-  track_id box.id.  In this source (patched v1 tree, kalmanFilterAndUpdateHist) it is a persistent track id: a new
+  track_id box.id.  In the patched source (kalmanFilterAndUpdateHist) it is a persistent track id: a new
            history gets ++globalTrackID_, a matched history inherits boxHist_[bestMatch][0].id.  (Upstream stores the
            detection index here, which is not persistent.)  Association has NO one-to-one constraint, so two detections
            can inherit the same id in one frame, and DODT drops unmatched histories at once (no coasting): an object that

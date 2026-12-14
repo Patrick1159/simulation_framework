@@ -182,7 +182,7 @@ def appearance_result_to_rows(msg) -> List[list]:
     return rows
 
 
-# ---- free-space evidence logs (plan 2026-11-21-freespace-evidence 3.3 / 3.5); additive, plain-Python decoders of std_msgs / nav_msgs / mpc_planner_msgs
+# ---- free-space evidence logs; additive, plain-Python decoders of std_msgs / nav_msgs / mpc_planner_msgs
 
 FREESPACE_STATS_HEADER = ["t", "mode", "depth_ok", "n_rays", "n_vox_touched", "n_ever_free_total", "n_dets_classified",
                           "ms_classify", "ms_integrate", "ms_total"]
@@ -216,7 +216,7 @@ def float64_matrix(msg) -> Tuple[List[str], List[List[float]]]:
 
 def obstacle_slots_to_rows(msg) -> List[list]:
     """mpc_planner_msgs/ObstacleArray (/planner/obstacles) -> t,slot,id,x,y,radius,n_modes,prob0 per slot (slot = index in the message,
-    the planner's slot order; t = header stamp; radius 0 = planner config radius / bag older than 2026-11-21; prob0 NaN without a mode)."""
+    the planner's slot order; t = header stamp; radius 0 = planner config radius; prob0 NaN without a mode)."""
     t = msg.header.stamp.to_sec()
     rows = []
     for k, o in enumerate(msg.obstacles):

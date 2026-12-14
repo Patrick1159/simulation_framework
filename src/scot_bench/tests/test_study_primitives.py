@@ -1,7 +1,6 @@
 """Study builders (scot_bench.study_primitives) on map_empty and on synthetic structure.json maps (corridor with pockets, T junction).
 
-Acceptance (plan 7.4, agent C): every I-type produces a scene that passes the validator (``held_onset``) and every study check (both start modes), and the
-opt-in validator flag does not change library_g1.
+Acceptance: every I-type produces a scene that passes the validator (``held_onset``) and every study check (both start modes).
 """
 import glob
 import json

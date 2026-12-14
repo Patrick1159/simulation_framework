@@ -1,4 +1,4 @@
-"""Tracker evaluation against GT: MOT metrics (the predictive-calibration scoring was removed 2026-12-02: nothing read it)."""
+"""Tracker evaluation against GT: MOT metrics."""
 from dataclasses import dataclass
 from typing import List, Optional, Tuple
 

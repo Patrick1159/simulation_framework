@@ -107,7 +107,7 @@ bash $SF/harness/fetch_assets.sh      # --check only verifies; needs the Arena w
 |---|---|---|---|
 | FastSAM-s | SCOT segmentation | the FastSAM authors' release (Google Drive). Ultralytics' file of the same name is different. | sha256 |
 | DINOv2 ViT-S/14 weights and the dinov2 code at `81b2b641` | SCOT appearance | Meta, GitHub | sha256, commit |
-| pedestrian skin meshes (93 files) | every episode | release `skins-v2` of this repository (70 MB; sources and licences in its `LICENSES.md`: HuNavSim MIT, Gazebo Fuel Luca CC-BY-4.0, Gazebo Apache-2.0). The six meshes derived from osrf/gazebo_models, which asserts no licence, are not in the archive: `skins/tools/build_man_skins.py` rebuilds them byte for byte from the user's Arena checkout | sha256 of the archive, then `MANIFEST.md5` of the complete tree |
+| pedestrian skin meshes (93 files) | every episode | release `skins-v2` of this repository (70 MB; sources and licences in its `LICENSES.md`: HuNavSim MIT, Gazebo Fuel Luca CC-BY-4.0, Gazebo Apache-2.0). The six meshes derived from osrf/gazebo_models, which asserts no licence, are not in the archive: `skins/tools/build_man_skins.py` rebuilds them byte for byte from your Arena checkout | sha256 of the archive, then `MANIFEST.md5` of the complete tree |
 | YOLO weights of DODT-L | DODT-L | shipped with onboard_detector | git commit |
 
 ## 7. Mini batch (about ten minutes)
@@ -159,5 +159,5 @@ queue is printed by `harness/arena/study/make_queue.py` and run by `harness/aren
    difficulty only for runs with `--difficulty`) are kept and the bag is deleted. An episode is reproduced by re-running its `cmd.txt`.
 4. Analysis: the front ends are paired per scene, invalid runs dropped, and success, collisions, coverage and IDF1 reported. The main
    view counts the scenes the ground-truth front end solves, the secondary view all scenes, both per difficulty tertile and on average.
-   Baseline parameters are the values frozen after tuning on one real-world recording: the defaults of
+   Baseline parameters are the values tuned on one real-world recording: the defaults of
    `src/bf_baselines/launch/{fapp_live,dodt_live}.launch`, `config/dodt_tuned.yaml` and `config/dodtl_tuned.yaml`.

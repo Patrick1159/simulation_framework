@@ -1,4 +1,4 @@
-"""I4 long band behind static occluders by a designed walk - dwell - walk (scenes round, WP-C): ``allow_hidden_dwell`` selects the new builder; off = old path."""
+"""I4 long band behind static occluders by a designed walk - dwell - walk: ``allow_hidden_dwell`` selects this builder."""
 import os
 import sys
 
@@ -16,7 +16,7 @@ from scot_bench import study_primitives as sp   # noqa: E402
 from scot_bench.scenario import scenario_from_dict   # noqa: E402
 from scot_bench.validator import validate_scenario   # noqa: E402
 
-# per-map nominal robot of the astar-only refit (coordinator 2026-11-26)
+# per-map nominal robot
 NOMINAL = {"M2": {"vref": 0.91, "t_lag": 0.0}, "M3": {"vref": 0.95, "t_lag": 0.1}, "M4": {"vref": 0.95, "t_lag": 0.1}}
 
 
@@ -115,7 +115,7 @@ def test_smooth_dist_matches_speed_program():
 
 def test_m4_cell_build_job(tmp_path, monkeypatch):
     """M4 through the cell builder (clutter first, S1 layout, every study check of build_job); allow_hidden_dwell wired in by the matrix key via the test (the make_study_scenes
-    wiring is the WP-E file change in wpC_report.md)."""
+    wiring)."""
     import yaml
     mx = C.load_matrix()
     mx.pop("cell_by_id")

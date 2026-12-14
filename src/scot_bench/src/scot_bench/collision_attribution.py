@@ -1,4 +1,4 @@
-"""Collision attribution: pedestrian-induced vs robot-moving (spec_motion_library.md task 6).
+"""Collision attribution: pedestrian-induced vs robot-moving.
 
 Scripted pedestrians are non-reactive, so a contact can be caused by the robot driving into a pedestrian or by a pedestrian walking into a robot that is
 standing. Both are always reported, with the total, minimum distance and TTC (the metrics already there). A collision EVENT is a contiguous run of samples
@@ -11,7 +11,7 @@ Class of an event, decided at its first sample:
                        (the robot is not moving at the contact, the pedestrian came to it). The reference must be verified before it goes into the paper.
   * ``robot_moving`` : every other contact.
 V_REST is the measured odometry noise level: in the Arena runs the odometry is the Gazebo ground truth; over the stationary pre-GO segments of 8 runs
-(2136 samples, robot commanded zero, runs q-disc / q-twoch 2026-11-07) the twist |v| was <= 1.3e-4 m/s and the position-difference speed (distinct
+(2136 samples, robot commanded zero) the twist |v| was <= 1.3e-4 m/s and the position-difference speed (distinct
 timestamps) <= 2.7 mm/s (p99 0.5 mm/s); V_REST = 5 mm/s is that maximum rounded up. Without cmd_vel in the bag only the odometry criterion is used
 (``cmd_available: false`` in the output).
 Recorded per event: time, pedestrian, robot speed, pedestrian speed, closing speed (-d|p_ped - p_robot|/dt, > 0 approaching), commanded-zero flag, class.

@@ -179,7 +179,7 @@ def test_funnel_scenario_no_empty_heartbeat_while_tracks_exist():
 
 
 def test_delivery_delay_is_not_charged_to_the_coast():
-    """Bridge fix 2026-11-25: stamp 10.0, last_update 10.0, delivered 1.5 s late (t_recv 11.5): kept at t_recv, predicted by 1.5 s."""
+    """Late delivery: stamp 10.0, last_update 10.0, delivered 1.5 s late (t_recv 11.5): kept at t_recv, predicted by 1.5 s."""
     h = b.TrackHold(coast_s=1.0)
     assert h.on_details(10.0, [fields(t_stamp=10.0)], 11.5)
     out = h.tracks_at(11.5)

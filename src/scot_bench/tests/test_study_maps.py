@@ -1,5 +1,5 @@
-"""Acceptance tests of the study maps M1-M4 (scene_build_plan.md section 2.3 a-f) and of install_worlds.sh.
-Laptop only: numpy, scipy, PIL, yaml, bash. Reads the committed files under harness/arena/worlds and the generator harness/arena/study."""
+"""Acceptance tests of the study maps M1-M4 and of install_worlds.sh.
+Needs numpy, scipy, PIL, yaml, bash. Reads the committed files under harness/arena/worlds and the generator harness/arena/study."""
 import json
 import os
 import shutil
@@ -77,7 +77,7 @@ def test_b_polygons_equal_pgm_nonfree_cells(name):
     assert m.free.sum() + (~m.free).sum() == m.w * m.h
     assert (m.occ == ~m.free).all(), "map has unknown (gray) cells"
     xor = int((covered ^ nonfree).sum())
-    assert xor == 0, "%s: %d cells differ between polygons and pgm" % (name, xor)    # tolerance in the plan: <= 1 cell per polygon edge; achieved: 0
+    assert xor == 0, "%s: %d cells differ between polygons and pgm" % (name, xor)    # tolerance: <= 1 cell per polygon edge; achieved: 0
     assert s["canvas"]["x"][1] == pytest.approx(m.w * m.res) and s["canvas"]["y"][1] == pytest.approx(m.h * m.res)
     assert m.origin == [0.0, 0.0, 0.0]
 
@@ -303,7 +303,7 @@ def test_install_worlds_idempotent(tmp_path):
 
 # arena_scot_run.sh flags / --dry-run -----------------------------------------------------------------------------------------
 def _run_copy(tmp_path):
-    """a copy of arena_scot_run.sh with the container paths (/scripts, the venv python, Arena's worlds dir) pointed at the laptop tree"""
+    """a copy of arena_scot_run.sh with the container paths (/scripts, the venv python, Arena's worlds dir) pointed at this tree"""
     arena_ws = tmp_path / "ws" / "worlds"
     arena_ws.mkdir(parents=True)
     (arena_ws.parent / "gazebo_models").mkdir()
@@ -330,7 +330,7 @@ def _dry(tmp_path, scene, *flags):
     return r, out / scene["scenario_id"] / "arena" / ("run_%s" % (flags[flags.index("--seed") + 1] if "--seed" in flags else "1"))
 
 
-def test_start_mode_flag_and_retired_flags(tmp_path):
+def test_start_mode_flag_and_rejected_flags(tmp_path):
     base = {"scenario_id": "t_m1", "arena": {"map": "scot_m1_corridor"}}
     req = ("--frontend", "gt", "--floor-z", "0.0")
     r, d = _dry(tmp_path, base, *req)                                                  # no --start-mode: progress (the only mode)

@@ -1,4 +1,4 @@
-"""Study-scene checks (plan scene_build_plan.md sec. 4.5, run after ``validate_scenario``).
+"""Study-scene checks (run after ``validate_scenario``).
 
 :func:`check_scene` takes the scene dict (as written by ``study_primitives.assemble_scene``: top-level ``study``, ``design``, ``arena`` blocks, per-agent
 ``start`` blocks) and returns a list of :class:`Check`. Every check is recomputed from the scene alone (nominal robot, occluders in the scene, trajectories);
@@ -125,7 +125,7 @@ def check_scene(raw: dict, clearance_fn=None, queue_duration: Optional[float] = 
     dens = ss.density_level(trajs, scn, nom, polys)
     lo, hi = st.get("density", {}).get("band", [0, 99])
     dd = st.get("density", {})
-    if "n_peds" in st:       # scenes round: N is the input, the band is a label; check N and that the recorded labels are the recomputed ones
+    if "n_peds" in st:       # N is the input, the band is a label; check N and that the recorded labels are the recomputed ones
         dpo = ss.density_level(trajs, scn, nom, polys, person_occlusion=True)
         nper = sum(1 for p in scn.pedestrians if p.is_person)
         ok = (nper == st["n_peds"] and dens["level"] == dd.get("level_nominal", dens["level"]) and dd.get("level_static_only", dens["level"]) == dens["level"]
@@ -134,7 +134,7 @@ def check_scene(raw: dict, clearance_fn=None, queue_duration: Optional[float] = 
         dd = None
     elif dd.get("strict", True):
         ok = lo <= dens["level"] <= hi and dens["level"] == dd.get("level_nominal", dens["level"])
-    else:       # I6 high (coordinator 2026-11-22): the label is kept, the achieved level is reported; only consistency and the upper bound are checked
+    else:       # I6 high: the label is kept, the achieved level is reported; only consistency and the upper bound are checked
         ok = dens["level"] <= hi and dens["level"] == dd.get("level_nominal", dens["level"])
     if dd is not None:
         add("density_band", ok, "level %d (max in view %d), band [%d, %d], designed %s" % (dens["level"], dens["max"], lo, hi, st.get("density", {}).get("level_nominal")))
@@ -208,11 +208,11 @@ def check_scene(raw: dict, clearance_fn=None, queue_duration: Optional[float] = 
     persons = [p for p in scn.pedestrians if p.is_person]
     pool = st.get("skin_pool", [])
     skins = [p.skin for p in persons]
-    sim = prm.get("similar_appearance", False) or st.get("skin_mode") == "identical"   # pilot P2: every person the same skin by design
+    sim = prm.get("similar_appearance", False) or st.get("skin_mode") == "identical"   # every person the same skin by design
     distinct = len(set(skins)) == len(skins) if len(skins) <= len(pool) else len(set(skins)) >= min(len(pool), len(skins))
     add("skins", distinct or sim, "skins %s pool %d similar=%s" % (skins, len(pool), sim))
 
-    # ---- crowd background (scenes round WP-E): only what the simulated persons need to pass honestly; no rule is relaxed for the other agents
+    # ---- crowd background: only what the simulated persons need to pass honestly; no rule is relaxed for the other agents
     if st.get("bg_mode") == "crowd":
         probs = []
         core_ids = set(core)

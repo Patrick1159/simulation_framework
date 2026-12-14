@@ -1,4 +1,4 @@
-"""Scenes round WP-G: per-cell scene-length margin (matrix key duration_margin_s) and the skin-neutral build (final skins only from assign_skins)."""
+"""Per-cell scene-length margin (matrix key duration_margin_s) and the skin-neutral build (final skins only from assign_skins)."""
 import os
 import sys
 
@@ -22,8 +22,8 @@ def test_duration_for_default_is_old_rule():
     C._BUNDLES.clear()
 
 
-def test_matrix_v2_margins():
-    mx = C.load_matrix(os.path.join(STUDY, "matrix_v2.yaml"))
+def test_extended_matrix_margins():
+    mx = C.load_matrix(os.path.join(STUDY, "matrix_extended.yaml"))
     crowd = [c for c in mx["cells"] if (c.get("background") or {}).get("mode") == "crowd"]
     assert len(crowd) == 40 and all(c["duration_margin_s"] == 25.0 for c in crowd)
     assert all("duration_margin_s" not in c for c in mx["cells"] if c not in crowd) and mx["duration_margin_s"] == 12.0
@@ -54,8 +54,8 @@ def test_assign_skins_placeholder_pool_unchanged():
 
 
 def test_build_with_12_skin_pool_n8_and_margin(tmp_path):
-    """N = 8 crowd scene: used to fail the build-time `skins` check with the 12-skin pool; now builds, skins distinct from the matrix pool, margin recorded."""
-    mxp = os.path.join(STUDY, "matrix_v2.yaml")
+    """N = 8 crowd scene: builds, skins distinct from the matrix pool, margin recorded."""
+    mxp = os.path.join(STUDY, "matrix_extended.yaml")
     mx = C.load_matrix(mxp)
     mx["cell_by_id"]["M1_I6c"]["n_peds"] = 8                       # the A-family override (make_scenes.py sets the cell key)
     C._BUNDLES.clear()

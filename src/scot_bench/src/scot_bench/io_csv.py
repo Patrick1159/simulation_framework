@@ -1,6 +1,6 @@
 """CSV conventions.
 
-gt.csv        t,id,x,y[,vx,vy,radius]      (v1 files use `timestamp` instead of `t`; both accepted)
+gt.csv        t,id,x,y[,vx,vy,radius]      (`timestamp` is accepted instead of `t`)
               vx,vy: for the Arena scene node the ACTUAL velocity of the scripted pose (0 while the
               pedestrian is held, slope of the trajectory otherwise); before that the PLANNED velocity, also while held.
               ANY analysis that needs a pedestrian's speed should use position differences (`gt_speed_from_positions`)
@@ -186,7 +186,7 @@ def gt_at(gt: GT, pid: int, t, max_gap: float = 1.0):
 #   u_min,u_max,v_min,v_max  image box [px] of the detection (u = column, v = row); img_w,img_h image size [px];
 #                box_from_2d  1 = taken from /umap/2D_bounding_boxes (index-aligned with the 3D list),
 #                0 = reconstructed from the 3D box and the camera intrinsics (ros_mapping.box_px_from_3d),
-#                NaN fields if neither was available. Added 2026-11-07 for the image-border truncation
+#                NaN fields if neither was available. Used for the image-border truncation
 #                test of the tracker (u_min <= margin or u_max >= img_w - margin).
 DET_HEADER_BASE = ["t", "det_id", "cx", "cy", "cz", "x", "y", "z", "width", "height", "thickness"]
 DET_HEADER = DET_HEADER_BASE + ["u_min", "u_max", "v_min", "v_max", "img_w", "img_h", "box_from_2d"]
