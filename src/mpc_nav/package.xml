@@ -4,7 +4,7 @@
   <version>0.0.0</version>
   <description>Closed-loop navigation glue of the evaluation framework: ground-truth front end, SCOT bridge, adapter to the T-MPC planner, safety gate and static channel.</description>
   <maintainer email="pyzhang1@sjtu.edu.cn">SCOT maintainers</maintainer>
-  <license>TODO</license>
+  <license>Apache-2.0</license>
   <buildtool_depend>catkin</buildtool_depend>
   <build_depend>geometry_msgs</build_depend>
   <build_depend>message_generation</build_depend>

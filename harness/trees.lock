@@ -4,4 +4,4 @@
 # $SCOT_TREE (harness/scot.env). Its packages are linked into the one overlay next to the framework's (harness/arena/link_overlay.sh).
 # The SCOT parameters are the launch defaults of that commit (umap/launch/arena.launch); the framework adds only the per-arm config yaml,
 # crop_mode:=maskfill_letterbox for scot, and `--scot-arg K:=V` overrides (the box-tracker ablation = --scot-arg segfirst_tracker:=box, no own tree).
-scot  https://github.com/Patrick1159/SCOT.git  e77469e49da1a77bc6b0c37dd565dc8b88b55b4c  SCOT method: front end (umap) + static channel (scot_static)
+scot  https://github.com/Patrick1159/SCOT.git  f6fdd17c79a372b2c67fe273729fcb89bc4c9a00  SCOT method: front end (umap) + static channel (scot_static)

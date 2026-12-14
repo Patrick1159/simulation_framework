@@ -4,7 +4,7 @@
   <version>0.1.0</version>
   <description>Front-end track interface of the evaluation framework: ScotTrack, ScotTrackArray, ScotTrackMode. Every front end (GT, DODT, FAPP, SCOT) publishes ScotTrackArray on /frontend/tracks; the planner adapter reads it.</description>
   <maintainer email="pyzhang1@sjtu.edu.cn">SCOT maintainers</maintainer>
-  <license>MIT</license>
+  <license>Apache-2.0</license>
   <buildtool_depend>catkin</buildtool_depend>
   <build_depend>message_generation</build_depend>
   <build_depend>std_msgs</build_depend>

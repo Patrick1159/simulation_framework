@@ -29,3 +29,21 @@ Names: `bf_` marks the baseline front ends (DODT, DODT-L, FAPP) and their files;
 
 Third-party repositories that are not vendored (onboard_detector, FAPP, pedestrian simulator, ...) are fetched by
 `harness/docker/fetch_third_party.sh`; their commits and local patches are in `third_party_state/`.
+
+## License
+
+The framework's own code (`harness/`, `src/mpc_nav`, `src/scot_bench`, `src/bf_baselines`, `src/frontend_msgs`) is released under the
+Apache License 2.0 (`LICENSE`). The vendored packages keep their own terms:
+
+| Path | License | Stated in |
+|---|---|---|
+| `src/mpc_planner`, `src/guidance_planner`, `src/ros_tools` | Apache-2.0 | their `LICENSE` files |
+| `src/DecompUtil` | BSD-3-Clause | its `LICENSE` |
+| `src/asr_rapidxml` | BSD-3-Clause (package), MIT (RapidXml) | `License.txt`, `licenses/third_party_licenses.txt` |
+| `src/catkin_simple` | BSD | its `package.xml` |
+| `src/pointcloud_generator` | MIT | its `LICENSE` |
+| `src/roadmap` | none declared by its upstream repository | - |
+
+Software that the build fetches and does not ship here has its own licenses, among them Arena-Rosnav (MIT), onboard_detector (MIT),
+FAPP (MIT), acados (BSD-2-Clause), DINOv2 (Apache-2.0) and FastSAM (AGPL-3.0). The pedestrian skins are listed with source and license
+in `harness/arena/skins/LICENSES_ASSETS.md`.
