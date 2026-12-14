@@ -9,7 +9,6 @@ import numpy as np
 import pytest
 
 from scot_bench import static_layout as sl
-from scot_bench import survivability as sv
 
 HARNESS = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "harness", "arena"))
 if HARNESS not in sys.path:
@@ -58,29 +57,10 @@ def test_duplicate_ids_raise():
         sl.clutter_entries({"clutter": [e, dict(e)]})
 
 
-def test_survivability_uses_the_same_polygons_for_list_and_dict_form():
-    base = {"scenario_id": "s", "world": "map_empty", "seed": 1, "duration": 12.0, "robot": {"start": [0, 0, 0], "goal": [10, 0]},
-            "pedestrians": [{"id": 1, "skin": "x", "radius": 0.25, "trajectory": {"type": "waypoints", "points": [[5, 6], [5, -6]], "speed": 1.0}}]}
-    a = dict(base, arena={"clutter": [[5.0, 1.0, 0.8, 0.6, 0.4, 0.3]]})
-    b = dict(base, arena={"clutter": [{"shape": "box", "x": 5.0, "y": 1.0, "sx": 0.8, "sy": 0.6, "h": 0.4, "yaw": 0.3}]})
-    c = dict(base, arena={})
-    ra, rb, rc = (sv.score_scenario(x, t_max=8.0) for x in (a, b, c))
-    assert ra.S == rb.S and ra.n_cells == rb.n_cells
-    assert rc.n_cells != ra.n_cells or rc.S != ra.S          # the clutter does enter the score
-
-
-# ----------------------------------------------------------------------------------------------- layout sampler and statistics
+# ----------------------------------------------------------------------------------------------- layout sampler
 def hall_clear(p):
     p = np.asarray(p, float)
     return np.minimum.reduce([p[:, 0], 20.0 - p[:, 0], p[:, 1], 20.0 - p[:, 1]])
-
-
-class HallMap:
-    def signed_clearance(self, p):
-        return hall_clear(p)
-
-    def bounds(self):
-        return (0.0, 20.0, 0.0, 20.0)
 
 
 ROUTE = [[10.0, 2.0], [10.0, 18.0]]
@@ -142,20 +122,6 @@ def test_s2_extension_doubles_counts_and_keeps_s1():
     with pytest.raises(sl.LayoutError):
         sl.sample_layout(sl.layout_rng(1, "x", 1), ROUTE, {"low": 1}, map_clear=hall_clear, accept=lambda c: False, max_layout_attempts=1,
                          tries_per_object=5)
-
-
-def test_layout_stats():
-    ents, _ = run_layout(half_width=4.0)
-    arena = {"clutter": [sl.entry_to_yaml(e) for e in ents]}
-    st = sl.layout_stats(arena, (0.0, 0.0), HallMap(), ROUTE, half_width=4.0)
-    assert st["counts"] == sl.S1_COUNTS and st["n_objects"] == 13
-    assert st["min_gap_objects_m"] >= 0.6 - 1e-9 and st["min_gap_wall_m"] >= 0.0
-    assert 0.0 < st["coverage_region"] < 0.2 and 0.0 < st["coverage_map"] < st["coverage_region"] + 1e-9
-    assert st["route_min_clearance_m"] >= 0.9 - 0.25 - 1e-9 or st["counts_by_role"]["near_route"] > 0
-    assert st["region_free_area_m2"] == pytest.approx(8.0 * 16.0, rel=0.03)
-    # exact coverage of one 1 x 1 box inside a 20 x 20 hall
-    one = sl.layout_stats({"clutter": [[10.0, 10.0, 1.0, 1.0, 1.0, 0.0]]}, (0, 0), HallMap())
-    assert one["coverage_map"] == pytest.approx(1.0 / 400.0, rel=0.02)
 
 
 # ----------------------------------------------------------------------------------------------- start clocks (no ROS)

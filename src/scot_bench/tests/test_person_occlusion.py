@@ -50,7 +50,7 @@ def test_synthetic_one_behind_another():
 # ------------------------------------------------------------------------------------------------ n_peds / scene clock
 def test_n_peds_scene_clock_map_empty():
     from test_study_primitives import MAP_EMPTY, _ctx, _scene, empty_clutter
-    from scot_bench.survivability import load_map
+    from scot_bench.free_space import load_map
     ctx = _ctx(5, load_map(MAP_EMPTY), clutter=empty_clutter(), start=(5.0, 12.0, 0.0), goal=(18.0, 12.0), map_name="map_empty")
     ctx.clock, ctx.n_peds = "scene", 5
     scene = _scene(ctx, "I3", sp.build_i3, "mid", size=2, mode="against")
@@ -62,7 +62,7 @@ def test_n_peds_scene_clock_map_empty():
 
 def test_n_peds_below_core_fails():
     from test_study_primitives import MAP_EMPTY, _ctx, empty_clutter
-    from scot_bench.survivability import load_map
+    from scot_bench.free_space import load_map
     ctx = _ctx(5, load_map(MAP_EMPTY), clutter=empty_clutter(), start=(5.0, 12.0, 0.0), goal=(18.0, 12.0), map_name="map_empty")
     ctx.n_peds = 1
     with pytest.raises(sp.BuildFailed):
@@ -71,7 +71,7 @@ def test_n_peds_below_core_fails():
 
 def test_build_i7_map_empty_level_and_split():
     from test_study_primitives import MAP_EMPTY, _ctx, _scene, empty_clutter
-    from scot_bench.survivability import load_map
+    from scot_bench.free_space import load_map
     ctx = _ctx(3, load_map(MAP_EMPTY), clutter=empty_clutter(), start=(5.0, 12.0, 0.0), goal=(18.0, 12.0), map_name="map_empty")
     ctx.clock, ctx.route_extension = "scene", "sink"
     bands = ss.occlusion_bands(dict(ss.COAST_S, scot_max=ss.COAST_S["scot_min"]))

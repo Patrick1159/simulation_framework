@@ -57,15 +57,13 @@ the DODT-L baseline queue and both ablation queues).
 
 ### Per-episode extras (`extras/`, run by `process_run.sh`)
 
-Beside the metrics (as soon as `csv/` is written; for a GT run after them), `process_run.sh` writes `<run-dir>/extras/` for full-batch runs: `coverage.json` (`batch/coverage.py`: `cov_n`, `mov_n`, `fp_slots`,
-`slot_msgs`, `vis_movers`; every run), and for GT-front-end runs `dancetrack.json` (`dancetrack_difficulty.py`: A2 adjacent IoU, A3 relative-position
-switches, A4 occlusion) and `a1.json` (`a1_appearance.py`: A1, DINOv2 ViT-S/14 appearance similarity; needs the run recorded with `--rec-rgb`, the
-appearance venv `APPFEAT_VENV` mounted at `/venvs`, and a GPU or CPU torch). Switch: `EXTRAS=auto`
+Beside the metrics (as soon as `csv/` is written), `process_run.sh` writes `<run-dir>/extras/coverage.json` for full-batch runs
+(`batch/coverage.py`: `cov_n`, `mov_n`, `fp_slots`, `slot_msgs`, `vis_movers`). Switch: `EXTRAS=auto`
 (default: on when the scene is under `scenes/fb`), `EXTRAS=1` (every run), `EXTRAS=0`; the container does not inherit host env, so write
-`EXTRAS=1 bash /scripts/process_run.sh /runs/<id>` as the job command to force it. A run whose metrics already exist still gets its missing extras
-(`FORCE=1` recomputes them). A failed step leaves its file missing and prints `WARNING: extras/<file> missing ... keep the bag`; extras need `raw.bag`
-and `csv/`, so they come before `CLEAN_RUN=1` deletes the bag; a run with a missing extras output (`extras/INCOMPLETE`) keeps everything.
-`pytest extras/test_extras.py` covers the shell wiring and `batch/coverage.py`.
+`EXTRAS=1 bash /scripts/process_run.sh /runs/<id>` as the job command to force it. A run whose metrics already exist still gets a missing
+`coverage.json` (`FORCE=1` recomputes it). A failed step leaves the file missing and prints `WARNING: extras/coverage.json missing ... keep the bag`;
+it needs `csv/`, so it comes before `CLEAN_RUN=1` deletes the run's files; a run with a missing output (`extras/INCOMPLETE`) keeps everything.
+`pytest test_process_run.py` covers the shell wiring and `batch/coverage.py`.
 
 Parallel runs: several containers run side by side (`SLOTS=N`, own ROS / Gazebo masters per container). N-up is not equivalent to 1-up
 (MPC solve time rises), so paper numbers run with `FORMAL=1` (1-up) and every run dir records `slots.txt`. `RENDER=gpu` renders the cameras
@@ -104,12 +102,11 @@ Run dir `<RUNS_DIR>/<run-id>/data/<scene_id>/arena/run_<seed>/` (scripts find ru
 | `planning_metrics.json` | goal, path, clearance and collisions (per kind), message counts, MPC solve time, `valid`, `invalid_reasons`, `success` |
 | `tracking_metrics.json` | MOTA / IDF1 / IDSW on the visible GT, `detection_rate_by_kind`, `latency_chain` per pedestrian |
 | `encounter.json`, `scene_check.json`, `events.json` | encounter flag, scenario validation, GO time |
-| `difficulty.json` | dynamic-scene difficulty; only with the run flag `--difficulty` (off by default) |
 | `csv/` | `gt.csv`, `tracker.csv`, `camera.csv`, `detections.csv`, `mpc_status.csv`, `view_count.csv` (`src/scot_bench/README.md`) |
 | `cmd.txt`, `run.log`, `events.txt`, `slots.txt`, `phase_times.json`, `roslaunch_*.log` | provenance, exit reason, timing, logs |
 
-The metric definitions are in the docstring of `arena_metrics.py`. A metrics block that raises (tracking, latency, encounter,
-difficulty) writes none of its keys and adds `metrics_error:<block>` to `invalid_reasons`; the run is then invalid and the other blocks
+The metric definitions are in the docstring of `arena_metrics.py`. A metrics block that raises (tracking, latency, encounter)
+writes none of its keys and adds `metrics_error:<block>` to `invalid_reasons`; the run is then invalid and the other blocks
 are still written. `harness/docker/check_runs.py` prints the verdict of a run (VALID or the reasons).
 
 ## Scenes

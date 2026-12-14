@@ -79,7 +79,7 @@ def scene_world(raw, scn, base_world, out_dir, entities, skin_table, skins_csv):
             die("list-form clutter entries are not supported: use the dict form")
         nm, xml, z = clutter_sdf(e)
         models.append((nm, xml, e["x"] + off[0], e["y"] + off[1], z, e["yaw"]))
-    trajs = build_trajectories(scn, with_pre_roll=True)
+    trajs = build_trajectories(scn)
     sdf_used = {}
     for ped in scn.pedestrians:
         nm = "ped%d" % ped.id

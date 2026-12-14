@@ -10,8 +10,8 @@ camera_extrinsic.json) and read_bag (below), and writes
                          Goal rule: success = min distance to the goal <= goal_tol at ANY time (`min_goal_distance_m`,
                          `t_goal_reached_s` after go); the run ends goal_settle s after the first entry (arena_wait.py), `t_after_goal_s`
                          records what was actually left. Per kind (scene `pedestrians[].kind`; "ped" = every scripted agent): `agent_kind`,
-                         `collision_events_by_kind`, `min_clearance_by_kind_m`. Also `encounter_happened` / `encounter_detail` (below) and
-                         `difficulty` (summary of difficulty.json, only with --difficulty), and the run's records the script does not compute itself
+                         `collision_events_by_kind`, `min_clearance_by_kind_m`. Also `encounter_happened` / `encounter_detail` (below)
+                         and the run's records the script does not compute itself
                          (stamp_run_info: rtf, map, world_file, lighting, world_info, map_check, frontend, frontend_variant, ref_path_astar).
   tracking_metrics.json  on the VISIBLE GT (FOV, axial depth, not occluded): `mot_all_published` (MOTA/IDF1/IDSW over every published track,
                          incl. TENTATIVE), `detection_rate_by_kind` {all_published, confirmed_only (CONFIRMED + COASTING)}, `visible_gt_by_kind`,
@@ -20,12 +20,10 @@ camera_extrinsic.json) and read_bag (below), and writes
   encounter.json         `encounter_happened` + `detail` per agent (from the GT frames: some agent with min centre distance < 2.0 m and in the
                          camera view >= 1.0 s of the 5.0 s before it; per agent min_dist_m, t_closest_*, in_view_s_pre, flags); csv/view_count.csv
                          (persons in the view wedge per frame); events.json (`t_go_sim`).
-  difficulty.json        only with --difficulty (off by default: the block costs about 2 s a run):
-                         dynamic-scene difficulty (survivability + association measures) from the GT, with the pre-run script value.
-  scene_check.json       validator report of the scenario + realised crossings (offset, time) from the recorded GT + Gazebo actor poses vs GT.
+  scene_check.json       validator report of the scenario + Gazebo actor poses vs GT.
   csv/                   gt.csv tracker.csv camera.csv detections.csv ... (bag_to_csv); mpc_status.csv (this script: one row per /mpc/status
                          message: t_rel_go, success, solve_ms, exit_flag, exit_text and the T-MPC columns).
-Errors: the tracking, latency, encounter and difficulty blocks are all-or-nothing. A block that raises writes none
+Errors: the tracking, latency and encounter blocks are all-or-nothing. A block that raises writes none
 of its keys, appends `metrics_error:<block>: <exception>` to `invalid_reasons` (so `valid` is false), and the other blocks are still written.
 All times are sim times. t_go = stamp of /scot_arena/goal (start of robot goal AND pedestrian script).
 """
@@ -285,33 +283,6 @@ def encounter_from_frames(gt, ot, oxy, vis_fn, t_go, robot_r, ped_r, dt=0.05):
     return any(v["encounter"] for v in detail.values()), detail
 
 
-def difficulty_block(scene_path, scn, off, gt, t_go, start_xy, goal_xy, omap, polys, robot_r, ped_r, csv_dir, odom_t, odom_xy,
-                     t_max=12.0, d_sample=0.5):
-    """Dynamic-scene difficulty of this run (survivability, Shi/Chen et al. IROS 2024, arXiv 2404.14848 Eq. 6, with our static-free-space and
-    operating-region extensions, see scot_bench/survivability.py) + our association-difficulty measures.  Post-run S uses the recorded GT with
-    the time origin at t_go; pre-run S (scenario script, same cells) is reported next to it as a consistency check.  Raises on any failure:
-    main() records it as `metrics_error:difficulty` (valid = false)."""
-    from scot_bench import survivability as sv
-    from scot_bench.difficulty import association_difficulty
-    clear = sv.static_clearance_fn(omap, [p for _, p in polys])
-    post = sv.score_run(gt, ped_r, start_xy, goal_xy, t_go, clear, robot_r, t_max, d_sample, None,
-                        getattr(omap, "dir", None) and os.path.basename(os.path.dirname(os.path.normpath(omap.dir))) or None,
-                        with_sensitivity=True)
-    out = post.to_dict()
-    pre = sv.score_scenario(scene_path, occ_map=omap, robot_radius=robot_r, t_max=t_max, d_sample=d_sample)
-    out["pre_run_S"] = pre.S; out["pre_run_n_cells"] = pre.n_cells
-    out["pre_minus_post_S"] = pre.S - post.S
-    # association difficulty from the labelled run (labels recomputed here; same inputs as the tracking block)
-    opt = os.path.join(csv_dir, "camera_optical.csv")
-    ct, cxy, cyaw = load_camera_csv(opt if os.path.exists(opt) else os.path.join(csv_dir, "camera.csv"))
-    fov = FovParams(scn.camera.h_fov_deg, scn.camera.min_depth, scn.camera.max_depth)
-    occ = [(o.id, np.array(o.polygon, float) + off) for o in scn.occluders]
-    lab = label_run(gt, ct, cxy, cyaw, occ, fov, ped_r, robot_pose=(odom_t, odom_xy), occluding_ids=occluding_ids(scn))
-    lab.events = [e for e in lab.events if e.t >= t_go]
-    out["association"] = association_difficulty(lab, duration=float(odom_t[-1] - t_go))
-    return out
-
-
 def load_yaml(path, _parsed={}):
     """The parsed yaml file, parsed once per content: the scene yaml (~300 kB, 0.2 s) is read under two paths, the scene and the run's copy of it."""
     b = open(path, "rb").read()
@@ -355,7 +326,6 @@ def main():
                     help="robot disc radius [m] = planner settings.yaml robot_radius (arena_scot_run.sh passes it); default: the scene yaml robot.radius")
     ap.add_argument("--map", default="", help="Arena map name (or dir): its non-free cells enter the static clearance")
     ap.add_argument("--frontend", required=True, help="perception front end of the run (gt|dodt|dodtl|fapp|scot|scot_norematch); recorded in planning_metrics.json")
-    ap.add_argument("--difficulty", action="store_true", help="also compute the dynamic-scene difficulty block (difficulty.json, planning_metrics `difficulty`)")
     a = ap.parse_args()
     R = a.run_dir
     bag_path = os.path.join(R, "raw.bag")
@@ -676,25 +646,11 @@ def main():
     except Exception:
         block_error("encounter")
 
-    # ---- scene check: validator + realised crossing from the recorded GT + Gazebo actors vs GT
+    # ---- scene check: validator + Gazebo actors vs GT
     sc = {}
     vkw = {"held_onset": True} if (raw.get("study") or {}).get("held_onset") else {}   # same call as arena_scene_node.py (progress-mode scenes hold the onset)
     rep = validate_scenario(scn, **vkw)
     sc["validator_ok"] = rep.ok; sc["validator"] = str(rep); sc["spec"] = jsonable(rep.achieved)
-    sc["crossings"] = {}
-    for name, c in scn.crossings.items():
-        ids = sorted(p.id for p in scn.pedestrians if p.trajectory.get("type") == "crossing" and p.trajectory["crossing"] == name)
-        if all(i in gt for i in ids):
-            tg = np.arange(t_go, gt[ids[0]][0][-1], 0.02)
-            p0 = np.stack([np.interp(tg, gt[ids[0]][0], gt[ids[0]][1][:, k]) for k in (0, 1)], 1)
-            p1 = np.stack([np.interp(tg, gt[ids[1]][0], gt[ids[1]][1][:, k]) for k in (0, 1)], 1)
-            dd = np.linalg.norm(p0 - p1, axis=1); k = int(np.argmin(dd))
-            ex = rep.achieved[name]
-            sc["crossings"][name] = {"gt_offset_m": float(dd[k]), "gt_t_event_s": float(tg[k] - t_go),
-                                     "spec_offset_m": ex["expected_offset"], "spec_t_event_s": ex["expected_t_event"],
-                                     "offset_err_m": float(dd[k] - ex["expected_offset"]),
-                                     "time_err_s": float(tg[k] - t_go - ex["expected_t_event"]),
-                                     "variant": c["variant"]}
     rm = {}
     for pid, (gt_t, gt_xy) in gt.items():
         nm = "ped%d" % pid
@@ -706,28 +662,14 @@ def main():
                 rm[nm] = {"gazebo_vs_gt_rmse_m": float(np.sqrt((e ** 2).mean())), "max_m": float(e.max()), "n": int(mm.sum()),
                           "kind": next((p.kind for p in scn.pedestrians if p.id == pid), "person")}
     sc["gazebo_actor_vs_gt"] = rm
-    # ---- dynamic-scene difficulty (survivability + association measures), post-run from GT with the pre-run script value alongside; only with --difficulty
-    dif = None
-    if a.difficulty:
-        try:
-            dif = difficulty_block(a.scene, scn, off, gt, t_go, oxy[0], goal_xy, omap, polys, robot_r, ped_r, csv_dir, ot, oxy)
-            json.dump(jsonable(dif), open(os.path.join(R, "difficulty.json"), "w"), indent=1)
-            pm["difficulty"] = {k: dif.get(k) for k in ("S", "S_norm", "difficulty_0_10", "n_cells", "n_region", "frac_cells_hit", "half_width_W", "t_max",
-                                                        "d_sample", "pre_run_S", "pre_minus_post_S")}
-            pm["difficulty"]["association"] = dif.get("association")
-        except Exception:
-            dif = None
-            block_error("difficulty")
     pm["valid"] = not reasons
     pm["invalid_reasons"] = reasons
     json.dump(jsonable(sc), open(os.path.join(R, "scene_check.json"), "w"), indent=1)
     write_planning_metrics(R, pm)
-    dif = dif or {}
     print("VALID" if pm["valid"] else "INVALID " + ",".join(reasons), "coll_ped=%s (ped-induced %s, robot-moving %s) coll_static=%s" % (
         pm["collision_events_ped"], pm["collisions_ped_induced"], pm["collisions_robot_moving"], pm["collision_events_static"]),
-          "path %.2f m goal_dist %.2f min_clear_ped %s min_clear_static %s survivability S=%s (%s/10)" % (
-        pm["path_length_m"], pm["final_goal_distance_m"], pm["min_clearance_ped_m"], pm["min_clearance_static_m"],
-        "%.2f" % dif["S"] if "S" in dif else "n/a", "%.2f" % dif["difficulty_0_10"] if "difficulty_0_10" in dif else "n/a"))
+          "path %.2f m goal_dist %.2f min_clear_ped %s min_clear_static %s" % (
+        pm["path_length_m"], pm["final_goal_distance_m"], pm["min_clearance_ped_m"], pm["min_clearance_static_m"]))
     return 0
 
 

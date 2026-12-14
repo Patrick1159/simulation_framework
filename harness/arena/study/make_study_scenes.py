@@ -328,7 +328,7 @@ def _with_clutter(mx, cell, seed, b, base, preplaced, counts_add, static_spec, i
 
 def _set_layout(ctx, entries):
     """Replace the static clutter of a built StudyCtx (exactly what ``StudyCtx.__init__`` derives from it): polygons, occluders, clearance field, waypoint graph."""
-    from scot_bench.survivability import static_clearance_fn
+    from scot_bench.free_space import static_clearance_fn
     from scot_bench.waypoint_graph import WaypointGraph, free_bounds
     ctx.clutter = sp.clutter_entries(entries)
     ctx.clutter_polys = [sp.clutter_polygon(e) for e in ctx.clutter]
@@ -362,7 +362,7 @@ def _layout_after_core(builder, mx, cell_id, seed, attempt, b, counts):
 
 
 def build_job(args):
-    """Worker: one cell x seed. Returns a record dict (ok, text of the yaml, manifest fields) or a failure record. S2 cells need their S1 partner file on disk."""
+    """Worker: one cell x seed. Returns a record dict (ok, text of the yaml) or a failure record. S2 cells need their S1 partner file on disk."""
     mxsrc, cell_id, seed, skins, out_dir, timeout = args
     mx = mxsrc if isinstance(mxsrc, dict) else C.load_matrix(mxsrc)     # a matrix path, or a loaded matrix with per-cell overrides (make_scenes.py)
     sp.SKINS = BUILD_SKINS       # skin-neutral build: the build-time skins are placeholders (the final skins come from assign_skins below, matrix pool)
@@ -440,17 +440,12 @@ def build_job(args):
                     bad = [c for c in sc.check_scene(rt, clearance_fn=C.clearance_fn_for(b, rt["arena"]["clutter"]), static_spec=counts) if not c.ok]
                     if bad:
                         raise sp.BuildFailed("clutter-first checks: " + "; ".join("%s: %s" % (c.name, c.detail) for c in bad)[:500])
-                    k = attempt
                 else:
-                    text, rt, k, _log = _with_clutter(mx, cell, seed, b, base, [], counts, counts, "S1", True)
-                st = C.static_report(rt, b)
-                rec.update(ok=True, text=text, md5=C.md5_text(text), static=st, elapsed_s=round(time.time() - t0, 1), counters=dict(ctx.stats))
-                rec["manifest"] = manifest_row(mx, cell, seed, rt, st, rec["md5"], attempt, text)
-                rec["manifest"]["layout_draw"] = k
+                    text = _with_clutter(mx, cell, seed, b, base, [], counts, counts, "S1", True)[0]
+                rec.update(ok=True, text=text, elapsed_s=round(time.time() - t0, 1))
                 return rec
             except (sp.BuildFailed, sl.LayoutError) as e:
                 ar["error"] = str(e)[:900]
-                ar["counters"] = dict(getattr(ctx, "stats", {})) if ctx is not None else {}
         rec["error"] = "; ".join("attempt %d: %s" % (a["attempt"], a.get("error", "")[:300]) for a in rec["attempts"])
     except Timeout:
         rec["error"] = "timeout after %ds (attempts %s)" % (timeout, [a.get("error", "running")[:200] for a in rec["attempts"]])
@@ -477,28 +472,13 @@ def _build_s2(mx, cell, seed, skins, out_dir, b, rec, t0):
     spec = {c: int(counts[c]) * f for c in counts}
     s1_ents = sl.clutter_entries(s1["arena"])
     try:
-        text, rt, k, _ = _with_clutter(mx, cell, seed, b, s1, s1_ents, add, spec, "S2", False, partner=s1)
+        text = _with_clutter(mx, cell, seed, b, s1, s1_ents, add, spec, "S2", False, partner=s1)[0]
     except (sp.BuildFailed, sl.LayoutError) as e:
         rec["error"] = "S2: %s" % str(e)[:600]
         rec["elapsed_s"] = round(time.time() - t0, 1)
         return rec
-    rt["study"]["cell_dyn"], rt["study"]["build_attempt"] = partner_id, k
-    stt = C.static_report(rt, b)
-    rec.update(ok=True, text=text, md5=C.md5_text(text), static=stt, elapsed_s=round(time.time() - t0, 1), counters={})
-    rec["manifest"] = manifest_row(mx, cell, seed, rt, stt, rec["md5"], k, text)
+    rec.update(ok=True, text=text, elapsed_s=round(time.time() - t0, 1))
     return rec
-
-
-def manifest_row(mx, cell, seed, scn, stat, md5, attempt, text):
-    st = scn["study"]
-    prm = st.get("params", {})
-    d = {"cell": cell["id"], "map": mx["maps"][cell["map"]]["name"], "interaction": cell["int"], "density_band_name": cell["dens"], "density_band": st["density"]["band"],
-         "density_level_nominal": st["density"]["level_nominal"], "density_max_in_view": st["density"]["max_in_view"], "n_persons": st["density"]["n_persons"],
-         "static_level": cell["static"], "seed": seed, "scenario_id": scn["scenario_id"], "file": scene_rel(cell["id"], seed), "md5": md5, "bytes": len(text.encode()),
-         "duration_s": scn["duration"], "start_mode": st["start_mode"], "build_attempt": attempt, "cell_dyn": st.get("cell_dyn", cell["id"]),
-         "n_agents": len(scn["pedestrians"]), "skins_status": st.get("skins_status"), "params": prm, "events": st["events"], "sync_groups": st["sync_groups"],
-         "static": stat, "frontend_coast_s": st.get("frontend_coast_s"), "route_length_m": st["route_length_m"], "t_goal_nominal_s": st["t_goal_nominal_s"]}
-    return d
 
 
 def draw_skins(pool, persons_ids, seed, mode):

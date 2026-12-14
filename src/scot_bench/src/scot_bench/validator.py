@@ -1,7 +1,6 @@
 """Scenario validator: reject scripts that break kinematic limits, hit static geometry, make
 pedestrians overlap, show a pedestrian standing in view before it moves, or do not realise the
-crossing parameters they promise."""
-import copy
+gap of a designed pedestrian pair."""
 import math
 from dataclasses import dataclass, field
 from itertools import combinations
@@ -12,7 +11,7 @@ import numpy as np
 from . import geometry as geo
 from .labeler import FovParams, ped_visibility
 from .scenario import CAMERA_AHEAD, Scenario
-from .trajectory import Trajectory, build_trajectories, crossing_geometry, crossing_trajectories, quantise_pre_roll
+from .trajectory import Trajectory, build_trajectories
 
 
 PED_GAP_MARGIN = 0.3   # [m] minimal gap between two pedestrian disc boundaries unless the pair is designated (reject d < 2r + margin; the margin
@@ -34,7 +33,7 @@ class Issue:
 @dataclass
 class ValidationReport:
     issues: List[Issue] = field(default_factory=list)
-    achieved: Dict[str, dict] = field(default_factory=dict)  # crossing name -> achieved params
+    achieved: Dict[str, list] = field(default_factory=dict)  # "_pairs": achieved gap of every designated pair
 
     @property
     def ok(self) -> bool:
@@ -87,13 +86,12 @@ def _disc_visible(cam, yaw, centre, radius, polys, fov) -> dict:
 def pre_go_visibility(scn: Scenario, trajs: Optional[Dict[int, Trajectory]] = None) -> Dict[int, dict]:
     """Per pedestrian: is it visible from the robot start pose while it waits at its pre-go pose?
 
-    The pre-go pose is the first sample of its trajectory with pre-roll (the pose it holds until GO or until its
-    pre-roll starts). Visible = ``labeler.ped_visibility`` (the one visibility definition: axial depth in
+    The pre-go pose is the first sample of its trajectory (the pose it holds until its onset). Visible = ``labeler.ped_visibility`` (the one visibility definition: axial depth in
     [min_depth, max_depth], |bearing| <= h_fov/2, centre ray not blocked by an occluder polygon or by the disc of
     another waiting pedestrian). Map walls are NOT used (the scenario does not know the map): the check is
     conservative, a pedestrian hidden only by a wall is reported visible."""
     if trajs is None:
-        trajs = build_trajectories(scn, with_pre_roll=True)
+        trajs = build_trajectories(scn)
     cam, yaw = camera_pose(scn)
     polys = [(o.id, np.asarray(o.polygon, float)) for o in scn.occluders]
     rad = {p.id: p.radius for p in scn.pedestrians}
@@ -104,65 +102,6 @@ def pre_go_visibility(scn: Scenario, trajs: Optional[Dict[int, Trajectory]] = No
         r.update(xy=[float(v) for v in tr.xy[0]], axial_depth=float(rel[0] * math.cos(yaw) + rel[1] * math.sin(yaw)))
         out[pid] = r
     return out
-
-
-class PreRollInfeasible(ValueError):
-    """The pedestrian's own path extended backwards leaves the free space before it becomes invisible."""
-
-
-def required_pre_rolls(scn: Scenario, free_fn=None) -> Dict[int, float]:
-    """Smallest pre-roll [s, multiple of dt] per crossing pedestrian so that its pre-go pose P(-pre_roll) is
-    invisible from the robot start pose (0 if P(0) already is). P(-tau) is the pedestrian's own path extended
-    backwards at its constant speed. Only the FOV and the static occluders count here (other pedestrians are
-    ignored: conservative); :func:`validate_scenario` evaluates the full definition afterwards.
-    ``free_fn(xy (N,2) in scenario coordinates) -> bool (N,)`` (optional, e.g. the occupancy map with margin): the
-    extended path must stay free, else :class:`PreRollInfeasible` (the scenario then has no valid pre-roll)."""
-    cam, yaw = camera_pose(scn)
-    fov = _fov(scn)
-    polys = [(o.id, np.asarray(o.polygon, float)) for o in scn.occluders]
-    out = {}
-    done = set()
-    for ped in scn.pedestrians:
-        tr = ped.trajectory
-        if tr.get("type") != "crossing":
-            out[ped.id] = 0.0
-            continue
-        name = tr["crossing"]
-        c = scn.crossings[name]
-        if name not in done:
-            done.add(name)
-            g = crossing_geometry(c)
-            far = max(float(np.linalg.norm(a - cam)) for a in g["anchors"]) + c["speed"] * c["t_cross"]
-            bound = (far + fov.max_depth + 1.0) / c["speed"]
-            cache = crossing_trajectories(c, scn.dt, scn.dt, (bound, bound))   # tiny horizon: only t <= dt is used
-            for q in scn.pedestrians:
-                if q.trajectory.get("type") == "crossing" and q.trajectory["crossing"] == name:
-                    trq = cache[q.trajectory["role"]]
-                    k0 = int(np.searchsorted(trq.t, -1e-9))             # index of t = 0
-                    pre = None
-                    for k in range(k0, -1, -1):                        # t = 0, -dt, -2dt, ...
-                        if not _disc_visible(cam, yaw, trq.xy[k], q.radius, polys, fov)["visible"]:
-                            pre = quantise_pre_roll(-float(trq.t[k]), scn.dt)
-                            if free_fn is not None and not np.all(free_fn(trq.xy[k:k0 + 1])):
-                                bad = int(np.argmin(free_fn(trq.xy[k:k0 + 1][::-1])))
-                                raise PreRollInfeasible(
-                                    "ped %d: the invisible pre-go point needs a %.2f s pre-roll (%.2f m back), but its path leaves the "
-                                    "free space after %.2f m" % (q.id, pre, pre * c["speed"], bad * scn.dt * c["speed"]))
-                            break
-                    if pre is None:
-                        raise ValueError("ped %d: no invisible pre-go point within %.1f s along its own path" % (q.id, bound))
-                    out[q.id] = pre
-    return out
-
-
-def with_pre_rolls(scn: Scenario, pre: Dict[int, float]) -> Scenario:
-    """Copy of the scenario with ``pre_roll`` set on the crossing pedestrians given in ``pre``."""
-    from .scenario import scenario_from_dict
-    d = copy.deepcopy(scn.to_dict())
-    for p in d["pedestrians"]:
-        if p["trajectory"]["type"] == "crossing" and pre.get(p["id"], 0.0) > 0:
-            p["trajectory"]["pre_roll"] = float(pre[p["id"]])
-    return scenario_from_dict(d)
 
 
 def standing_intervals(tr: Trajectory, min_dur: float = 0.2, v_eps: float = STAND_SPEED):
@@ -191,17 +130,16 @@ def _motion_checks(scn: Scenario, trajs: Dict[int, Trajectory], rep: "Validation
         if tr.onset > 1e-9 and not held_onset:
             rep.issues.append(Issue("starts_after_go", "ped %d starts to move at t=%.2f s > GO: it would wait (possibly in view) while the robot drives"
                                     % (pid, tr.onset)))
-        if spec[pid].get("type") == "timed":
-            dw = [(a, b) for a, b, _ in spec[pid].get("meta", {}).get("dwells", [])]
-            for (a, b) in standing_intervals(tr):
-                if a <= tr.onset + STAND_TAIL:
-                    continue
-                if not any(a >= da - STAND_TAIL and b <= db + STAND_TAIL for da, db in dw):
-                    rep.issues.append(Issue("stands_still", "ped %d stands still during [%.2f, %.2f] s, not a designed dwell" % (pid, a, b)))
-            if np.linalg.norm(tr.velocity_samples()[-1]) < STAND_SPEED:
-                rep.issues.append(Issue("stands_still", "ped %d does not move at the end of the scene" % pid))
-            if np.linalg.norm(tr.xy[0] - tr.xy[min(tr.onset_index + 1, len(tr.t) - 1)]) > 0.2:
-                rep.issues.append(Issue("gt_velocity", "ped %d: first step too long" % pid))
+        dw = [(a, b) for a, b, _ in spec[pid].get("meta", {}).get("dwells", [])]
+        for (a, b) in standing_intervals(tr):
+            if a <= tr.onset + STAND_TAIL:
+                continue
+            if not any(a >= da - STAND_TAIL and b <= db + STAND_TAIL for da, db in dw):
+                rep.issues.append(Issue("stands_still", "ped %d stands still during [%.2f, %.2f] s, not a designed dwell" % (pid, a, b)))
+        if np.linalg.norm(tr.velocity_samples()[-1]) < STAND_SPEED:
+            rep.issues.append(Issue("stands_still", "ped %d does not move at the end of the scene" % pid))
+        if np.linalg.norm(tr.xy[0] - tr.xy[min(tr.onset_index + 1, len(tr.t) - 1)]) > 0.2:
+            rep.issues.append(Issue("gt_velocity", "ped %d: first step too long" % pid))
         # GT velocity = derivative of the replayed trajectory: compare Trajectory.vel with the position difference over +-0.25 s
         t = tr.t[(tr.t >= tr.t[0] + 0.3) & (tr.t <= tr.t[-1] - 0.3)]
         if len(t):
@@ -219,8 +157,6 @@ def _motion_checks(scn: Scenario, trajs: Dict[int, Trajectory], rep: "Validation
     # waiting robot keep-out
     s = np.array(scn.robot.start[:2], float)
     for pid, tr in trajs.items():
-        if spec[pid].get("type") != "timed":
-            continue
         m = tr.t <= START_WINDOW
         d = np.linalg.norm(tr.xy[m] - s[None, :], axis=1)
         if d.min() < rad[pid] + scn.robot.radius + ROBOT_START_KEEP_OUT:
@@ -228,10 +164,6 @@ def _motion_checks(scn: Scenario, trajs: Dict[int, Trajectory], rep: "Validation
                                     % (pid, d.min(), rad[pid] + scn.robot.radius + ROBOT_START_KEEP_OUT, START_WINDOW)))
     # pair gaps
     desig = {frozenset(p["ids"]): p for p in scn.pairs}
-    for name in scn.crossings:      # the two roles of a crossing primitive are a designated pair (their offset is checked by the crossing rules)
-        ids = [p.id for p in scn.pedestrians if p.trajectory.get("type") == "crossing" and p.trajectory["crossing"] == name]
-        if len(ids) == 2:
-            desig.setdefault(frozenset(ids), {"type": "crossing", "ids": ids})
     pair_res = []
     for a, b in combinations(sorted(trajs), 2):
         dmin, tmin, _ = pair_closest_approach(trajs[a], trajs[b])
@@ -248,34 +180,30 @@ def _motion_checks(scn: Scenario, trajs: Dict[int, Trajectory], rep: "Validation
     rep.achieved["_pairs"] = pair_res
 
 
-def validate_scenario(scn: Scenario, tol_offset: float = 0.05, tol_time: float = 0.1,
-                      trajs: Optional[Dict[int, Trajectory]] = None, clearance_fn=None, held_onset: bool = False) -> ValidationReport:
+def validate_scenario(scn: Scenario, trajs: Optional[Dict[int, Trajectory]] = None, clearance_fn=None, held_onset: bool = False) -> ValidationReport:
     """Checks (all must pass):
     speed/acceleration limits (finite differences of the sampled trajectory; the initial jump from
     rest to the start velocity is not counted); pedestrian disc vs static polygons (continuous along
     the sample segments); pedestrian discs overlapping each other; robot start/goal inside an
-    occluder; for each crossing the achieved minimal distance (``lateral_offset``) and the time of
-    closest approach must match the spec within ``tol_offset`` [m] / ``tol_time`` [s].
-    The designed event time is ``t_cross`` for A_continue and ``t_cross + speed/(2 decel_limit)``
-    for B_turn_back (the pedestrians stop at the turning point).
+    occluder.
 
     Motion-library rules (:func:`_motion_checks`): ``starts_after_go`` (onset <= GO for every pedestrian: nobody waits while the robot drives),
-    ``stands_still`` (``timed`` pedestrians stand only inside their designed ``meta.dwells`` and move at the end of the scene), ``gt_velocity`` (the published
+    ``stands_still`` (pedestrians stand only inside their designed ``meta.dwells`` and move at the end of the scene), ``gt_velocity`` (the published
     velocity ``Trajectory.vel`` agrees with the position difference over +-0.25 s), ``off_free_space`` (``clearance_fn(points)`` >= radius + 0.05 m;
-    optional: the scene node has no map), ``robot_start_conflict`` (nobody within r_ped + r_robot + 0.5 m of the waiting robot until 1 s after GO; timed pedestrians only),
+    optional: the scene node has no map), ``robot_start_conflict`` (nobody within r_ped + r_robot + 0.5 m of the waiting robot until 1 s after GO),
     ``ped_proximity`` (undesignated pedestrian pairs keep a gap >= PED_GAP_MARGIN between the DISC BOUNDARIES; the near-miss gap of a designated
     pair is gap = centre distance - r_a - r_b, so a near miss never overlaps: ``ped_overlap`` stays absolute) and ``pair_gap`` (designed ped-ped cross).
 
     Pre-go visibility: no pedestrian may be visible from the robot start pose at the pose where it
-    waits until GO / its pre-roll starts (:func:`pre_go_visibility`, kind ``visible_before_motion``), so no pedestrian
-    is ever seen standing still. ``trajs`` must then be built with ``with_pre_roll=True`` (the default when omitted).
+    waits until its onset (:func:`pre_go_visibility`, kind ``visible_before_motion``), so no pedestrian
+    is ever seen standing still.
 
     ``held_onset`` (opt-in, study scenes of the scene matrix): a pedestrian may start to move after GO (``starts_after_go`` is not raised) because it
     is HELD at its first sample until its onset. That is safe only while the held pose is invisible: ``visible_before_motion`` checks it from the robot start
     pose, ``scene_stats.onset_hold_ok`` / ``study_checks`` along the whole route prefix. Default False."""
     rep = ValidationReport()
     if trajs is None:
-        trajs = build_trajectories(scn, with_pre_roll=True)
+        trajs = build_trajectories(scn)
     radius = {p.id: p.radius for p in scn.pedestrians}
     polys = [(o.id, geo.as_polygon(o.polygon)) for o in scn.occluders]
 
@@ -307,34 +235,13 @@ def validate_scenario(scn: Scenario, tol_offset: float = 0.05, tol_time: float =
             rep.issues.append(Issue("ped_overlap", "peds %d,%d closest %.2f m < %.2f m at t=%.2f"
                                     % (a, b, dmin, radius[a] + radius[b], tmin)))
 
-    for name, c in scn.crossings.items():
-        ids = {}
-        for p in scn.pedestrians:
-            if p.trajectory.get("type") == "crossing" and p.trajectory["crossing"] == name:
-                ids[p.trajectory["role"]] = p.id
-        g = crossing_geometry(c)
-        dmin, tmin, k = pair_closest_approach(trajs[ids[0]], trajs[ids[1]])
-        rep.achieved[name] = {"lateral_offset": dmin, "t_event": tmin, "ped_ids": [ids[0], ids[1]],
-                              "expected_offset": c["lateral_offset"], "expected_t_event": g["t_event"]}
-        t_end = trajs[ids[0]].t[-1]
-        if tmin <= 1e-9 or tmin >= t_end - 1e-9:
-            rep.issues.append(Issue("crossing_out_of_horizon",
-                                    "crossing %s: closest approach not inside (0, duration)" % name))
-            continue
-        if abs(dmin - c["lateral_offset"]) > tol_offset:
-            rep.issues.append(Issue("crossing_offset", "crossing %s: achieved %.3f m vs spec %.3f m"
-                                    % (name, dmin, c["lateral_offset"])))
-        if abs(tmin - g["t_event"]) > tol_time:
-            rep.issues.append(Issue("crossing_time", "crossing %s: achieved t=%.3f s vs spec %.3f s"
-                                    % (name, tmin, g["t_event"])))
-
     _motion_checks(scn, trajs, rep, clearance_fn, held_onset)
 
     for pid, r in pre_go_visibility(scn, trajs).items():
         if r["visible"]:
             rep.issues.append(Issue("visible_before_motion",
                                     "ped %d waits at (%.2f, %.2f) in view of the robot start pose (axial depth %.2f m, FOV %s): "
-                                    "it would stand still in view; needs a pre_roll (required_pre_rolls)"
+                                    "it would stand still in view"
                                     % (pid, r["xy"][0], r["xy"][1], r["axial_depth"], "inside" if r["in_fov"] else "outside")))
 
     for label, pos in (("start", scn.robot.start[:2]), ("goal", scn.robot.goal[:2])):

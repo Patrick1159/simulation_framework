@@ -1,7 +1,7 @@
 """Waypoint graph on the free space of an Arena map.
 
-Free space = {signed clearance >= CLEAR} of the occupancy map (``survivability.OccGrid``: ONE map reader; unknown cells are non-free) united with
-extra static polygons (scene occluders / clutter) through ``survivability.static_clearance_fn``. CLEAR = 0.45 m = pedestrian radius 0.25 m + 0.20 m
+Free space = {signed clearance >= CLEAR} of the occupancy map (``free_space.OccGrid``: ONE map reader; unknown cells are non-free) united with
+extra static polygons (scene occluders / clutter) through ``free_space.static_clearance_fn``. CLEAR = 0.45 m = pedestrian radius 0.25 m + 0.20 m
 margin (the margin of pedestrian paths).
 
 Construction (deterministic from the map; no random numbers):

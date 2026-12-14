@@ -19,7 +19,7 @@ MATRIX_DEFAULT = os.path.join(HERE, "matrix_base.yaml")
 
 from scot_bench import scene_stats as ss            # noqa: E402
 from scot_bench import study_primitives as sp       # noqa: E402
-from scot_bench.survivability import load_map, static_clearance_fn   # noqa: E402
+from scot_bench.free_space import load_map, static_clearance_fn   # noqa: E402
 
 
 def load_matrix(path=None):
@@ -175,20 +175,3 @@ def bundle(name, mx):
 def clearance_fn_for(b: MapBundle, clutter_entries):
     polys = b.structure.all_polys() + [sp.clutter_polygon(e) for e in sp.clutter_entries(clutter_entries)]
     return static_clearance_fn(b.occ, polys)
-
-
-def static_report(raw, b: MapBundle, with_surv=True):
-    """Per-scene static report (scenes_spec): count per height class, footprint coverage, min gaps, survivability."""
-    from scot_bench import static_layout as sl
-    arena = raw.get("arena", {}) or {}
-    rep = sl.layout_stats(arena, occ_map=b.occ, route=[raw["robot"]["start"][:2], raw["robot"]["goal"][:2]])
-    out = {"counts": rep["counts"], "counts_by_role": rep["counts_by_role"], "n_objects": rep["n_objects"],
-           "coverage_region": rep.get("coverage_region"), "coverage_map": rep.get("coverage_map"),
-           "min_gap_objects_m": rep.get("min_gap_objects_m"), "min_gap_wall_m": rep.get("min_gap_wall_m"),
-           "route_min_clearance_m": rep.get("route_min_clearance_m"), "route_min_clearance_objects_m": rep.get("route_min_clearance_objects_m"),
-           "n_objects_in_region": rep.get("n_objects_in_region")}
-    if with_surv:
-        from scot_bench.survivability import score_scenario
-        s = score_scenario(raw, map_name=b.name, maps_root=WORLDS, occ_map=b.occ)
-        out.update(S=float(s.S), S_norm=float(s.S_norm), difficulty_0_10=float(s.difficulty_0_10), frac_cells_hit=float(s.frac_cells_hit))
-    return out

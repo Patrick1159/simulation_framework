@@ -1,6 +1,6 @@
 """pytest for the per-episode extras wiring in process_run.sh and for batch/coverage.py on a tiny synthetic run. The shell block between the markers
 '# ---- extras' and 'RC=0' of process_run.sh is sourced on its own (the rest needs ROS and a container); python = the interpreter running pytest
-(numpy, pandas). dancetrack_difficulty.py / a1_appearance.py need a real Arena run (bag, csv/, static map)."""
+(numpy, pandas)."""
 import json
 import os
 import subprocess
@@ -8,8 +8,7 @@ import sys
 import textwrap
 
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ARENA = os.path.dirname(HERE)
+ARENA = os.path.dirname(os.path.abspath(__file__))
 PR = os.path.join(ARENA, "process_run.sh")
 
 
@@ -44,11 +43,6 @@ def run_block(R, extras="auto", force="0"):
     return subprocess.run(["bash", "-c", script], capture_output=True, text=True)
 
 
-def test_scripts_compile():
-    for f in ("../batch/coverage.py", "a1_appearance.py", "dancetrack_difficulty.py", "image_difficulty.py"):
-        subprocess.run([sys.executable, "-m", "py_compile", os.path.join(HERE, f)], check=True)
-
-
 def test_extras_wanted(tmp_path):
     R = make_run(tmp_path, scene="/scripts/scenes/other/x.yaml")
     assert "NOT_WANTED" in run_block(R).stdout
@@ -58,18 +52,19 @@ def test_extras_wanted(tmp_path):
     assert "RC=" in run_block(make_run(tmp_path / "b")).stdout          # a scenes/fb scene: on by default
 
 
-def test_coverage_json_non_gt(tmp_path):
+def test_coverage_json(tmp_path):
     R = make_run(tmp_path)
     r = run_block(R)
     assert "RC=0" in r.stdout, r.stderr
     d = json.load(open(R / "extras" / "coverage.json"))
     assert set(d) == {"cov_n", "mov_n", "fp_slots", "slot_msgs", "vis_movers", "rule"}
     assert (d["cov_n"], d["mov_n"], d["slot_msgs"], d["fp_slots"]) == (3, 3, 3, 3)    # mover covered at every stamp; the far slot is a static FP
-    assert not (R / "extras" / "dancetrack.json").exists()                              # not a GT run
+    assert not (R / "extras" / "INCOMPLETE").exists()
 
 
-def test_gt_run_missing_outputs_flagged(tmp_path):
-    R = make_run(tmp_path, variant="gt")           # no scene/boxes: dancetrack fails, a1 skipped -> RC=1 and a warning, coverage still written
+def test_missing_output_flagged(tmp_path):
+    R = make_run(tmp_path)
+    os.remove(R / "csv" / "gt.csv")                # coverage.py fails -> RC=1, a warning, and the flag that keeps the run's files
     r = run_block(R)
-    assert "RC=1" in r.stdout and "extras/dancetrack.json missing" in r.stderr
-    assert (R / "extras" / "coverage.json").exists()
+    assert "RC=1" in r.stdout and "extras/coverage.json missing" in r.stderr
+    assert (R / "extras" / "INCOMPLETE").exists()

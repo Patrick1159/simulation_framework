@@ -18,7 +18,7 @@ model weights, and a mini batch that reruns episodes of the paper's batch with a
 |---|---|
 | `harness/` | run harness: episode and queue scripts, metrics, scenes and their generator, real-recording replay, Docker files |
 | `src/mpc_nav` | ground-truth front end, SCOT bridge, adapter to T-MPC, safety gate, static channel |
-| `src/scot_bench` | metrics, labeller, difficulty measures, scene library (ROS-free Python) |
+| `src/scot_bench` | metrics, labeller, scene library (ROS-free Python) |
 | `src/bf_baselines` | DODT / DODT-L / FAPP baselines (live front ends and real-bag runs) |
 | `src/mpc_planner`, `src/guidance_planner`, `src/roadmap`, `src/ros_tools`, `src/DecompUtil`, `src/asr_rapidxml`, `src/catkin_simple` | T-MPC planner and its dependencies |
 | `src/frontend_msgs`, `src/pointcloud_generator` | the track messages every front end publishes; the point-cloud processor in front of FAPP (third-party, MIT) |

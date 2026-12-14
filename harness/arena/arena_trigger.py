@@ -7,7 +7,7 @@
 Args: gx gy sx sy; params ~frame_id (odom), ~path_file (required: csv x,y,yaw written by arena_astar_path.py before the run; the path is NOT recomputed, every
 republication is the same message), ~fire_file (required): armed start, the node initialises, then waits until this file exists before the goal / path / go
 sequence (arena_scot_run.sh creates it at GO). The node then keeps the latched publishers alive and republishes the path at 1 Hz (same points: the planner
-ignores a repeated identical path). No pre-roll: the scene node holds every pedestrian until its start clock is released."""
+ignores a repeated identical path). The scene node holds every pedestrian until its start clock is released."""
 import math
 import sys
 

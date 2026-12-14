@@ -5,13 +5,13 @@ Import from `src/scot_bench/src` (or `pip install -e .`); tests: `python3 -m pyt
 
 | Module | Purpose |
 |---|---|
-| `scenario`, `trajectory`, `validator` | scenario YAML (generated `timed` trajectories; `waypoints` and `crossing` for scenes written by hand), scripted pedestrians, validity checks |
-| `labeler`, `difficulty`, `survivability` | crossing events, occlusion/FOV intervals, survivability, association difficulty |
+| `scenario`, `trajectory`, `validator` | scenario YAML (time-stamped trajectories of the scripted pedestrians and other agents), validity checks |
+| `labeler` | crossing events, occlusion/FOV intervals |
 | `motion`, `waypoint_graph`, `crowd_sim` | pedestrian paths and speed programs, routes on the free space of a map, crowd background by an offline social-force simulation |
 | `study_primitives`, `study_checks`, `scene_stats` | builders of the scene matrix (one per interaction), checks of a built scene, nominal-robot statistics of a scene |
 | `skin_variants` | recolour of a pedestrian skin to a target CIELAB difference |
 | `evaluation`, `mot` | MOTA/IDF1/IDSW vs GT (one implementation; the test cross-checks it against py-motmetrics when installed) |
-| `latency`, `collision_attribution`, `static_layout`, `geometry`, `io_csv`, `ros_mapping` | latency chain, collision attribution, static layer, geometry, CSV readers, ROS message mappings |
+| `latency`, `collision_attribution`, `static_layout`, `free_space`, `geometry`, `io_csv`, `ros_mapping` | latency chain, collision attribution, static layer, occupancy map and clearance, geometry, CSV readers, ROS message mappings |
 | `scripts/bag_to_csv.py` | bag -> CSV files below (needs ROS) |
 
 ## CSV files written by `bag_to_csv.py` (one directory per run)

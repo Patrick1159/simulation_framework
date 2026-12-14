@@ -1,7 +1,7 @@
-"""Static layers of a scene: the `arena.clutter` schema, polygons, per-scene statistics and the reproducible random layout sampler.
+"""Static layers of a scene: the `arena.clutter` schema, polygons and the reproducible random layout sampler.
 
 ROS-free (numpy, plus scipy only inside the connectivity check).  Shared by the scene node (spawn), arena_metrics (per-class clearance,
-detection), survivability (polygons) and the study scene generator.
+detection) and the study scene generator.
 
 Schema of one `arena.clutter` entry (scenario-local coordinates, world = local + arena.offset):
 
@@ -13,7 +13,7 @@ Schema of one `arena.clutter` entry (scenario-local coordinates, world = local +
 Height classes (spec): low h in (0.3, 0.5) boxes and bins; mid h in (0.9, 1.1); tall h in (1.8, 2.2); pole = thin cylinder (r 0.04-0.08), h 2.0.
 Derivation when `cls` is absent: shape cyl with r <= 0.1 and h >= 1.5 -> pole; else h < 0.7 low, h < 1.5 mid, else tall.
 `occludes` (default h >= OCCLUDE_H) = may hide a pedestrian from the level camera; only occluding entries are copied into `scn.occluders` by the
-generator (`occluder_entries`).  `clutter_polygons` returns EVERY entry (it is the static footprint for clearance / collision / survivability).
+generator (`occluder_entries`).  `clutter_polygons` returns EVERY entry (it is the static footprint for clearance / collision).
 A cylinder is a CYL_SIDES-gon whose vertices lie on the circle of radius r / cos(pi / CYL_SIDES) (circumscribed: contains the cylinder, so the
 clearance is conservative by at most 2 percent of r).
 """
@@ -31,7 +31,7 @@ CYL_SIDES = 16
 ROLES = ("layout", "i4_occluder", "near_route")
 DEFAULT_COLOR = (0.4, 0.3, 0.2, 1.0)
 SCHEMA_KEYS = ("id", "shape", "x", "y", "yaw", "sx", "sy", "r", "h", "cls", "occludes", "color", "role")
-# S1 design counts per scene, scaled by the map's free area relative to M2 (see scaled_counts)
+# object counts per class of a reference scene (the scene matrices give the counts per map)
 S1_COUNTS = {"low": 4, "mid": 3, "tall": 3, "pole": 3}
 
 
@@ -146,7 +146,7 @@ def entry_polygon(e: Dict, off=(0.0, 0.0)) -> np.ndarray:
 
 
 def clutter_polygons(arena: Optional[Dict], off=(0.0, 0.0)) -> List[Tuple[str, np.ndarray]]:
-    """[(id, polygon)] of every clutter entry (static footprints). Used by the metrics, survivability and the scene node."""
+    """[(id, polygon)] of every clutter entry (static footprints). Used by the metrics and the scene node."""
     return [(e["id"], entry_polygon(e, off)) for e in clutter_entries(arena)]
 
 
@@ -155,18 +155,8 @@ def occluder_entries(arena: Optional[Dict], off=(0.0, 0.0)) -> List[Tuple[str, n
     return [(e["id"], entry_polygon(e, off)) for e in clutter_entries(arena) if e["occludes"]]
 
 
-def circumradius(e: Dict) -> float:
-    return float(e["r"]) if e["shape"] == "cyl" else 0.5 * math.hypot(e["sx"], e["sy"])
-
-
 def class_counts(entries: Sequence[Dict]) -> Dict[str, int]:
     return {c: sum(1 for e in entries if e["cls"] == c) for c in CLASSES}
-
-
-def scaled_counts(base: Dict[str, int], free_area: float, ref_area: float) -> Dict[str, int]:
-    """Counts scaled by the map's free area relative to the reference map, each class rounded, at least 1 where base > 0."""
-    f = free_area / ref_area
-    return {c: (max(1, int(round(n * f))) if n > 0 else 0) for c, n in base.items()}
 
 
 # ----------------------------------------------------------------------------- geometry helpers
@@ -195,83 +185,6 @@ def _static_clear(pts, map_clear: Optional[Callable], fixed_polys: Sequence[np.n
     for p in fixed_polys:
         d = np.minimum(d, geo.points_polygon_distance(pts, p))
     return d
-
-
-# ----------------------------------------------------------------------------- per-scene statistics
-def layout_stats(arena: Optional[Dict], off=(0.0, 0.0), occ_map=None, route: Optional[Sequence] = None, half_width: float = 3.0,
-                 fixed_polys: Sequence[np.ndarray] = (), robot_radius: float = 0.25, res: float = 0.05) -> Dict:
-    """Per-scene static report.  `occ_map`: anything with ``signed_clearance(xy)`` and ``bounds()`` (map_check.OccMap, survivability.OccGrid);
-    `route` = [start_xy, goal_xy] (world) defines the operating region (band of +-half_width across the segment, along its length); `fixed_polys` = extra structure
-    polygons (world).  Keys: counts (per class, role, total), coverage_region / coverage_map (area of the union of the object footprints over the
-    free area, the free area being map-free cells not inside `fixed_polys`), min_gap_objects_m (min distance between two objects), min_gap_wall_m
-    (object to map / structure), route_min_clearance_m / route_min_clearance_objects_m (robot centre line to static / to the objects only, minus
-    robot_radius), n_objects_in_region.  Distances are polygon distances."""
-    ents = clutter_entries(arena)
-    polys = [entry_polygon(e, off) for e in ents]
-    out = {"n_objects": len(ents), "counts": class_counts(ents),
-           "counts_by_role": {r: sum(1 for e in ents if e["role"] == r) for r in ROLES}}
-    # min gaps
-    mg = None
-    for i in range(len(polys)):
-        for j in range(i + 1, len(polys)):
-            if np.linalg.norm(polys[i].mean(0) - polys[j].mean(0)) > circumradius(ents[i]) + circumradius(ents[j]) + 3.0:
-                continue
-            d = poly_distance(polys[i], polys[j])
-            mg = d if mg is None else min(mg, d)
-    out["min_gap_objects_m"] = mg
-    mw = None
-    if (occ_map is not None or fixed_polys) and polys:
-        mw = min(float(_static_clear(_boundary_samples(p), None if occ_map is None else occ_map.signed_clearance, fixed_polys).min()) for p in polys)
-    out["min_gap_wall_m"] = mw
-    # coverage on a grid
-    def cover(x0, x1, y0, y1, region_mask_fn=None):
-        xs = np.arange(x0 + res / 2, x1, res)
-        ys = np.arange(y0 + res / 2, y1, res)
-        if len(xs) == 0 or len(ys) == 0:
-            return None, 0.0
-        X, Y = np.meshgrid(xs, ys)
-        P = np.stack([X.ravel(), Y.ravel()], 1)
-        m = np.ones(len(P), bool) if region_mask_fn is None else region_mask_fn(P)
-        if occ_map is not None:
-            m &= np.asarray(occ_map.signed_clearance(P)) >= 0.0
-        for p in fixed_polys:
-            m &= ~geo.points_in_polygon(P, p)
-        area = float(m.sum()) * res * res
-        if area <= 0:
-            return None, 0.0
-        inside = np.zeros(len(P), bool)
-        for p in polys:
-            lo, hi = p.min(0), p.max(0)
-            cand = m & (P[:, 0] >= lo[0]) & (P[:, 0] <= hi[0]) & (P[:, 1] >= lo[1]) & (P[:, 1] <= hi[1])
-            if cand.any():
-                idx = np.nonzero(cand)[0]
-                inside[idx] |= geo.points_in_polygon(P[idx], p)
-        return float((inside & m).sum()) * res * res / area, area
-    if route is not None:
-        a, b = np.asarray(route[0], float)[:2], np.asarray(route[1], float)[:2]
-        ab = b - a
-        L = float(np.linalg.norm(ab))
-        u = ab / L
-        nrm = np.array([-u[1], u[0]])
-
-        def band(P):
-            rel = P - a
-            s, t = rel @ u, rel @ nrm
-            return (s >= 0.0) & (s <= L) & (np.abs(t) <= half_width)      # the band the sampler draws from: along the route, +-half_width across
-        c = np.array([a + half_width * nrm, a - half_width * nrm, b + half_width * nrm, b - half_width * nrm])
-        cr, ar = cover(c[:, 0].min(), c[:, 0].max(), c[:, 1].min(), c[:, 1].max(), band)
-        out["coverage_region"], out["region_free_area_m2"] = cr, ar
-        out["n_objects_in_region"] = int(sum(1 for p in polys if band(p.mean(0)[None])[0]))
-        rp = np.linspace(a, b, max(2, int(L / 0.05) + 1))
-        sc = _static_clear(rp, None if occ_map is None else occ_map.signed_clearance, list(fixed_polys) + polys)
-        out["route_min_clearance_m"] = float(sc.min() - robot_radius)
-        so = _static_clear(rp, None, polys) if polys else np.array([np.inf])
-        out["route_min_clearance_objects_m"] = float(so.min() - robot_radius) if np.isfinite(so.min()) else None
-    if occ_map is not None:
-        x0, x1, y0, y1 = occ_map.bounds()
-        cm, am = cover(x0, x1, y0, y1)
-        out["coverage_map"], out["map_free_area_m2"] = cm, am
-    return out
 
 
 # ----------------------------------------------------------------------------- reproducible random layout

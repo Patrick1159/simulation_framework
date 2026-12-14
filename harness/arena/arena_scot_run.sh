@@ -4,7 +4,7 @@
 # /scot_ws = the one overlay: framework packages + the SCOT tree's umap / scot_static, scripts /scripts), under xvfb (arena_launch.sh `scot` mode, which appends --out-root).
 #
 #   arena_scot_run.sh --frontend FE --scene /scripts/scenes/fb/<...>.yaml --map NAME --floor-z Z --duration S --seed N --start-mode progress \
-#       [--vref V] [--lighting lit] [--scot-arg K:=V ...] [--inject SPEC] [--videos] [--rec-depth] [--rec-rgb] [--difficulty] [--no-process] [--dry-run] --out-root /runs/<id>/data
+#       [--vref V] [--lighting lit] [--scot-arg K:=V ...] [--inject SPEC] [--videos] [--rec-depth] [--rec-rgb] [--no-process] [--dry-run] --out-root /runs/<id>/data
 # Any other argument is fatal ("unknown arg", exit 2).
 #
 # --frontend gt|dodt|dodtl|fapp|scot|scot_norematch (required): perception front end (scot_arena.launch frontend:=, frontends/frontend_<name>.launch).
@@ -45,7 +45,6 @@
 #   10 Hz of sim time (arena_video_rec.py), from just before GO to the end, into /videos/<launch id>/{overview,robot}.mp4 (+ .csv frame times); the
 #   run dir gets videos.txt, videos.json and overview_cam.json.
 # --rec-depth / --rec-rgb: record the raw depth (32FC1) / raw RGB image of every frame in the bag (offline replays of the front ends).
-# --difficulty: the metrics also compute the dynamic-scene difficulty block (difficulty.json, planning_metrics `difficulty`; arena_metrics.py --difficulty). Default: off.
 # --no-process: leave the metrics to process_run.sh / post_queue.sh; default: process_run.sh runs at the end.
 # --dry-run: parse the arguments, install the study worlds, create the run dir, then exit 0 before anything is launched or the scene is read.
 # --duration S: sim seconds after GO; the run ends GOAL_SETTLE s after the robot first came within GOAL_TOL of the goal. --seed: labels the run dir
@@ -67,7 +66,7 @@ set -uo pipefail
 SD=/scripts
 LAUNCH_ID=$(basename "${RUN_DIR:-}")   # arena_launch.sh sets RUN_DIR=/runs/<launch id> in the container env (before the script's own RUN_DIR below)
 METHOD=arena   # constant level of the run-dir path (scripts find runs by data/*/*/run_*)
-SCENE=""; FRONTEND=""; DURATION=40; SEED=1; OUT_ROOT=""; PROCESS=1; MAP=; LIGHTING=arena_default; VREF=""; REC_DEPTH=0; REC_RGB=0; VIDEOS=0; SCOT_USER_ARGS=""; FLOOR_Z=""; DRY_RUN=0; INJECT=; DIFFICULTY=
+SCENE=""; FRONTEND=""; DURATION=40; SEED=1; OUT_ROOT=""; PROCESS=1; MAP=; LIGHTING=arena_default; VREF=""; REC_DEPTH=0; REC_RGB=0; VIDEOS=0; SCOT_USER_ARGS=""; FLOOR_Z=""; DRY_RUN=0; INJECT=
 GOAL_TOL=0.6; GOAL_SETTLE=1   # success = min distance to goal <= GOAL_TOL at any time; run ends GOAL_SETTLE s (sim) after the first entry
 READY_TIMEOUT=180             # [s wall] /scot/perception_ok (+ the appearance node for scot / scot_norematch)
 while [[ $# -gt 0 ]]; do case "$1" in
@@ -75,7 +74,7 @@ while [[ $# -gt 0 ]]; do case "$1" in
   --duration) DURATION="$2"; shift 2;; --seed) SEED="$2"; shift 2;; --vref) VREF="$2"; shift 2;;
   --start-mode) [[ "$2" == progress ]] || { echo "--start-mode must be progress (got $2)" >&2; exit 2; }; shift 2;;
   --scot-arg) SCOT_USER_ARGS="$SCOT_USER_ARGS $2"; shift 2;; --inject) INJECT="$2"; shift 2;; --videos) VIDEOS=1; shift;; --rec-depth) REC_DEPTH=1; shift;; --rec-rgb) REC_RGB=1; shift;;
-  --out-root) OUT_ROOT="$2"; shift 2;; --no-process) PROCESS=0; shift;; --difficulty) DIFFICULTY=--difficulty; shift;; --dry-run) DRY_RUN=1; shift;;
+  --out-root) OUT_ROOT="$2"; shift 2;; --no-process) PROCESS=0; shift;; --dry-run) DRY_RUN=1; shift;;
   *) echo "unknown arg $1" >&2; exit 2;; esac; done
 case "$FRONTEND" in gt|dodt|dodtl|fapp|scot|scot_norematch) ;; "") echo "--frontend is required (gt|dodt|dodtl|fapp|scot|scot_norematch)" >&2; exit 2;;
   *) echo "--frontend must be gt|dodt|dodtl|fapp|scot|scot_norematch (got $FRONTEND)" >&2; exit 2;; esac
@@ -363,7 +362,7 @@ log "RTF $(cat "$RUN_DIR/rtf.json")"
 # ---- 11. metrics. The arena_metrics.py arguments go to metrics_args.txt, process_run.sh (inline here, or later by post_queue.sh after --no-process) runs them
 #      (arena_metrics.py also stamps map / world / lighting / rtf / frontend into planning_metrics.json)
 printf '%q ' --run-dir "$RUN_DIR" --scene "$SCENE" --goal-tol $GOAL_TOL --goal-settle $GOAL_SETTLE --map "$MAP" --robot-radius "$ROBOT_R" \
-  --vref "$(head -1 "$RUN_DIR/vref.txt")" --vref-source "$(sed -n 2p "$RUN_DIR/vref.txt" | cut -d' ' -f1)" --frontend "$FRONTEND_NAME" $DIFFICULTY > "$RUN_DIR/metrics_args.txt"
+  --vref "$(head -1 "$RUN_DIR/vref.txt")" --vref-source "$(sed -n 2p "$RUN_DIR/vref.txt" | cut -d' ' -f1)" --frontend "$FRONTEND_NAME" > "$RUN_DIR/metrics_args.txt"
 if [[ $PROCESS == 1 ]]; then
   log "computing metrics"
   bash $SD/process_run.sh "$RUN_DIR" >&2   # (writes metrics.log itself)

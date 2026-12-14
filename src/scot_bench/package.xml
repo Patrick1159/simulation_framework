@@ -3,8 +3,8 @@
   <name>scot_bench</name>
   <version>0.1.0</version>
   <description>
-    SCOT benchmark tools: scenario schema, offline labeler, difficulty metrics (survivability,
-    association difficulty), tracker evaluation (MOTA/IDF1) and skin variant tool. The core Python
+    SCOT benchmark tools: scenario schema and scene generator, offline labeler, tracker evaluation
+    (MOTA/IDF1) and skin variant tool. The core Python
     modules are ROS-free; only scripts/bag_to_csv.py needs ROS.
   </description>
   <maintainer email="patrick@todo.todo">patrick</maintainer>

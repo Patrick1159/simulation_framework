@@ -6,7 +6,7 @@ nothing is trusted from the designed numbers in ``study`` except to compare agai
 
 Checks (name: rule):
   validator                       ``validate_scenario(..., held_onset=study.held_onset)`` is clean
-  progress_compatible             every agent has a ``start`` block, tau* <= onset, no pre-roll, no crossing primitives, sync groups cover pairs
+  progress_compatible             every agent has a ``start`` block, tau* <= onset, sync groups cover pairs
   held_invisible_until_trigger    the held pose is invisible for all nominal poses up to s_on + 1 (time mode) and s* + 2 (progress mode), +-0.5 m lateral
   shift_robust                    independent +-3 s group shifts keep undesignated pairs >= PED_GAP_MARGIN apart
   density_band                    recomputed 1-s sustained in-view person level is in the band and equals the designed one (scenes with study.n_peds: N equals the request, levels are labels)
@@ -73,17 +73,14 @@ def check_scene(raw: dict, clearance_fn=None, queue_duration: Optional[float] = 
     for g, ids in (st.get("sync_groups") or {}).items():
         for i in ids:
             groups[i] = g
-    for pid, p in ped.items():
+    for pid in ped:
         s = raw_ped[pid].get("start")
-        tr = p.trajectory
         if not s:
             probs.append("ped %d has no start block" % pid)
             continue
         on = trajs[pid].onset
         if s["tau_trigger_s"] > on + 1e-6:
             probs.append("ped %d tau* %.2f > onset %.2f" % (pid, s["tau_trigger_s"], on))
-        if tr.get("type") != "timed" or tr.get("t0", 0.0) < -1e-9:
-            probs.append("ped %d has pre-roll / non-timed trajectory" % pid)
         if groups.get(pid) != s["sync_group"]:
             probs.append("ped %d sync group mismatch" % pid)
         if abs(s["tau_trigger_s"] - (nom.t_lag + s["s_trigger_m"] / nom.vref)) > 1e-3:

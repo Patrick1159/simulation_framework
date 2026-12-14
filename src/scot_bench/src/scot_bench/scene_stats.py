@@ -106,7 +106,7 @@ def static_polys(scn: Scenario) -> List[Tuple[str, np.ndarray]]:
 
 def trajs_of(scn: Scenario) -> Dict[int, Trajectory]:
     from .trajectory import build_trajectories
-    return build_trajectories(scn, with_pre_roll=True)
+    return build_trajectories(scn)
 
 
 # ------------------------------------------------------------------------------------------------ visibility

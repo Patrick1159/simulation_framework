@@ -11,7 +11,7 @@ This node validates the scenario, waits until Gazebo reports every object (the c
      pedestrian is held, the derivative of the trajectory otherwise).
      Pedestrians never wait in view: a pedestrian is held at its pre-go pose, which the validator guarantees to be invisible from the robot
      start pose (FOV / depth / occlusion), until its sync group is released (start clocks below). The start clocks start at GO
-     (/scot_arena/go, std_msgs/Empty; GO = the robot's start). There is no pre-roll: a scene with `pre_roll` is rejected.
+     (/scot_arena/go, std_msgs/Empty; GO = the robot's start). No agent moves before GO.
      After the end of the scripted trajectory a pedestrian keeps walking with its last velocity (it does not stop in view).
 Non-human scripted agents (scene type I10; PedSpec.kind != person: robot / cart / box / ...): same trajectory, clock and AgentState
      as a pedestrian, name ``ped<id>`` (every consumer that filters ``ped*`` keeps working), AgentState.type = kind (the actor plugin only reacts to
@@ -234,15 +234,11 @@ def main():
     import yaml
     raw = yaml.load(open(rospy.get_param("~scenario")), Loader=yaml.CSafeLoader)
     study = raw.get("study", {}) or {}
-    for p in scn.pedestrians:
-        if float((p.trajectory or {}).get("pre_roll", 0.0) or 0.0) != 0.0:
-            rospy.logfatal("pedestrian %d has pre_roll: pre-roll is not supported", p.id)
-            sys.exit(2)
     arena = raw.get("arena", {}) or {}
     if arena.get("occluders_by") != "world":
         rospy.logfatal("arena.occluders_by must be 'world' (got %r)", arena.get("occluders_by"))
         sys.exit(2)
-    trajs = build_trajectories(scn, with_pre_roll=True)      # one time grid for all agents; a pedestrian is held at its first sample until its onset
+    trajs = build_trajectories(scn)      # one time grid for all agents; a pedestrian is held at its first sample until its onset
     vkw = {"held_onset": True} if study.get("held_onset") else {}
     rep = validate_scenario(scn, trajs=trajs, **vkw)
     if not rep.ok:

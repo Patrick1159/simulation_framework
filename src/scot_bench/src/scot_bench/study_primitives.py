@@ -4,7 +4,7 @@ One builder per interaction I1-I6, I9, I10, on the path / speed-program machiner
 
 Conventions (see also ``scene_stats``):
 * every agent is a ``timed`` trajectory on the grid t = 0, dt, ..., duration. It is HELD at its first sample (an invisible pose, checked along the route
-  prefix by ``scene_stats.onset_hold_ok``) until its onset ``t_on >= tau*(0.5 m)``; there is NO pre-roll. One scene therefore runs under both start modes:
+  prefix by ``scene_stats.onset_hold_ok``) until its onset ``t_on >= tau*(0.5 m)``; nobody moves before GO. One scene therefore runs under both start modes:
   ``time`` (script clock from GO) and ``progress`` (the clock of a sync group starts when the robot reaches progress s*).
 * every agent carries ``start: {sync_group, s_trigger_m, tau_trigger_s}`` (ped entry key AND ``trajectory.meta.start``); members of one designed
   interaction share one sync group. ``study.sync_groups`` lists them.
@@ -26,7 +26,7 @@ from . import geometry as geo
 from . import motion as mo
 from . import scene_stats as ss
 from .scenario import default_radius, scenario_from_dict
-from .survivability import static_clearance_fn
+from .free_space import static_clearance_fn
 from .trajectory import Trajectory
 from .validator import PED_GAP_MARGIN
 from .waypoint_graph import WaypointGraph, free_bounds

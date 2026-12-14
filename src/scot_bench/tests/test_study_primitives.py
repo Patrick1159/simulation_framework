@@ -15,7 +15,7 @@ from scot_bench import scene_stats as ss          # noqa: E402
 from scot_bench import study_checks as sc         # noqa: E402
 from scot_bench import study_primitives as sp     # noqa: E402
 from scot_bench.scenario import scenario_from_dict   # noqa: E402
-from scot_bench.survivability import load_map     # noqa: E402
+from scot_bench.free_space import load_map     # noqa: E402
 from scot_bench.validator import validate_scenario   # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))

@@ -6,7 +6,7 @@ from scot_bench import crowd_sim as cs
 from scot_bench import study_checks as sc
 from scot_bench import study_primitives as sp
 from scot_bench.scenario import scenario_from_dict
-from scot_bench.survivability import load_map
+from scot_bench.free_space import load_map
 from scot_bench.validator import validate_scenario
 from test_study_primitives import MAP_EMPTY, _ctx, empty_clutter   # noqa: F401
 

@@ -8,9 +8,10 @@ import pytest
 import yaml
 
 from scot_bench.labeler import FovParams, ped_visibility
-from scot_bench.scenario import CAMERA_HEIGHT, ScenarioError, default_radius, make_crossing_scenario, scenario_from_dict
+from scot_bench.scenario import CAMERA_HEIGHT, ScenarioError, default_radius, scenario_from_dict
 from scot_bench.trajectory import build_trajectories
 from scot_bench.validator import validate_scenario
+from timed_scenes import crossing_scene, walk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCENES = os.path.join(HERE, "..", "..", "..", "harness", "arena", "scenes")
@@ -22,10 +23,8 @@ def mixed_scene():
         "scenario_id": "i10_mixed", "world": "empty", "seed": 1, "duration": 20.0,
         "robot": {"start": [0.0, 0.0, 0.0], "goal": [10.0, 0.0]},
         "pedestrians": [
-            {"id": 1, "skin": "arena_actor1", "radius": 0.25,
-             "trajectory": {"type": "waypoints", "points": [[8.0, 9.0], [8.0, -9.0]], "speed": 1.0, "t_start": 0.0, "dwell": False}},
-            {"id": 2, "skin": "", "kind": "box", "size": [0.4, 0.4, 0.3], "color": [0.8, 0.2, 0.2, 1.0],
-             "trajectory": {"type": "waypoints", "points": [[5.0, 6.0], [5.0, -6.0]], "speed": 0.5, "t_start": 0.0, "dwell": False}},
+            {"id": 1, "skin": "arena_actor1", "radius": 0.25, "trajectory": walk([8.0, 9.0], [0.0, -1.0], 20.0)},
+            {"id": 2, "skin": "", "kind": "box", "size": [0.4, 0.4, 0.3], "color": [0.8, 0.2, 0.2, 1.0], "trajectory": walk([5.0, 6.0], [0.0, -0.5], 20.0)},
         ],
     }
 
@@ -81,37 +80,35 @@ def test_person_rejects_non_person_fields():
 
 def test_validator_accepts_slow_box_crossing():
     scn = scenario_from_dict(mixed_scene())
-    trajs = build_trajectories(scn, with_pre_roll=True)
+    trajs = build_trajectories(scn)
     sp = np.linalg.norm(trajs[2].velocity_samples(), axis=1)
-    assert sp.max() == pytest.approx(0.5, abs=0.02)                    # no walking-speed assumption: the follower moves it at 0.5 m/s
+    assert sp.max() == pytest.approx(0.5, abs=0.02)                    # no walking-speed assumption: the box moves at 0.5 m/s
     rep = validate_scenario(scn)
     assert rep.ok, str(rep)
     # slowest and fastest of the I10 range
     for v in (0.3, 1.0):
         d = mixed_scene()
-        d["pedestrians"][1]["trajectory"]["speed"] = v
+        d["pedestrians"][1]["trajectory"] = walk([5.0, 6.0], [0.0, -v], 20.0)
         assert validate_scenario(scenario_from_dict(d)).ok
 
 
 def test_validator_uses_agent_radius_and_flags_overlap():
     d = mixed_scene()
-    d["pedestrians"][1]["trajectory"]["points"] = [[8.0, 9.0], [8.0, -9.0]]     # box path on top of the person's path
-    d["pedestrians"][1]["trajectory"]["speed"] = 1.0
+    d["pedestrians"][1]["trajectory"] = walk([8.0, 9.0], [0.0, -1.0], 20.0)     # box path on top of the person's path
     rep = validate_scenario(scenario_from_dict(d))
     assert "ped_overlap" in rep.kinds()
 
 
 def test_validator_pre_go_visibility_uses_radius():
     d = mixed_scene()
-    d["pedestrians"][1]["trajectory"]["points"] = [[3.0, 0.0], [3.0, -5.0]]      # waits in front of the robot, in view
+    d["pedestrians"][1]["trajectory"] = walk([3.0, 0.0], [0.0, -0.5], 20.0)      # starts in front of the robot, in view
     rep = validate_scenario(scenario_from_dict(d))
     assert "visible_before_motion" in rep.kinds()
 
 
-def test_mixed_crossing_primitive():
-    d = make_crossing_scenario().to_dict()
+def test_person_entry_is_unchanged_next_to_a_non_person():
+    d = crossing_scene()
     p = d["pedestrians"][1]
-    p.pop("radius")
     p.update(kind="cart", size=[0.9, 0.6, 0.9])
     scn = scenario_from_dict(d)
     assert scn.pedestrians[1].kind == "cart" and scn.pedestrians[1].radius == pytest.approx(0.5 * np.hypot(0.9, 0.6))
@@ -139,7 +136,7 @@ def test_low_agent_does_not_occlude_ped_visibility():
 
 
 def test_pedestrian_serialisation_keys():
-    paths = sorted(glob.glob(os.path.join(SCENES, "*.yaml"))) + [os.path.join(HERE, "..", "config", "example_crossing_A.yaml")]
+    paths = sorted(glob.glob(os.path.join(SCENES, "fb", "base-M1I1*", "*.yaml")))[:3]
     assert paths
     n = 0
     for pth in paths:
@@ -224,7 +221,7 @@ def test_metrics_occluding_ids():
     assert am.occluding_ids(scenario_from_dict(d)) == {1}                    # the 0.3 m box does not occlude
     d["pedestrians"][1]["size"] = [0.9, 0.6, 0.9]
     assert am.occluding_ids(scenario_from_dict(d)) is None                   # everybody occludes: None
-    assert am.occluding_ids(make_crossing_scenario()) is None
+    assert am.occluding_ids(scenario_from_dict(crossing_scene())) is None
 
 
 def test_metrics_detection_rate_by_kind():
