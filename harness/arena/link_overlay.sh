@@ -4,7 +4,7 @@
 #   link_overlay.sh [--dry]
 # Env (all required; build_overlays.sh sets them from scot.env):
 #   SF=<simulation_framework tree>   framework packages (planner family, mpc_nav, scot_bench, frontend_msgs, baselines, ...): the list MAP below
-#   SCOT_TREE=<SCOT tree>            the method: EVERY package directly under $SCOT_TREE/src (a dir with package.xml; today umap = the SCOT front end,
+#   SCOT_TREE=<SCOT tree>            the method: EVERY package directly under $SCOT_TREE/src (a dir with package.xml: umap = the SCOT front end,
 #                                    scot_static = the static channel's umap_extract); umap and scot_static must be there. A SCOT package with the
 #                                    name of a framework package is an error.
 #   OV=<overlay workspace>           the overlay dir and its src/ are created when missing (build_overlay.sh runs `catkin init`).
@@ -31,7 +31,7 @@ for d in "$SCOT_TREE"/src/*/; do
 done
 [[ "${1:-}" == --dry ]] && { for k in "${!MAP[@]}"; do echo "$OV/src/$k -> ${MAP[$k]}"; done | sort; exit 0; }
 mkdir -p "$OV/src"
-for l in "$OV"/src/*; do   # links of packages that are not in MAP (deleted packages, the v2 umap's pointcloud_generator path, ...)
+for l in "$OV"/src/*; do   # links of packages that are not in MAP
   [[ -L $l ]] || continue; k=$(basename "$l")
   [[ -n "${MAP[$k]:-}" ]] || { echo "removing stale link $l -> $(readlink "$l")"; rm "$l"; }
 done

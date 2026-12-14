@@ -1,4 +1,4 @@
-"""Shared helpers of the study-scene generator and checker (phase 2): paths, matrix, map bundles (structure + occupancy map + keepouts), scene dump, static report."""
+"""Shared helpers of the study-scene generator and checker: paths, matrix, map bundles (structure + occupancy map + keepouts), scene dump, static report."""
 import hashlib
 import json
 import math
@@ -33,7 +33,7 @@ def load_matrix(path=None):
 def nominal_params(mx, map_ref):
     """(vref, t_lag) of the NOMINAL robot that scenes on a map are designed against (design / visibility / duration only; the planner's commanded
     vref is common_args --vref and is not changed). Matrix key ``nominal_robot: {M1: {vref: .., t_lag: ..}, ...}``; ``map_ref`` is the map key (M1) or the
-    map name (scot_m1_corridor). Absent key or absent field = the global ``vref`` / ``t_lag`` (old behaviour, byte-identical scenes)."""
+    map name (scot_m1_corridor). Absent key or absent field = the global ``vref`` / ``t_lag`` (the default)."""
     nr = mx.get("nominal_robot") or {}
     key = map_ref if map_ref in mx.get("maps", {}) else next((k for k, v in mx.get("maps", {}).items() if v.get("name") == map_ref), map_ref)
     e = nr.get(key) or {}

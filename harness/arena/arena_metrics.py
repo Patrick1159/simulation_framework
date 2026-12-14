@@ -141,7 +141,7 @@ def read_bag(read):
         elif topic == "/mpc/status":
             # exit_flag / exit_text: solver exit code of the solve (None when the bag has none)
             # T-MPC diagnostics (mpc_nav/MPCStatus): guidance classes found, selected solver / class, per-solver
-            # exit code / class / objective (None / empty for bags of an older planner binary)
+            # exit code / class / objective (None / empty when the bag carries none)
             d["status"].append((ts, bool(m.success), float(m.solve_time_ms), getattr(m, "exit_flag", None), getattr(m, "exit_text", None),
                                 getattr(m, "n_guidance", None), getattr(m, "best_solver", None), getattr(m, "best_class", None),
                                 list(getattr(m, "solver_exit_codes", None) or []), list(getattr(m, "solver_classes", None) or []),
@@ -499,7 +499,7 @@ def main():
     pm["planner_obstacle_msgs"] = len(ob); pm["planner_obstacle_nonempty_msgs"] = int(sum(1 for r in ob if r[1] > 0))
     pm["rematch_msgs"] = pm["scot_tracks_nonempty_msgs"]    # the name check_runs.py and the run checks read
     pm["mpc_status_msgs"] = len(st); pm["mpc_success_frac"] = float(np.mean([r[1] for r in st])) if st else None
-    # solver exit code histogram (after GO): {exit_flag: {"n", "text"}}; {} when the bag carries none (old planner binary)
+    # solver exit code histogram (after GO): {exit_flag: {"n", "text"}}; {} when the bag carries none
     ex = {}
     for r in st:
         if r[3] is not None:
@@ -515,13 +515,13 @@ def main():
             nb.append(int(r[5]))
         if r[7] is not None and int(r[7]) >= 0:
             bc[str(int(r[7]))] = bc.get(str(int(r[7])), 0) + 1
-    pm["mpc_solver_exit_hist"] = sx                       # {} for an old binary
+    pm["mpc_solver_exit_hist"] = sx                       # {} when the bag carries none
     pm["mpc_n_guidance_mean"] = float(np.mean(nb)) if nb else None
     pm["mpc_best_class_hist"] = bc
     # csv/mpc_status.csv: every /mpc/status message of the bag (also before GO), one row per solve
     os.makedirs(csv_dir, exist_ok=True)
     with open(os.path.join(csv_dir, "mpc_status.csv"), "w") as f:
-        # last six columns (T-MPC, empty for old bags): n_guidance = topology classes found, best_solver / best_class = the solution used
+        # last six columns (T-MPC, empty when the bag carries none): n_guidance = topology classes found, best_solver / best_class = the solution used
         # (class 2*n_paths = the unguided T-MPC++ solver), solver_* = ';'-separated per parallel solver (guided 0..n_paths-1, unguided last; exit -1 = not run)
         f.write("t_rel_go,success,solve_ms,exit_flag,exit_text,n_guidance,best_solver,best_class,solver_exit,solver_class,solver_obj\n")
         f.writelines("%.3f,%d,%.2f,%s,%s,%s,%s,%s,%s,%s,%s\n" % (

@@ -80,7 +80,7 @@ def read_run(run_dir, source, config_radius):
     import yaml
     bag_path = os.path.join(run_dir, "raw.bag")
     fe_path = os.path.join(run_dir, "frontend.txt")
-    frontend = open(fe_path).read().strip().split("+")[0] if os.path.exists(fe_path) else "scot"   # "<name>+diag_gtfilter" = a --diag-gtfilter run
+    frontend = open(fe_path).read().strip().split("+")[0] if os.path.exists(fe_path) else "scot"
     scene = yaml.safe_load(open(os.path.join(run_dir, "scene.yaml")))
     kinds = {int(p["id"]): str(p.get("kind", "person") or "person") for p in scene.get("pedestrians", []) or []}
     tracks_topic = "/scot/tracks" if frontend == "scot" else "/frontend/tracks"

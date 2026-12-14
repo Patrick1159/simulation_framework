@@ -2,8 +2,8 @@
 #  * camera intrinsics = the Arena camera_info.
 #  * dynamic_only / static_only / filter_ground / static_ground_z_max are set in this file (private ns /camera_node/...), because the
 #    node reads them with a private NodeHandle: full cloud, ground removed (filter_ground), not masked by detection boxes.
-#  * static_ground_z_max: 0.05 m above the floor by default; the Arena floor z in the map frame depends on the map (corridor -0.25,
-#    hospital_small / map_empty 0.0), so it is set per run from the bag (floor_z = z of /scot_disc/odom, base_link is on the floor).
+#  * static_ground_z_max: 0.05 m above the floor by default; the Arena floor z in the map frame depends on the map
+#    (0.0 in the study maps), so it is set per run from the bag (floor_z = z of /scot_disc/odom, base_link is on the floor).
 camera:
   view_field: 4.0        # pass-through on camera z (m)
   self_filter: 0.0025

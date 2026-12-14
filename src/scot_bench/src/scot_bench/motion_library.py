@@ -12,11 +12,11 @@ Rules that hold for EVERY primitive:
     outlasts the scene; the only standing intervals are the dwells the primitive designs (stop-and-go, conversation, turn-back, in-place turns), listed in
     ``meta.dwells``.
 
-Primitives (provenance of the numbers: survey 3.2 table; [design] = no source, stated as such):
+Primitives ([design] = a design choice without a literature source):
   P1 walk            straight leg between two nodes in line of sight (>= 6 m), v ~ U(1.0, 1.4) m/s (given by the caller)
   P2 turn            route with >= 1 heading change >= 45 deg (arc R >= 1 m, or in place), chain of 2-3 graph legs
   P3 turn-back       walk >= 5 m, optional hesitation dwell, reverse in place (= P2 with 180 deg) and walk back along the same route
-  P4 stop-and-go     2-3 legs with 1-2 stops: dwell ~ hesitation U(0.5, 2) s [survey P4] or conversation 5 / 10 s [Arena TALKING_BASE_TIME 5 / 10]
+  P4 stop-and-go     2-3 legs with 1-2 stops: dwell ~ hesitation U(0.5, 2) s [design] or conversation 5 / 10 s [Arena TALKING_BASE_TIME 5 / 10]
   P5 wander          chain of random goals, shortest path, stop probability per goal U(0.10, 0.25) [Arena CHATTING_PROBABILITY], dwell as P4
   P6 corridor transit with (alpha = 0) / against (alpha = 180) the robot's main flow, lateral offset 0.8-1.4 m [design], side-by-side at the nominal
                      robot position at the design time
@@ -37,11 +37,11 @@ from .waypoint_graph import WaypointGraph, segment_min_clearance
 
 PRE_ROLL_MAX = 15.0       # [s] longest pre-roll [design]: the scene node delays the robot's GO by it
 SPEED_RANGE = (1.0, 1.4)  # [m/s] (Brown 2021: 1.35, ETH: 1.38)
-HESITATION = (0.5, 2.0)   # [s] survey P4
+HESITATION = (0.5, 2.0)   # [s] [design]
 CONVERSATION = (5.0, 10.0)  # [s] Arena TALKING_BASE_TIME 5 / 10 s
 P_STOP = (0.10, 0.25)     # per goal, Arena default_actor_config CHATTING_PROBABILITY
-LAG = (1.0, 3.0)          # [s] follow lag [design, survey P8]
-GROUP_OFFSET = (0.6, 1.0)  # [m] centre-to-centre [design, survey P8]
+LAG = (1.0, 3.0)          # [s] follow lag [design]
+GROUP_OFFSET = (0.6, 1.0)  # [m] centre-to-centre [design]
 GAP_TARGETS = (0.3, 0.6, 1.0)  # [m] ped-ped near-miss gap between disc boundaries
 P6_LATERAL = (0.8, 1.4)   # [m]
 P7_LEAD = (1.5, 3.5)      # [m]

@@ -44,7 +44,7 @@ SPEED_PERSON = (1.0, 1.4)
 SPEED_I10 = (0.3, 1.0)
 BANDS_DENSITY = {"low": (1, 3), "mid": (4, 8), "high": (9, 15)}
 SKINS = ("arena_actor1", "arena_actor2")
-OCCLUDES_H = 1.5        # D4: an object occludes iff it is at least this tall
+OCCLUDES_H = 1.5        # an object occludes iff it is at least this tall
 I10_SIZES = {"robot": lambda r: [0.5, 0.4, float(r.uniform(0.3, 0.5))],
              "cart": lambda r: [float(r.uniform(0.8, 1.0)), 0.5, 0.9],
              "box": lambda r: [0.3, 0.3, float(r.uniform(0.2, 0.3))]}
@@ -217,7 +217,7 @@ class StudyCtx(object):
         self.goal = tuple(float(v) for v in goal[:2])
         self.vref, self.t_lag = float(vref), float(t_lag)
         self.dt = DT
-        self.duration = float(duration) if duration is not None else math.ceil((self.nom.t_goal + 12.0) / DT - 1e-9) * DT      # D14
+        self.duration = float(duration) if duration is not None else math.ceil((self.nom.t_goal + 12.0) / DT - 1e-9) * DT      # nominal travel time + 12 s
         self.r_ped, self.r_robot = 0.25, 0.25
         self.clutter = clutter_entries(clutter)
         self.clutter_polys = [clutter_polygon(e) for e in self.clutter]
@@ -684,7 +684,7 @@ def _headon_anchor(ctx, lam_max=0.6):
 
 
 def build_i1(ctx: StudyCtx) -> Built:
-    """I1 head-on (control): one pedestrian walks against the robot, lateral offset U(0, 0.6) m at the nominal meeting point (D6)."""
+    """I1 head-on (control): one pedestrian walks against the robot, lateral offset U(0, 0.6) m at the nominal meeting point."""
     xp, u, T, s_m, lam = _headon_anchor(ctx)
     rr = anchored_walk(ctx, xp, u, T, ctx.speed(), ctx.r_ped, ("I1",))
     if rr is None:
@@ -751,7 +751,7 @@ def build_i2(ctx: StudyCtx, delta: float, theta: float, similar: bool = False, s
 
 # ------------------------------------------------------------------------------------------------ I3 group
 def build_i3(ctx: StudyCtx, size: int, spacing: Optional[float] = None, mode: Optional[str] = None) -> Built:
-    """I3: ``size`` (2 or 3) pedestrians side by side, centre spacing U(0.55, 1.0) m (D8), walking against the robot path ('against') or across it
+    """I3: ``size`` (2 or 3) pedestrians side by side, centre spacing U(0.55, 1.0) m, walking against the robot path ('against') or across it
     ('across'). The leader's straight path is translated rigidly for the other members, so the spacing is exact."""
     nom, r = ctx.nom, ctx.rng
     d = float(r.uniform(0.55, 1.0)) if spacing is None else float(spacing)
@@ -978,7 +978,7 @@ def n_persons(agents) -> int:
 def add_background(ctx: StudyCtx, agents: List[Agent], band: Tuple[int, int], axis_only: bool = False, max_cand: int = 200, hidden: bool = True,
                    group_prefix: str = "bg", t_in_min: float = 0.0, lanes: bool = False, window_s: Optional[float] = None, n_peds: Optional[int] = None) -> dict:
     """Add one-person interactions until the 1-s sustained in-view level reaches band[0]; a candidate that makes the level exceed band[1] or violates a
-    pairwise gap is rejected. Candidates are placed where they enter the wedge during the encounter window (D11). Returns {level, added, tried}.
+    pairwise gap is rejected. Candidates are placed where they enter the wedge during the encounter window. Returns {level, added, tried}.
     ``n_peds``: stop when the scene has that many persons in total; the band is then no stop rule and no rejection rule (``level`` is
     reported). ``ctx.clock == "scene"``: the candidate joins the scene's sync group, so ``_pair_ok`` checks its gaps at the nominal timing only."""
     nom, r = ctx.nom, ctx.rng
@@ -1435,7 +1435,7 @@ def build_i4(ctx: StudyCtx, level: str, bands: Optional[dict] = None, max_cand: 
 
 # ------------------------------------------------------------------------------------------------ I5 stop / turn-back
 def build_i5(ctx: StudyCtx, mode: str, approach: Optional[str] = None, anchor_s: Optional[float] = None, side: Optional[float] = None, exit_along: bool = False) -> Built:
-    """I5: head-on or crossing pedestrian that, when the nominal robot is D U(3, 5) m away (D9), stops (dwell U(1.5, 3) s, then continues) or turns back
+    """I5: head-on or crossing pedestrian that, when the nominal robot is U(3, 5) m away, stops (dwell U(1.5, 3) s, then continues) or turns back
     (stops, turns in place, walks back). ``mode`` is 'stop' or 'turn_back'."""
     nom, r = ctx.nom, ctx.rng
     approach = approach or str(r.choice(["headon", "cross"]))
@@ -1609,7 +1609,7 @@ def assemble_scene(ctx: StudyCtx, sid: str, seed: int, interaction: str, built: 
                          "n_persons": sum(1 for a in ags if a.is_person)},
              "events": sorted(built.events, key=lambda e: e["t"]), "sync_groups": groups, "params": info,
              "skin_pool": list(SKINS), "vref": ctx.vref, "t_lag": ctx.t_lag, "route_length_m": round(ctx.nom.L, 3), "t_goal_nominal_s": round(ctx.nom.t_goal, 3)}
-    if ctx.n_peds is not None:          # N is an input, the band is a label: reported in-view levels (static-only = D11 definition, and with person occlusion)
+    if ctx.n_peds is not None:          # N is an input, the band is a label: reported in-view levels (static-only = the definition, and with person occlusion)
         dp = ss.density_level(trajs, scn, ctx.nom, person_occlusion=True)
         study["n_peds"] = int(ctx.n_peds)
         study["clock"] = ctx.clock

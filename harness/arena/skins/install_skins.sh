@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # install_skins.sh (inside the scot-arena container; arena_scot_run.sh calls it): make the SCOT pedestrian skins visible to Gazebo and to arena_scene_node.py.
 #   entities  <ENTITIES>/<entity> -> <SCRIPTS>/skins/<entity>   (sdf/<entity>.sdf + yaml/<entity>.yaml, in git; arena_scene_node.py ~skin_dir reads <entity>/sdf/<entity>.sdf)
-#   meshes    ~/.gazebo/models/<model> -> <ASSETS>/models/<model>   (model.config + meshes/*.dae/*.png, NOT in git; ASSETS = /assets/skins = host ~/SCOT/assets/skins,
+#   meshes    ~/.gazebo/models/<model> -> <ASSETS>/models/<model>   (model.config + meshes/*.dae/*.png, NOT in git; ASSETS = /assets/skins = the host's SKINS_DIR,
 #             mounted read-only by arena_launch.sh). Gazebo searches ~/.gazebo/models in addition to the GAZEBO_MODEL_PATH that Arena overrides (same mechanism as
 #             the static library in arena_scot_run.sh). Links are replaced atomically only when they differ (parallel containers are safe); nothing in the Arena checkout
 #             except the new entity symlinks is touched, existing entities never.
@@ -30,7 +30,7 @@ if [ -d "$ASSETS/models" ]; then
   mkdir -p "$MODELS" || RC=1
   for m in "$ASSETS"/models/*/; do [ -d "$m" ] || continue; link "${m%/}" "$MODELS/$(basename "$m")" || RC=1; NM=$((NM + 1)); done
 else
-  echo "install_skins: WARNING no $ASSETS/models: skin entities are installed but their meshes are missing (rsync ~/SCOT/assets/skins first)" >&2; RC=1
+  echo "install_skins: WARNING no $ASSETS/models: skin entities are installed but their meshes are missing (run harness/fetch_assets.sh first)" >&2; RC=1
 fi
 if [ $VERIFY = 1 ] && [ -f "$ASSETS/MANIFEST.md5" ]; then ( cd "$ASSETS" && md5sum -c --quiet MANIFEST.md5 ) >&2 || { echo "install_skins: MANIFEST md5 mismatch" >&2; RC=5; }; fi
 echo "install_skins: $NE entity dir(s), $NM mesh model(s) (rc=$RC)"

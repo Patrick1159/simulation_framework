@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""bf_realbag_to_scorer.py <out_dir>  -- native DODT / FAPP logger CSVs of one real-bag replay -> the frozen real-bag scorer's
-tracker format (/data/rosbag_rerun/scripts: idf1_three_scenes.per_frame, eval_2d_umeyama.py):
+"""bf_realbag_to_scorer.py <out_dir>  -- native DODT / FAPP logger CSVs of one real-bag replay -> the tracker
+format rb_score.py reads:
     time,tracker_id,pos_x,pos_y,pos_z,vel_x,vel_y,vel_z
-in the mocap WORLD frame (score with tracker_frame 'world' and the world-frame GT, as the archived FAPP). time = sim time =
+in the mocap WORLD frame (score with tracker_frame 'world' and the world-frame GT). time = sim time =
 bag record time, the clock of image_timestamps.csv (rospy_time). pos_z / vel_z = 0 (both loggers are 2-D; the scorer is 2-D).
 DODT: every row of dodt_native.csv (= the boxes getDynamicObstacles() returned). FAPP: rows with matched == 1 (= what /states
 carries). Writes <out_dir>/scorer/{dodt,dodtl,fapp}.csv."""

@@ -1,6 +1,6 @@
 # skins_src.yaml: hand-written source of the pedestrian skin set (build_skins.py reads it and writes skin_table.yaml, the entity dirs and the asset tree).
-# Skin id in a scene yaml = arena_<entity>; entity dir = skins/<entity>/{sdf,yaml}. Mesh files live OUTSIDE git on the compute machine in
-# ~/SCOT/assets/skins/models/<entity>/meshes (see install_skins.sh, LICENSES_ASSETS.md).
+# Skin id in a scene yaml = arena_<entity>; entity dir = skins/<entity>/{sdf,yaml}. Mesh files live OUTSIDE git in
+# SKINS_DIR/models/<entity>/meshes (harness/scot.env; see install_skins.sh, LICENSES_ASSETS.md).
 #   src       path under --incoming (the downloaded mesh sources) or `man:` = Arena gazebo_models/actor/meshes
 #   anim      walk_hunav | walk_man | self   (animation DAE; `self` = animation inside the skin DAE)
 #   clothing_texture: png whose mean colour is reported as the nominal colour (textured skins)

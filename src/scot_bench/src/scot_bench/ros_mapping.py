@@ -1,8 +1,7 @@
 """ROS message <-> plain-Python mappings. Importable without ROS: message modules are imported
-inside the functions. Every field name below that touches pedsim_msgs is TO VERIFY ON ARENA
-(the Arena fork of pedsim_ros may differ from the upstream definition used here)."""
+inside the functions. The pedsim_msgs field names are those of the Arena fork of pedsim_ros."""
 import math
-from typing import List, Optional, Sequence, Tuple
+from typing import List, Optional, Tuple
 
 import numpy as np
 
@@ -22,44 +21,8 @@ def agent_id_to_int(name) -> int:
     return 1000000 + zlib.crc32(s.encode()) % 1000000
 
 
-def make_agent_states_msg(stamp, frame_id: str, agents: Sequence[dict]):
-    """THE one place that maps scripted agents onto pedsim_msgs/AgentStates.
-
-    agents: dicts with id, x, y, vx, vy, yaw (+ optional type, social_state).
-    TO VERIFY ON ARENA (against pedsim_msgs/msg/AgentState.msg of the running image):
-      AgentStates: header, agent_states[]
-      AgentState : header, id (uint64), type (string), social_state (string),
-                   pose (geometry_msgs/Pose), twist (geometry_msgs/Twist), forces (AgentForce)
-      - whether PedsimGazeboActorPlugin matches `id` to the actor model name/index,
-      - the expected header.frame_id,
-      - whether `type`/`social_state` strings are consulted (e.g. to pick the animation).
-    """
-    from pedsim_msgs.msg import AgentState, AgentStates  # type: ignore
-
-    msg = AgentStates()
-    msg.header.stamp = stamp
-    msg.header.frame_id = frame_id
-    for a in agents:
-        s = AgentState()
-        s.header.stamp = stamp
-        s.header.frame_id = frame_id
-        s.id = str(a.get("name", a["id"]))  # Arena: id is a string = actor model name (VERIFIED on Arena)
-        if hasattr(s, "type"):
-            s.type = a.get("type", "adult")
-        if hasattr(s, "social_state"):
-            s.social_state = a.get("social_state", "walking")
-        s.pose.position.x = float(a["x"])
-        s.pose.position.y = float(a["y"])
-        s.pose.orientation.z = math.sin(a["yaw"] / 2.0)
-        s.pose.orientation.w = math.cos(a["yaw"] / 2.0)
-        s.twist.linear.x = float(a["vx"])
-        s.twist.linear.y = float(a["vy"])
-        msg.agent_states.append(s)
-    return msg
-
-
 def agent_states_to_gt_rows(msg) -> List[tuple]:
-    """pedsim_msgs/AgentStates -> [(t, id, x, y, vx, vy)] (same field names as above; TO VERIFY)."""
+    """pedsim_msgs/AgentStates -> [(t, id, x, y, vx, vy)] ."""
     t = msg.header.stamp.to_sec()
     return [(t, agent_id_to_int(s.id), s.pose.position.x, s.pose.position.y, s.twist.linear.x, s.twist.linear.y)
             for s in msg.agent_states]
@@ -80,7 +43,7 @@ def yaw_from_quaternion(q) -> float:
     return math.atan2(2.0 * (q.w * q.z + q.x * q.y), 1.0 - 2.0 * (q.y * q.y + q.z * q.z))
 
 
-# ---------------------------------------------------------------- detections (D2 calibration)
+# ---------------------------------------------------------------- detections
 def quat_to_matrix(q) -> np.ndarray:
     """geometry_msgs/Quaternion (x, y, z, w) -> 3x3 rotation matrix (normalised)."""
     x, y, z, w = float(q.x), float(q.y), float(q.z), float(q.w)

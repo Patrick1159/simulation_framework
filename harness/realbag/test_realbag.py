@@ -1,6 +1,6 @@
-"""pytest for harness/realbag: argument flow of realbag_run.sh (dry run), the frozen baseline configs vs the Arena values, the scorer
+"""pytest for harness/realbag: argument flow of realbag_run.sh (dry run), the baseline configs vs the Arena values, the scorer
 (synthetic GT, sha check, manual windows) and the two converters. Run: python3 -m pytest harness/realbag -q"""
-import csv, gzip, hashlib, json, os, re, subprocess, xml.etree.ElementTree as ET
+import csv, gzip, hashlib, json, os, subprocess, xml.etree.ElementTree as ET
 
 import pytest
 import yaml
@@ -28,11 +28,11 @@ def y(p):
 
 def test_scot_defaults():
     d = dry('--arm', 'scot', '--bag', 'multi_3_occlusion')
-    assert d['rate'] == '0.04' and d['frame'] == 'legacy' and d['params'] == '' and d['scot_args'] == ''
+    assert d['rate'] == '0.04' and d['frame'] == 'camera' and d['params'] == '' and d['scot_args'] == ''
     assert d['env'] == 'RATE=0.04 EXTRA_LARGS='
     assert d['bag_file'] == '/bags_t/multi_3_occlusion.bag' and d['gt_dir'] == '/bags_t/gt'
     assert d['replay'].endswith('scot_replay.sh /bags_t/multi_3_occlusion.bag /tmp/rb_dry')
-    assert 'scot_legacy.csv legacy' in d['score']
+    assert 'scot.csv camera' in d['score']
 
 
 def test_scot_params_and_args_in_order(tmp_path):
@@ -88,9 +88,9 @@ def test_sweep_list_lines_parse():
             dry(*line.split()[1:])
 
 
-# ---------------- frozen baseline configs = the Arena frozen values (one tuning, two sensors) ----------------
+# ---------------- baseline configs = the Arena values (one tuning, two sensors) ----------------
 
-def test_dodt_realbag_equals_arena_frozen_plus_ground():
+def test_dodt_realbag_equals_arena_plus_ground():
     for rb, arena in (('dodt.yaml', 'dodt_tuned.yaml'), ('dodtl.yaml', 'dodtl_tuned.yaml')):
         assert y(os.path.join(H, 'config', rb)) == dict(y(os.path.join(BF, 'config', arena)), ground_height=0.30), rb
 
@@ -151,11 +151,11 @@ def test_perfect_tracker(tmp_path):
     assert (d['n_gt'], d['n_hyp'], d['idf1'], d['recall'], d['prec'], d['idsw'], d['mota'], d['ids']) == (50, 50, 1.0, 1.0, 1.0, 0, 1.0, 1)
 
 
-def test_id_switch_and_legacy_frame(tmp_path):
+def test_id_switch_and_camera_frame(tmp_path):
     ts, sha = make_gt(tmp_path)
-    # legacy frame: legacy (x, y, z) = (opt z, -opt x, -opt y); with identity pose opt = (wx, -wz, wy) -> legacy = (wy, -wx, wz)
+    # camera frame: (x, y, z) = (opt z, -opt x, -opt y); with identity pose opt = (wx, -wz, wy) -> camera = (wy, -wx, wz)
     write_trk(tmp_path / 't.csv', [(t, 1 if i < 20 else 2, 2.0, -(-0.5 + i * 0.02)) for i, t in enumerate(ts)])
-    d = run_score(tmp_path, sha, tmp_path / 't.csv', frame='legacy')
+    d = run_score(tmp_path, sha, tmp_path / 't.csv', frame='camera')
     assert d['idsw'] == 1 and d['recall'] == 1.0 and d['ids'] == 2 and d['idf1'] == round(2 * 30 / 100, 4)
 
 
@@ -188,9 +188,9 @@ def test_scot_converter(tmp_path):
     with gzip.open(tmp_path / 'kf_log' / 'fine_tracks.csv.gz', 'wt') as f:
         f.write('stamp,track_id,x,y,z,vx,vy,vz,published\n1.5,3,1,2,3,4,5,6,1\n1.6,3,1,2,3,4,5,6,0\n')
     subprocess.run([sys.executable, os.path.join(H, 'scot_realbag_to_scorer.py'), str(tmp_path)], check=True, capture_output=True)
-    rows = list(csv.reader(open(tmp_path / 'scorer' / 'scot_legacy.csv')))
+    rows = list(csv.reader(open(tmp_path / 'scorer' / 'scot.csv')))
     assert rows == [['time', 'tracker_id', 'pos_x', 'pos_y', 'pos_z', 'vel_x', 'vel_y', 'vel_z'],
-                    ['1.5', '3', '3.0', '-1.0', '-2.0', '6.0', '-4.0', '-5.0']]   # legacy = (z, -x, -y), published rows only
+                    ['1.5', '3', '3.0', '-1.0', '-2.0', '6.0', '-4.0', '-5.0']]   # camera = (z, -x, -y), published rows only
 
 
 def test_bf_converter(tmp_path):

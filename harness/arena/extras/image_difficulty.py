@@ -1,7 +1,7 @@
 """DanceTrack-style association-difficulty measures (A2, A3, A4) + their rank composite, computed offline in the ROBOT CAMERA IMAGE from the small
 files of an Arena run dir (GT pedestrian positions, camera pose per depth frame, intrinsics, skins, static map, clutter).  ROS-free, numpy / pandas only.
 
-Definitions (plan_dancetrack_metrics.md; DanceTrack = Sun et al., "DanceTrack: Multi-Object Tracking in Uniform Appearance and Diverse Motion",
+Definitions (DanceTrack = Sun et al., "DanceTrack: Multi-Object Tracking in Uniform Appearance and Diverse Motion",
 CVPR 2022, Eq. 2-3; MOTCOM = Zhang et al., composite of three bounded sub-metrics):
   A2  adjacent-frame IoU of an object's image box (Eq. 2).  Lower = harder.  Deviation: the paper's normaliser N(T-1) assumes every object in every
       frame; here the mean runs over the transitions that exist (object in view at t and t+1).
@@ -363,7 +363,7 @@ def _clutter(R, scene):
 
 
 def episode_metrics(run_dir, map_dir=None, t_go=None, scene_path=None):
-    """All three measures for one run dir.  Returns (dict of plan section 5, per-object-per-frame DataFrame).  Raises ValueError for a camera with |pitch| > MAX_PITCH."""
+    """All three measures for one run dir.  Returns (dict of the measures, per-object-per-frame DataFrame).  Raises ValueError for a camera with |pitch| > MAX_PITCH."""
     R = run_dir
     csvd = os.path.join(R, "csv")
     meta = json.load(open(os.path.join(csvd, "meta.json")))

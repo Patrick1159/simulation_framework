@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""rb_score.py <bag> <tracker.csv> <frame world|legacy> [--manual] [--gt-dir D] [--calib F]: world-frame IDF1 / CLEAR-MOT of one
-tracker on one real bag. One scorer for every arm (SCOT: frame legacy; DODT, DODT-L, FAPP: frame world). Prints one json line.
+"""rb_score.py <bag> <tracker.csv> <frame world|camera> [--manual] [--gt-dir D] [--calib F]: world-frame IDF1 / CLEAR-MOT of one
+tracker on one real bag. One scorer for every arm (SCOT: frame camera = the camera body frame, x forward, y left, z up; DODT, DODT-L, FAPP: frame world). Prints one json line.
 
 Protocol:
   - frames = every depth image (record time); GT person = mocap /human_pose_k in WORLD (no camera-frame GT, whose per-frame mocap
     camera orientation jitters 1-2 deg and glitches up to 36 deg), nearest sample within 0.1 s;
   - visibility = the person's mocap position projects into the 640 px colour image (0.25 m edge margin) at depth 0.2-5 m under the
     STATIC camera pose (realbag_floor_calib.yaml); --manual also requires the manual appear windows (test bags only);
-  - legacy-frame trackers (SCOT) are mapped to world with the same static pose (legacy -> optical (-y, -z, x) -> R rotx p + t).
-Association: gate 1.0 m in xy, tracker rows within +-0.03 s of the frame (as the frozen scorer), IDF1 by global Hungarian on
+  - camera-frame trackers (SCOT) are mapped to world with the same static pose (camera -> optical (-y, -z, x) -> R rotx p + t).
+Association: gate 1.0 m in xy, tracker rows within +-0.03 s of the frame, IDF1 by global Hungarian on
 co-occurrence counts, CLEAR recall by per-frame Hungarian.
 
 Inputs:
@@ -93,7 +93,7 @@ def score(bag, trk, frame, manual=False, gt_dir=None, calib=CALIB_DEFAULT, sha=N
         elif manual and bag in ('occlusion', 'multi_2'): ok[:] = False
         gt[k] = (ok, xyz[:, :2])
     T = pd.read_csv(trk); T = T[np.isfinite(T.time) & np.isfinite(T.pos_x) & np.isfinite(T.pos_y)].sort_values('time')
-    if frame == 'legacy':
+    if frame == 'camera':
         po = np.stack([-T.pos_y, -T.pos_z, T.pos_x], 1); W = po @ Rs.T + ts; T = T.assign(pos_x=W[:, 0], pos_y=W[:, 1])
     tt = T.time.values; frames = []
     for fi, t in enumerate(fr_t):
@@ -125,7 +125,7 @@ def score(bag, trk, frame, manual=False, gt_dir=None, calib=CALIB_DEFAULT, sha=N
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('bag'); ap.add_argument('tracker'); ap.add_argument('frame', choices=('world', 'legacy'))
+    ap.add_argument('bag'); ap.add_argument('tracker'); ap.add_argument('frame', choices=('world', 'camera'))
     ap.add_argument('--manual', action='store_true')
     ap.add_argument('--gt-dir', default=None)
     ap.add_argument('--calib', default=CALIB_DEFAULT)

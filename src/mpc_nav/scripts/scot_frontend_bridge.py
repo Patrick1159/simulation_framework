@@ -12,8 +12,7 @@ It runs in the framework workspace (frontend_msgs) with the SCOT front end `umap
 * Geometry. position and velocity are in the frame of the array header (odom: the launch sets REMATCH_OUTPUT_FRAME odom; any other frame is
   refused). box_dimensions is (width, height, thickness) = the extents along the OPTICAL axes x, y, z of the detection (coarse_match_visualization.cpp:
   `msg.width = optical x-extent, height = optical y-extent, thickness = optical z-extent`). For a level camera y is vertical, so the horizontal
-  footprint is (x, z): radius = 0.5 * max(dim.x, dim.z), height = dim.y. z = position.z (odom). With legacy/mask_radius the fine stage sets TrackerDetail.radius (median of the
-  track's valid FastSAM-mask radii; 0 = none yet, or the switch is off): radius = that value when > 0, else the box value above (delta and scot_to_tmpc are unchanged).
+  footprint is (x, z): radius = 0.5 * max(dim.x, dim.z), height = dim.y. z = position.z (odom).
 * Mode: one, weight 1, x = [px, py, vx, vy] at the header stamp (the KF state is propagated to the message stamp = the depth frame's sensor
   stamp), P = diag(sigma2_xx, sigma2_yy, sigma2_vxvx, sigma2_vyvy) (the det export ignores P; kept so a covariance export is possible).
 * Timing / emptiness (never publish an empty heartbeat while tracks exist). SCOT emits a details message only for depth frames in
@@ -47,9 +46,7 @@ def footprint_radius(dims_xyz):
 
 def detail_to_fields(d):
     """TrackerDetail (any object with the msg's attributes) -> dict of the ScotTrack fields. No ROS."""
-    # switch mask radius (legacy/mask_radius): TrackerDetail.radius = the median of the track's valid mask radii, 0 = no sample yet or the switch is off -> today's box radius
-    r_mask = float(getattr(d, "radius", 0.0))
-    r = r_mask if math.isfinite(r_mask) and r_mask > 0.0 else footprint_radius((d.box_dimensions.x, d.box_dimensions.y, d.box_dimensions.z))
+    r = footprint_radius((d.box_dimensions.x, d.box_dimensions.y, d.box_dimensions.z))
     if not math.isfinite(r) or r < 0.0:
         r = 0.0   # 0 = the planner's configured obstacle radius
     P = [0.0] * 16

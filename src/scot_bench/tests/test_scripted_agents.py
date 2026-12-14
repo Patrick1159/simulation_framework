@@ -224,7 +224,7 @@ def test_metrics_occluding_ids():
     d = mixed_scene()
     assert am.occluding_ids(scenario_from_dict(d)) == {1}                    # the 0.3 m box does not occlude
     d["pedestrians"][1]["size"] = [0.9, 0.6, 0.9]
-    assert am.occluding_ids(scenario_from_dict(d)) is None                   # everybody occludes: None = the old behaviour
+    assert am.occluding_ids(scenario_from_dict(d)) is None                   # everybody occludes: None
     assert am.occluding_ids(make_crossing_scenario()) is None
 
 

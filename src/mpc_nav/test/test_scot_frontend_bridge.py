@@ -1,4 +1,3 @@
-import math
 import os
 import sys
 from types import SimpleNamespace as NS
@@ -35,17 +34,6 @@ def test_radius_uses_horizontal_extents_x_and_z_not_y():
 def test_nonfinite_values_are_sanitised():
     f = b.detail_to_fields(detail(dims=(float("nan"), 1.0, 0.3), s=(float("nan"), -1.0, 0.0, 0.1)))
     assert f["radius"] == 0.0 and f["P"][0] == 0.0 and f["P"][5] == 0.0 and f["P"][15] == 0.1
-
-
-def test_mask_radius_used_when_positive_else_box_fallback():
-    d = detail(dims=(0.5, 1.7, 0.3))                      # box radius 0.25
-    assert not hasattr(d, "radius") and b.detail_to_fields(d)["radius"] == pytest.approx(0.25)   # an old message without the field: today's value
-    for r, want in ((0.0, 0.25), (-0.1, 0.25), (float("nan"), 0.25), (0.31, 0.31), (0.12, 0.12)):
-        d.radius = r
-        assert b.detail_to_fields(d)["radius"] == pytest.approx(want), r
-    d.radius = 0.31                                       # the mask radius does not touch anything else
-    f = b.detail_to_fields(d)
-    assert f["height"] == pytest.approx(1.7) and f["x"] == [1.0, 2.0, 0.1, -0.2] and f["status"] == b.STATUS_CONFIRMED
 
 
 def fields(tid=1, pos=(1.0, 2.0, 0.9), vel=(0.5, -0.25, 0.1), t_stamp=10.0, last_update=None):

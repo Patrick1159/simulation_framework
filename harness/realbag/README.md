@@ -31,7 +31,7 @@ It writes `$RUNS_DIR/realbag-<tag>.summary` (one line per run with EXIT and the 
 
 The baseline configs are the values tuned on the development bag; `test_realbag.py` checks that they equal the Arena values
 (`src/bf_baselines/config/dodt*_tuned.yaml`, the `fapp_live.launch` defaults) up to the floor height. `--extra none` is the untuned base
-(`bf_extra_none.yaml`). An `--extra` file replaces the default.
+(`src/bf_baselines/config/bf_extra_none.yaml`). An `--extra` file replaces the default.
 
 ## Bags and GT
 
@@ -49,12 +49,12 @@ Bag mount: `arena_launch.sh` mounts `REALBAG_DIR` read-only at `/bags` (`realbag
 - `out/`: the replay's own files. SCOT: `kf_log/` (`fine_tracks.csv.gz` = the published tracks), `perc.log`, `rosparam_dump.yaml`,
   `override_applied.txt`, `params_<k>_<file>`, `versions.txt`, `bagplay.log`. Baselines: `<arm>_native.csv`, `<arm>_diag.txt`,
   `config_dump/` (package config, launch, the extras used, `rosparam_<arm>.yaml`), `versions.txt`, `bag_info.txt`.
-- `out/scorer/<arm>.csv` (`scot_legacy.csv`, `dodt.csv`, `dodtl.csv`, `fapp.csv`): `time,tracker_id,pos_*,vel_*`; SCOT in the legacy
-  camera frame (scored with `legacy`), baselines in the mocap world frame (`world`).
+- `out/scorer/<arm>.csv` (`scot.csv`, `dodt.csv`, `dodtl.csv`, `fapp.csv`): `time,tracker_id,pos_*,vel_*`; SCOT in the camera body
+  frame (x forward, y left, z up; scored with `camera`), baselines in the mocap world frame (`world`).
 - `score.json` (all frames), `score_manual.json` (manual appear windows; same as `score.json` on bags without them); `run.log` ends with
   `SCORE {...}`, `SCORE_MANUAL {...}`, `EXIT=`. A run is judged by its score and `perc.log` sheds / `*_diag.txt` lag lines, not by EXIT.
 
-Re-scoring an existing run on any host: `python3 harness/realbag/rb_score.py <bag> <run>/out/scorer/<arm>.csv world|legacy [--manual] --gt-dir <gt>`.
+Re-scoring an existing run on any host: `python3 harness/realbag/rb_score.py <bag> <run>/out/scorer/<arm>.csv world|camera [--manual] --gt-dir <gt>`.
 
 ## Files
 

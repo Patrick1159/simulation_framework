@@ -271,7 +271,7 @@ def test_install_worlds_idempotent(tmp_path):
     assert subprocess.run(["bash", os.path.join(SCOT, "install_worlds.sh")], env=env, capture_output=True).returncode == 0 and dm.is_file()
     os.utime(dm, (1, 1))                                                 # distance map older than map.png (a regenerated map): deleted
     assert subprocess.run(["bash", os.path.join(SCOT, "install_worlds.sh")], env=env, capture_output=True).returncode == 0 and not dm.exists()
-    # the old layout (map = symlink to the read-only dir) is converted
+    # a map dir that is a symlink to the read-only dir is replaced by a real dir
     old = arena / NAMES[0] / "map"
     for f in list(old.iterdir()):
         f.unlink()
@@ -335,13 +335,11 @@ def test_start_mode_flag_and_rejected_flags(tmp_path):
     req = ("--frontend", "gt", "--floor-z", "0.0")
     r, d = _dry(tmp_path, base, *req)                                                  # no --start-mode: progress (the only mode)
     assert r.returncode == 0, r.stderr
-    assert d.is_dir() and not (d / "start_mode.txt").exists() and not (d / "export_level.txt").exists()
+    assert d.is_dir() and not (d / "start_mode.txt").exists()
     assert "4 study world(s)" in (d / "install_worlds.log").read_text()
-    r, d = _dry(tmp_path, dict(base, scenario_id="t_m1b", study={"start_mode": "time"}), *req, "--start-mode", "progress", "--seed", "2")   # the flag is still accepted
+    r, d = _dry(tmp_path, dict(base, scenario_id="t_m1b", study={"start_mode": "time"}), *req, "--start-mode", "progress", "--seed", "2")   # the flag names the only mode
     assert r.returncode == 0
-    r, d = _dry(tmp_path, dict(base, scenario_id="t_m1c"), *req, "--export-level", "det", "--ref-path", "astar", "--seed", "3")           # queue-file flags, ignored
-    assert r.returncode == 0
-    for k, bad in enumerate((("--start-mode", "time"), ("--export-level", "0a"), ("--ref-path", "straight"), ("--no-such-flag",))):
+    for k, bad in enumerate((("--start-mode", "time"), ("--export-level", "det"), ("--ref-path", "astar"), ("--no-such-flag",))):
         r, d = _dry(tmp_path, dict(base, scenario_id="t_m1x%d" % k), *req, *bad, "--seed", str(10 + k))
         assert r.returncode == 2 and not d.exists(), (bad, r.stderr)
     r, d = _dry(tmp_path, dict(base, scenario_id="t_m1y"), "--frontend", "gt", "--seed", "20")

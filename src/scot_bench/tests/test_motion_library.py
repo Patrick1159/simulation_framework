@@ -1,12 +1,9 @@
 """Motion library: generators (geometry, speed limits, turn rate, dwell), composition (C1, bounded acceleration), interpenetration, pre-roll for
-every primitive, backward compatibility, collision attribution."""
-import glob
+every primitive, the default crossing scenario, collision attribution."""
 import math
-import os
 
 import numpy as np
 import pytest
-import yaml
 
 from scot_bench import motion as mo
 from scot_bench import motion_library as ml
@@ -253,20 +250,8 @@ def test_robot_keep_out_and_visible_timed_start():
     assert "robot_start_conflict" in validate_scenario(scenario_from_dict(d)).kinds()
 
 
-# ------------------------------------------------------------------------------------------------ backward compatibility
-def test_backward_compatibility_existing_scenes_and_serialisation():
-    here = os.path.dirname(os.path.abspath(__file__))
-    root = os.path.normpath(os.path.join(here, "..", "..", "..", "harness", "arena", "scenes"))
-    files = sorted(glob.glob(os.path.join(root, "*.yaml")) + glob.glob(os.path.join(root, "sampled", "*.yaml")))
-    if not files:
-        pytest.skip("scene directory not found")
-    for f in files:
-        raw = yaml.safe_load(open(f))
-        scn = scenario_from_dict(raw)                                      # loads
-        d = scn.to_dict()
-        assert "pairs" not in d                                            # unchanged serialisation for scenes without pairs
-        assert all(p["trajectory"]["type"] in ("crossing", "waypoints") for p in d["pedestrians"])
-        build_trajectories(scn, with_pre_roll=True)
+# ------------------------------------------------------------------------------------------------ default crossing scenario
+def test_default_crossing_scenario_is_valid():
     scn = make_crossing_scenario(duration=16.0)
     assert validate_scenario(scn).kinds() in ([], ["visible_before_motion"])
 

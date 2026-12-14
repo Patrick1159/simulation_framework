@@ -61,9 +61,9 @@ fi
 BAGS=${RB_BAGS:-/bags}; GT=${RB_GT:-$BAGS/gt}; BAGF=$BAGS/$BAG.bag
 RUN_DIR=${RUN_DIR:-}; OUT=${OUT:-${RUN_DIR:+$RUN_DIR/out}}; [ -n "$OUT" ] || die "no --out and no RUN_DIR"
 META=${RUN_DIR:-$OUT}
-# baseline defaults = the frozen dev-bag configs (config/*.yaml, provenance in their headers)
+# baseline defaults = the tuned configs (config/*.yaml)
 case $ARM in
-  scot)  RATE=${RATE_ARG:-0.04}; FRAME=legacy; CSV=scot_legacy.csv ;;
+  scot)  RATE=${RATE_ARG:-0.04}; FRAME=camera; CSV=scot.csv ;;
   dodt)  RATE=${RATE_ARG:-0.25}; FRAME=world; CSV=dodt.csv;  EXTRA=${EXTRA:-$H/config/dodt.yaml} ;;
   dodtl) RATE=${RATE_ARG:-0.25}; FRAME=world; CSV=dodtl.csv; EXTRA=${EXTRA:-$H/config/dodtl.yaml} ;;
   fapp)  RATE=${RATE_ARG:-0.25}; FRAME=world; CSV=fapp.csv;  EXTRA=${EXTRA:-$H/config/fapp_map.yaml}; PCGEN=${PCGEN:-$H/config/fapp_pcgen.yaml} ;;

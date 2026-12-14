@@ -139,7 +139,7 @@ One episode by hand (the same arguments; `--frontend gt|scot|dodt|dodtl|fapp`; t
 ```bash
 cd $SF/harness/arena
 FG=1 ./arena_launch.sh scot my-episode --scene /scripts/scenes/fb/base-M2I10boxlowS1/study1_M2_I10box_low_S1_s3.yaml \
-  --map scot_m2_rackhall --floor-z 0.0 --duration 29.95 --seed 3 --start-mode progress --export-level det --ref-path astar \
+  --map scot_m2_rackhall --floor-z 0.0 --duration 29.95 --seed 3 --start-mode progress \
   --vref 1.2 --lighting lit --frontend gt --no-process
 POST_CPUSET=none bash post_queue.sh --once my-episode       # metrics into $RUNS_DIR/my-episode/data/<scene>/<method>/run_3/
 ```

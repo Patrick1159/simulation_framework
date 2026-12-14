@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Global reference path: A* on the KNOWN static map, computed ONCE per episode before GO (`arena_scot_run.sh --ref-path astar`, the default).
+"""Global reference path: A* on the KNOWN static map, computed ONCE per episode before GO (by `arena_scot_run.sh`).
 
 Known static map = the Arena occupancy map of the building (walls, racks; every cell that is not free in the ROS map_server sense, as map_check.OccMap) plus the footprints of the
 episode's spawned static clutter (scene yaml `arena.clutter`, world = local + arena.offset). No pedestrian, no perceived layer, no replanning: the path is a pure function of
 (map, scene clutter, start, goal, robot radius), identical for every front end, and T-MPC gets it as /input/reference_path at GO (arena_trigger.py `_path_file`).
 
-Inflation (the standard costmap rule, the same numbers as the former global costmap arena_global_costmap.yaml, so the clearance profile is the validated one):
+Inflation (the standard costmap rule):
   d(cell) = distance from the cell centre to the nearest non-free cell centre;
   d <= robot_radius (0.25 m, settings.yaml)                      : lethal, not traversable (inscribed radius);
   robot_radius < d <= inflation_radius (0.65 m)                  : traversal cost c = 252 * exp(-10 * (d - robot_radius));

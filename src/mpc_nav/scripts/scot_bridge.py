@@ -67,7 +67,7 @@ def allocate_risk(probs, eps):
     M_kept = number of modes with eps / (M * p_h) < 1 (computed once, with M
     the number of modes received).  Modes with p_h <= 0 get inf.  Callers
     skip every mode with eps_h >= 1 (negligible: it is not avoided at all).
-    M = 1, p = 1 gives eps_h = eps, i.e. today's single-mode behaviour."""
+    M = 1, p = 1 gives eps_h = eps, i.e. the single-mode behaviour."""
     m = len(probs)
     inf = float("inf")
     kept = sum(1 for p in probs if p > 0.0 and eps / (m * p) < 1.0)
@@ -260,62 +260,6 @@ def select_by_risk(specs, eps, max_obstacles, robot_xy, v_max, dt, r_sum):
 
 def select_topk_nearest(specs, eps, max_obstacles, robot_xy):
     return select_tracks(specs, eps, max_obstacles, robot_xy, 1.0, 0.2, 0.5, "topk_nearest")
-
-
-# --------------------------------------------------------------------------
-# diag_gtfilter: DIAGNOSTIC ground-truth slot filter (never a method arm)
-# --------------------------------------------------------------------------
-#
-# Question it answers: how much of the planner's failure in a run is caused by exported slots that are not pedestrians (ghost slots,
-# static structure flagged dynamic) rather than by the pedestrian estimates themselves.  Switched on by `--diag-gtfilter` of
-# arena_scot_run.sh (scot_to_tmpc ~diag_gtfilter, default off).  It sits on the EXPORT path only: after the front end and the slot
-# construction (track_to_spec), before the slot budget (select_tracks) and the publication.  Every spec (one exported planner slot) whose
-# position at the output stamp is not within `radius` (1.0 m) of a ground-truth agent (pedsim `ped<N>`, the same set the oracle front end
-# exports) at that stamp is removed.  With no usable ground truth (no sample yet, or newer than 0.25 s stale) the set is empty and every slot
-# is removed (counted by the caller).  The static channel and the front end are not touched.  Results of runs with this filter carry the
-# label `diag_gtfilter` (frontend.txt, frontend_variant.txt, planning_metrics.json) and must never be reported as a SCOT result.
-
-GTFILTER_RADIUS = 1.0
-
-
-def gt_filter_specs(specs, gt_xy, radius=GTFILTER_RADIUS):
-    """Keep the specs whose position (spec['pos'], at the output stamp) is within `radius` [m] of some ground-truth point.
-
-    specs: list of track specs (track_to_spec); gt_xy: iterable of (x, y) of the GT agents at the same stamp (may be empty).
-    Returns (kept_specs, n_removed); the kept specs are the same objects, order unchanged."""
-    pts = [(float(x), float(y)) for x, y in gt_xy]
-    kept = [s for s in specs
-            if any(math.hypot(s["pos"][0] - gx, s["pos"][1] - gy) <= radius for gx, gy in pts)]
-    return kept, len(specs) - len(kept)
-
-
-class GtBuffer:
-    """Time-ordered buffer of ground-truth agent states (pedsim AgentStates), ROS-free.
-
-    push(t, {id: (x, y, vx, vy)}): a message without any scripted pedestrian, and an out-of-order or duplicate stamp, are ignored (as in the
-    oracle front end, gt_frontend.run).  positions_at(t): [(x, y)] of all agents at time t (linear interpolation between the bracketing samples,
-    constant-velocity extrapolation from the newest one for at most 0.25 s, gt_frontend.state_at) or None if there is no usable state."""
-
-    def __init__(self, buf_s=1.0):
-        self.buf_s = float(buf_s)
-        self.samples = []
-
-    def push(self, t, d):
-        if not d:
-            return False
-        if self.samples and t <= self.samples[-1][0]:
-            return False
-        self.samples.append((t, dict(d)))
-        while len(self.samples) > 2 and t - self.samples[0][0] > self.buf_s:
-            self.samples.pop(0)
-        return True
-
-    def positions_at(self, t, max_extrapolation=0.25):
-        from gt_frontend import state_at   # lazy: the default adapter path never imports it
-        st = state_at(self.samples, t, max_extrapolation)
-        if st is None:
-            return None
-        return [(v[0], v[1]) for v in st.values()]
 
 
 # --------------------------------------------------------------------------

@@ -16,7 +16,7 @@ byte-identical on every run (--check regenerates in memory and compares with the
 Construction: a map is a canvas, a list of FREE rectangles (their union is the walkable interior) and a list of solid OBSTACLE boxes
 (racks, pillars) placed inside free space. Walls are the complement of the free union, decomposed exactly into axis-aligned boxes
 (coordinate compression, row runs merged vertically), so the raster of the polygons equals the non-free cells of the pgm with no
-tolerance. All coordinates are multiples of 0.05 m (asserted). Heights: walls 2.5 m, racks 2.2 m, pillars 2.5 m (all occlude, D3/D4).
+tolerance. All coordinates are multiples of 0.05 m (asserted). Heights: walls 2.5 m, racks 2.2 m, pillars 2.5 m (all occlude).
 
 structure.json schema (version 1):
   {"version":1, "name", "frame":"world = map", "origin":[0,0], "resolution":0.05, "floor_z":0.0,

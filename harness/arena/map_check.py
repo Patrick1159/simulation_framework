@@ -137,7 +137,7 @@ def check_scene(m, scene, r_robot, start_world=None):
 
 
 def static_clearance(m, xy, polygons, robot_r):
-    """THE static clearance/collision function of the Arena harness (spec_static_channel.md item 5): per odom sample, distance of the
+    """THE static clearance/collision function of the Arena harness: per odom sample, distance of the
     robot DISC (radius robot_r) to the union of (a) the occupancy map's non-free cells (occupied + unknown) and (b) the ground-truth
     footprints of our spawned occluders/clutter (`polygons`: list of (id, (k,2) world-frame polygon)). Negative = collision.
     Returns (clearance array (n,), dict of the minimum per source). m may be None (then only (b))."""

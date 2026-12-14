@@ -8,7 +8,7 @@ one evaluation set per call, never pool dev and test) and OUT/cmd.txt.  Refuses 
 --write-into-run   merge the block into the run's difficulty.json under "dancetrack" (difficulty.json.bak first); only for run dirs this pipeline owns.
 --oracle-check     GT-front-end runs: agreement with oracle_visibility.csv (in view vs geom_reason; vis > 0 vs geom_reason == visible) -> OUT/oracle_check.json + csv.
 --det-check        projection check against csv/detections.csv (box_from_2d): median |du centre| and width ratio for clean frames (vis >= 0.9, trunc = 0).
-Definitions and deviations: scot_bench/image_difficulty.py docstring."""
+Definitions and deviations: image_difficulty.py docstring."""
 import argparse
 import json
 import math

@@ -18,10 +18,6 @@
 * Every obstacle carries its own disc radius (ObstacleGMM.radius = ScotTrack.radius + delta; the front ends
   fill ScotTrack.radius, delta = stage-discretisation margin, scot_bridge.chord_margin, about 0.09 m).  A radius <= 0 makes the
   planner use its config obstacle_radius.
-* ~diag_gtfilter (default false, harness flag --diag-gtfilter): DIAGNOSTIC ground-truth slot filter, see scot_bridge.gt_filter_specs.
-  Removes every exported slot not within ~diag_gtfilter_radius (1 m) of a GT pedestrian (~gt_topic, pedsim agents) at the output stamp,
-  after the slot construction and before the slot budget; publishes [stamp, slots in, slots removed, GT count] on /scot/diag_gtfilter.
-  Never a method arm; results carry the label diag_gtfilter.
 * All maths is in scot_bridge.py (ROS-free, unit tested).
 """
 
@@ -34,7 +30,7 @@ import rospy
 from geometry_msgs.msg import PoseStamped, Quaternion
 from mpc_planner_msgs.msg import Gaussian, ObstacleArray, ObstacleGMM
 from nav_msgs.msg import Odometry
-from std_msgs.msg import Bool, Float32MultiArray, Int32
+from std_msgs.msg import Bool, Int32
 from frontend_msgs.msg import ScotTrackArray
 from visualization_msgs.msg import Marker, MarkerArray
 
@@ -83,22 +79,6 @@ class ScotToTmpc:
         assert self.selection in bridge.SELECTIONS, "selection must be one of %s" % (bridge.SELECTIONS,)
         assert 0.0 < self.risk < 1.0 and self.max_obstacles >= 1 and self.v_max > 0.0
 
-        # DIAGNOSTIC ground-truth slot filter (scot_bridge.gt_filter_specs; never a method arm, label `diag_gtfilter`). Default off: nothing
-        # below is created or read then, the adapter is unchanged.
-        self.diag_gtfilter = bool(p('~diag_gtfilter', False))
-        self.gtfilter_radius = float(p('~diag_gtfilter_radius', bridge.GTFILTER_RADIUS))
-        self.gt_topic = p('~gt_topic', '/pedsim_simulator/simulated_agents')
-        self.gt_stats = {'cycles': 0, 'in': 0, 'removed': 0, 'gt_missing': 0}
-        if self.diag_gtfilter:
-            from gt_frontend import agent_track_id
-            from pedsim_msgs.msg import AgentStates
-            self._agent_track_id = agent_track_id
-            self.gt = bridge.GtBuffer()
-            self.gt_stats_pub = rospy.Publisher('/scot/diag_gtfilter', Float32MultiArray, queue_size=5)
-            self.gt_sub = rospy.Subscriber(self.gt_topic, AgentStates, self.on_gt_agents, queue_size=50)
-            rospy.logwarn("scot_to_tmpc: DIAG diag_gtfilter ACTIVE: every exported slot farther than %.2f m from a ground-truth pedestrian "
-                          "(%s) is removed before the slot budget. Diagnostic only, not a method arm.", self.gtfilter_radius, self.gt_topic)
-
         self.cfg = dict(N=self.N, dt=self.dt)
         self.last = None
         self.robot_xy = None   # latest odom position (frame = target_frame), only used when slots run out
@@ -122,14 +102,6 @@ class ScotToTmpc:
 
     def on_tracks(self, msg):
         self.last = msg
-
-    def on_gt_agents(self, msg):   # diag_gtfilter only
-        d = {}
-        for s in msg.agent_states:
-            i = self._agent_track_id(s.id)
-            if i is not None:
-                d[i] = (s.pose.position.x, s.pose.position.y, s.twist.linear.x, s.twist.linear.y)
-        self.gt.push(msg.header.stamp.to_sec(), d)
 
     def on_odom(self, msg):
         p = msg.pose.pose.position
@@ -199,18 +171,6 @@ class ScotToTmpc:
             spec = bridge.track_to_spec(self._track_in(tr, t_state), now, self.cfg)
             if spec is not None:
                 specs.append(spec)
-
-        if self.diag_gtfilter:   # DIAGNOSTIC (default off): drop every slot that is not at a GT pedestrian, before the slot budget
-            gt_xy = self.gt.positions_at(now)
-            n_in = len(specs)
-            specs, n_removed = bridge.gt_filter_specs(specs, gt_xy or [], self.gtfilter_radius)
-            self.gt_stats['cycles'] += 1
-            self.gt_stats['in'] += n_in
-            self.gt_stats['removed'] += n_removed
-            self.gt_stats['gt_missing'] += int(gt_xy is None)
-            if gt_xy is None:
-                rospy.logwarn_throttle(5.0, "scot_to_tmpc: diag_gtfilter has no usable ground truth on %s: every slot removed", self.gt_topic)
-            self.gt_stats_pub.publish(Float32MultiArray(data=[now, n_in, n_removed, -1.0 if gt_xy is None else len(gt_xy)]))
 
         n_total = bridge.sum_pseudo_obstacles(specs, self.risk)
         if n_total > self.max_obstacles and self.robot_xy is None:

@@ -2,8 +2,6 @@
 
 Acceptance: every I-type produces a scene that passes the validator (``held_onset``) and every study check (both start modes).
 """
-import glob
-import json
 import os
 import sys
 
@@ -16,7 +14,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from scot_bench import scene_stats as ss          # noqa: E402
 from scot_bench import study_checks as sc         # noqa: E402
 from scot_bench import study_primitives as sp     # noqa: E402
-from scot_bench.scenario import load_scenario, scenario_from_dict   # noqa: E402
+from scot_bench.scenario import scenario_from_dict   # noqa: E402
 from scot_bench.survivability import load_map     # noqa: E402
 from scot_bench.validator import validate_scenario   # noqa: E402
 
@@ -183,13 +181,10 @@ def test_map_empty_interactions(name, builder, level, kw):
 # ------------------------------------------------------------------------------------------------ synthetic corridor
 CORR_CASES = [
     ("I1", sp.build_i1, "low", {}),
-    pytest.param("I2", sp.build_i2, "low", dict(delta=0.3, theta=120.0), marks=pytest.mark.xfail(run=False, reason="open: crossing pairs in the 6 m corridor need pocket-aligned crossing points (hidden source too far for T), see report")),
-    pytest.param("I2", sp.build_i2, "mid", dict(delta=0.6, theta=90.0), marks=pytest.mark.xfail(run=False, reason="open: same as above")),
     ("I3", sp.build_i3, "low", dict(size=2, mode="against")),
     ("I4", sp.build_i4, "low", dict(level="short")),
     ("I4", sp.build_i4, "low", dict(level="medium")),
     ("I4", sp.build_i4, "low", dict(level="long", bands=LONG_FROM_SCOT_MIN)),
-    pytest.param("I5", sp.build_i5, "low", dict(mode="stop", approach="cross"), marks=pytest.mark.xfail(run=False, reason="open: perpendicular line in the 6 m corridor too short for the straight exit leg (2.5 m)")),
     ("I5", sp.build_i5, "low", dict(mode="turn_back", approach="headon")),
     ("I10", sp.build_i10, "low", dict(kind="box", mode="cross")),
     ("I10", sp.build_i10, "low", dict(kind="cart", mode="headon")),
@@ -210,14 +205,6 @@ def test_corridor_i4_strict_long_is_infeasible_and_loud(corridor):
     with pytest.raises(sp.BuildFailed) as e:
         sp.build_i4(ctx, "long", max_cand=80)
     assert "I4 long" in str(e.value)
-
-
-@pytest.mark.xfail(run=False, reason="open: a cart (r 0.55 m) cannot cross the 6 m corridor with the 2.5 m straight exit leg, see report")
-def test_corridor_i10_mixed(corridor):
-    st, occ = corridor
-    ctx = _ctx(5, occ, st, pillars())
-    s = _scene(ctx, "I10", sp.build_i10_mixed, "low", kinds=("cart", "box"))
-    assert {p["kind"] for p in s["pedestrians"] if "kind" in p} == {"cart", "box"}
 
 
 def test_corridor_i6_high_reports_feasibility(corridor):

@@ -6,13 +6,13 @@
 The cells, seeds and per-scene arguments come from scenes/fb as described by fb_cells.yaml (make_scenes.py). Order:
 cells sorted by (family, matrix cell [+ _id]), then seed rank round-robin over the cells (rank 0 of every cell, then rank 1, ...), so a
 partial batch stays balanced; per scene the arms in --arms order.
-Line = "<prefix>-<cell key>-s<seed>-<arm>-<date> <run_args of make_scenes> --export-level det --ref-path astar --vref 1.2 --lighting lit <arm args> --no-process".
+Line = "<prefix>-<cell key>-s<seed>-<arm>-<date> <run_args of make_scenes> --vref 1.2 --lighting lit <arm args> --no-process".
 Arm args: gt = "--frontend gt --rec-rgb"; scot = "--frontend scot" with no --scot-arg list (the parameters are the launch defaults of the
 SCOT tree); dodt / dodtl / fapp = "--frontend <arm>".
-Ablation rows (SCOT arm only, the other args = the batch SCOT; the id gets the row tag: <prefix>-<key>-s<seed>-<tag>-scot-<date>):
-  --ablation box        row 1: --scot-arg segfirst_tracker:=box --scot-arg segfirst_box_vel:=kf  (extra switches: --scot-arg K:=V, repeatable; the
-                        box-tracker parameters box_q / box_r / box_sigma_v0 will become launch defaults once tuned)
-  --ablation norematch  row 3: --frontend scot_norematch (arena_no_rematch.yaml = the re-match arm without the re-match block)
+Ablations (SCOT arm only, the other args = the batch SCOT; the id gets the ablation tag: <prefix>-<key>-s<seed>-<tag>-scot-<date>):
+  --ablation box        the box tracker in place of the segment tracker: --scot-arg segfirst_tracker:=box --scot-arg segfirst_box_vel:=kf
+                        (extra switches: --scot-arg K:=V, repeatable)
+  --ablation norematch  SCOT without re-match: --frontend scot_norematch (arena_no_rematch.yaml = the re-match arm without the re-match block)
 """
 import argparse
 import os
@@ -22,7 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import make_scenes as MS  # noqa: E402
 
-COMMON = "--export-level det --ref-path astar --vref 1.2 --lighting lit"
+COMMON = "--vref 1.2 --lighting lit"
 ARMS = {"gt": "--frontend gt --rec-rgb", "scot": "--frontend scot", "dodt": "--frontend dodt", "dodtl": "--frontend dodtl", "fapp": "--frontend fapp"}
 ABLATIONS = {"box": ("--frontend scot", ["segfirst_tracker:=box", "segfirst_box_vel:=kf"]),
              "norematch": ("--frontend scot_norematch", [])}
@@ -67,7 +67,7 @@ def main(argv=None):
     ap.add_argument("--cell", default="", help="comma-separated cell keys (default: all)")
     ap.add_argument("--seeds", default="")
     ap.add_argument("--ablation", choices=sorted(ABLATIONS), default="")
-    ap.add_argument("--tag", default="", help="ablation row tag in the run id (required with --ablation)")
+    ap.add_argument("--tag", default="", help="ablation tag in the run id (required with --ablation)")
     ap.add_argument("--scot-arg", action="append", default=[], help="K:=V added to every SCOT line (repeatable)")
     ap.add_argument("--set", default=MS.SET_FILE)
     a = ap.parse_args(argv)

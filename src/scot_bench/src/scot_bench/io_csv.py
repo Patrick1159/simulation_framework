@@ -173,7 +173,7 @@ def gt_at(gt: GT, pid: int, t, max_gap: float = 1.0):
     return out
 
 
-# ---------------------------------------------------------------- detections (D2 calibration)
+# ---------------------------------------------------------------- detections
 # detections.csv : one row per detection of /umap/3D_bounding_boxes, plus ONE sentinel row
 #                  (det_id=-1, NaN fields) for a frame without detections, so that "observed,
 #                  nothing there" is distinguishable from "no message".

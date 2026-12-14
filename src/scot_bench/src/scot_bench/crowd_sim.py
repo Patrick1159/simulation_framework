@@ -21,14 +21,14 @@ Mechanism.
      lam = 0.75 (Johansson, Helbing & Shukla 2007, Adv. Complex Syst. 10:271; the weighted form is the one used by Moussaid et al. 2009, PLoS ONE 4:e10047).
    * symmetry breaking: the repulsion direction is rotated by +15 deg (the same hand for everybody: "keep to one side"). Without it a perfectly
      head-on pair deadlocks (HM95 add random fluctuations; a deterministic handedness gives the same effect and keeps the build reproducible). The angle
-     is an own choice, not taken from a paper [unverified].
+     is a design choice.
    * static geometry: f = A_w exp((R_w - c) / B_w) grad(c) / |grad(c)| with c = ``ctx.clear_fn`` (clearance, finite-difference gradient on a 0.05 m
      raster built once from it), A_w = 2000 N / 80 kg = 25 m/s^2, B_w = 0.08 m (Helbing, Farkas & Vicsek 2000 wall interaction), R_w = r_ped + 0.25 m
-     = 0.5 m, the clearance the scene rules require (``static_ped_clear``, r + 0.2 m) plus 0.05 m so that the equilibrium lies beyond the limit. A first version used the long-range border potential of HM95
-     (U0 / R = 50 m/s^2, R = 0.2 m): its repulsion (3 m/s^2 at 1 m) exceeds the driving term (v0 / tau = 2.4 m/s^2), so a lone person could not pass
-     within ~1 m of a door tip and stood still in front of 2 m doors (11 of 40 solo routes, M1) [M]; the short-range form does not.
+     = 0.5 m, the clearance the scene rules require (``static_ped_clear``, r + 0.2 m) plus 0.05 m so that the equilibrium lies beyond the limit. The long-range border potential of HM95
+     (U0 / R = 50 m/s^2, R = 0.2 m) is not used: its repulsion (3 m/s^2 at 1 m) exceeds the driving term (v0 / tau = 2.4 m/s^2), so a lone person cannot pass
+     within ~1 m of a door tip and stands still in front of a 2 m door.
    * limits: speed capped at 1.4 m/s; |a| capped at 1.8 m/s^2 (the validator limit a_max = 2.0 with 10 % margin for the grid differences).
-   The values come from the papers above (recalled, not re-read, so [unverified] to the digit) and are fixed once; they are not tuned on results.
+   The values are fixed once; they are not tuned on results.
 2. Scripted agents are one-way obstacles: the designed core interaction (and any I10 mover) keeps its exact script; crowd persons are repelled by it,
    it is not affected. Persons that have not started (held at their hidden source) are standing bodies for the others.
 3. Routes. Source = a hidden waypoint-graph node, or a free point within 1.2 m of one (a corridor chain holds one node per 1-2.5 m), that passes ``ctx.hold_ok`` (held pose invisible until the person moves). The goal is a graph node

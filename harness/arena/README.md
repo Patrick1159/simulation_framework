@@ -21,7 +21,7 @@ with `cmd.txt` (exact command, tree shas, dirty state) and `run.log` in its run 
 |---|---|---|
 | one episode | `arena_launch.sh scot <run-id> <arena_scot_run.sh args>` | `arena_launch.sh`, `arena_scot_run.sh` |
 | a queue of episodes | `run_queue_arena_par.sh <tag> <queue-file>` (`SLOTS`, `FORMAL=1`, `POST=queue`, `CLEAN_RUN=1`) | `run_queue_arena_par.sh` |
-| the full-batch queue (387 scenes x arms, ablation rows) | `python3 study/make_queue.py [--arms gt,scot,dodt,fapp] [--ablation box\|norematch --tag T] > queue.txt` | section "Queue generator" |
+| the full-batch queue (387 scenes x arms, ablations) | `python3 study/make_queue.py [--arms gt,scot,dodt,fapp] [--ablation box\|norematch --tag T] > queue.txt` | section "Queue generator" |
 | metrics later / again | `post_queue.sh --once <run-id>`; `FORCE=1` recomputes | `post_queue.sh`, `process_run.sh` |
 | a command in the container | `arena_launch.sh job|xjob <run-id> <command>` | `arena_launch.sh` |
 | mini batch (5 front ends, compared with the paper's values) | `batch/mini_batch.sh` | `REPRODUCE.md` section 7 |
@@ -38,19 +38,19 @@ Front ends (`--frontend`): `gt` (camera-limited ground truth, `src/mpc_nav/scrip
 module), `fapp` (`src/bf_baselines`), `scot` (SCOT) and `scot_norematch` (SCOT without re-match). The method comes from the SCOT tree (`SCOT_TREE`,
 the commit of `harness/trees.lock`), whose packages (`umap` = front end, `scot_static` = static channel) are built into the one overlay
 next to the framework's. The SCOT parameters are the launch defaults of `umap/launch/arena.launch` at that commit; the harness adds
-only the arm's config yaml (and `crop_mode:=maskfill_letterbox` for `scot`), and a `--scot-arg K:=V` overrides one (ablation rows;
-row 1 = `segfirst_tracker:=box`). `scot_config.txt` and `scot_params.yaml` (`roslaunch --dump-params`) record what the SCOT nodes got. `--inject` (only with `gt`) adds controlled position / velocity / dropout errors
-(`perturb_tracks.py`). `--export-level det` and `--ref-path astar` name the only export level and reference path; the queue generator writes them.
+only the arm's config yaml (and `crop_mode:=maskfill_letterbox` for `scot`), and a `--scot-arg K:=V` overrides one (the box-tracker
+ablation = `segfirst_tracker:=box`). `scot_config.txt` and `scot_params.yaml` (`roslaunch --dump-params`) record what the SCOT nodes got. `--inject` (only with `gt`) adds controlled position / velocity / dropout errors
+(`perturb_tracks.py`).
 
 ### Queue generator (`study/make_queue.py`)
 
 `make_queue.py` writes the queue of the paper's full batch from `study/fb_cells.yaml` (cells, test seeds) through `make_scenes.py --args`, one line per
-scene and arm: `<prefix>-<cell>-s<seed>-<arm>-<date> <scene args> --export-level det --ref-path astar --vref 1.2 --lighting lit <arm args> --no-process`.
+scene and arm: `<prefix>-<cell>-s<seed>-<arm>-<date> <scene args> --vref 1.2 --lighting lit <arm args> --no-process`.
 Order: cells sorted by family and matrix cell, then the seeds round-robin over the cells (a partial batch stays balanced), per scene the arms in
 `--arms` order. Arms: `gt` (`--frontend gt --rec-rgb`), `scot` (`--frontend scot`, no `--scot-arg` list: the SCOT parameters are the launch
-defaults of the SCOT tree), `dodt`, `dodtl`, `fapp`. `--date` is the end of every run id (never reuse one). Ablation rows (SCOT only, id
-`<prefix>-<cell>-s<seed>-<tag>-scot-<date>`): `--ablation box` = row 1 (`--scot-arg segfirst_tracker:=box --scot-arg segfirst_box_vel:=kf`, more
-switches with `--scot-arg K:=V`), `--ablation norematch` = row 3 (`--frontend scot_norematch`, the arm without the re-match block). The first token is the run suffix:
+defaults of the SCOT tree), `dodt`, `dodtl`, `fapp`. `--date` is the end of every run id (never reuse one). Ablations (SCOT only, id
+`<prefix>-<cell>-s<seed>-<tag>-scot-<date>`): `--ablation box` = the box tracker in place of the segment tracker (`--scot-arg segfirst_tracker:=box --scot-arg segfirst_box_vel:=kf`, more
+switches with `--scot-arg K:=V`), `--ablation norematch` = SCOT without re-match (`--frontend scot_norematch`). The first token is the run suffix:
 `run_queue_arena_par.sh <tag> <queue-file>` turns it into the run id `q-<tag>-<suffix>`.
 `pytest study/test_make_queue.py` checks the output against the stored queues of the paper's batch (`study/tests_data/`: the 1548-line main queue,
 the DODT-L baseline queue and both ablation queues).

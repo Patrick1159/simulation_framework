@@ -7,7 +7,7 @@
 #   VIDEOS=1               record overview + robot mp4 (the queue lines' own `--videos`). Default: `--videos` is removed from every queue line, batch runs do not record.
 #   SLOT_CPUSETS="0-3;4-7"  pin slot k's container to the k-th cpu list (default: no pinning, see below)
 #   POST=queue              metrics out of the slot: runs get --no-process, finished run ids are appended to queue-<tag>.post and post_queue.sh (own tmux
-#                           window post-<tag>, E-cores, nice 10) computes the metrics in a separate container; the summary waits for it. Default: inline (as before).
+#                           window post-<tag>, E-cores, nice 10) computes the metrics in a separate container; the summary waits for it. Default: inline.
 #   CLEAN_RUN=1             per-run storage rule (needs POST=inline): when a run has ended with EXIT=0 and a planning_metrics.json, delete its roslog/ and
 #                           ros_home/, and its raw.bag unless the run belongs to the first KEEP_BAG_SCENES (default 0) scenes of the queue (scene = run suffix
 #                           without its last `-token`; all runs of a kept scene keep their bag). A run with inject.json (--inject) first gets inj_check.json
@@ -39,7 +39,7 @@ TAG=${1:?tag}; Q=${2:?queue file}; SLOTS=${SLOTS:-3}; [ "${FORMAL:-0}" = 1 ] && 
 RENDER=${RENDER:-$([ "${FORMAL:-0}" = 1 ] && echo cpu || echo gpu)}; export RENDER   # requested; the effective one per run is in <run>/render.txt
 STAGGER=${STAGGER:-20}   # [s] between launches (Gazebo + model loading peaks)
 # SLOT_CPUSETS="<cpus slot 0>;<cpus slot 1>;..." (env, optional): pin slot k's container to that cpu list (docker --cpuset-cpus, via CPUSET of
-#   arena_launch.sh); each run keeps its slot until it ends. Unset = no pinning (default, as before). Example, i7-14650HX: P-core threads 0-15, E-cores 16-23.
+#   arena_launch.sh); each run keeps its slot until it ends. Unset = no pinning (default). Example, i7-14650HX: P-core threads 0-15, E-cores 16-23.
 IFS=';' read -r -a CPUSETS <<< "${SLOT_CPUSETS:-}"
 [ -n "${SLOT_CPUSETS:-}" ] && [ "${#CPUSETS[@]}" -lt "$SLOTS" ] && { echo "SLOT_CPUSETS has ${#CPUSETS[@]} sets < SLOTS=$SLOTS" >&2; exit 2; }
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)

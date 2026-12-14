@@ -176,16 +176,16 @@ def test_fov_range_is_axial_depth_not_euclidean():
     assert fov_mask(cam, yaw, pts, fov).tolist() == [True, False, True, False, False, True]
 
 
-def test_fov_legacy_names_and_scene_keys(tmp_path):
+def test_fov_alias_names_and_scene_keys(tmp_path):
     from scot_bench.scenario import load_scenario
-    f = FovParams(h_fov_deg=170.0, min_range=0.3, max_range=10.0)          # legacy keywords
+    f = FovParams(h_fov_deg=170.0, min_range=0.3, max_range=10.0)          # alias keywords
     assert (f.min_depth, f.max_depth, f.min_range, f.max_range) == (0.3, 10.0, 0.3, 10.0)
     assert f == FovParams(170.0, 0.3, 10.0)
     base = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "config", "example_crossing_A.yaml")).read()
     assert "min_depth: 0.3, max_depth: 8.0}" in base
     old = tmp_path / "old.yaml"
     old.write_text(base.replace("min_depth: 0.3, max_depth: 8.0", "min_range: 0.3, max_range: 6.5"))
-    assert load_scenario(str(old)).camera.max_depth == 6.5                      # old key still read
+    assert load_scenario(str(old)).camera.max_depth == 6.5                      # alias key
     new = tmp_path / "new.yaml"
     new.write_text(base.replace("min_depth: 0.3, max_depth: 8.0", "min_depth: 0.4, max_depth: 5.5"))
     scn = load_scenario(str(new))

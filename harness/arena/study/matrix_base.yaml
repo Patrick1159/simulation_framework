@@ -7,8 +7,7 @@ start_mode: progress             # robot-progress trigger for all study scenes (
 vref: 1.2
 t_lag: 0.75
 lighting: lit
-ref_path: global
-duration_rule: "ceil((t_lag + route/vref + 12) / 0.05) * 0.05 + 3.0"      # D14 + 3 s slack for progress-mode group delay; the queue passes the same number
+duration_rule: "ceil((t_lag + route/vref + 12) / 0.05) * 0.05 + 3.0"      # nominal travel time + 12 s, + 3 s slack for progress-mode group delay; the queue passes the same number
 duration_slack_s: 3.0
 job_timeout_s: 480               # wall-clock limit per (cell, seed) build; a timeout is a reported failure, never a silent resample
 outer_attempts: 2                # fresh layout + fresh pedestrian rng stream per outer attempt (rng = [master, crc32(id), seed, attempt]); the attempt used is in the manifest
@@ -23,7 +22,7 @@ maps:
 density_bands: {low: [1, 3], mid: [4, 8], high: [9, 15]}
 
 # Static layouts. S1 everywhere (mixed height classes, 2 designated near-route objects = 1 low + 1 pole, counts include them). S2 = S1 partner + the same
-# number of extra objects (2x), only in the four M2 comparison cells. Counts are per map (free-area scaled, engineering default; M2 = plan D5).
+# number of extra objects (2x), only in the four M2 comparison cells. Counts are per map (scaled by free area; M2 is the reference map).
 static:
   counts:
     M1: {low: 3, mid: 2, tall: 2, pole: 2}
@@ -54,7 +53,7 @@ occlusion:
   allow_hidden_dwell: false
 
 # I6 high: relaxed undesignated-pedestrian robustness rule (group shifts +-1.5 s, i.e. +-3 s between any two groups) and the label is kept with the achieved
-# in-view level reported. mid keeps the plan rule (+-3 s per group).
+# in-view level reported. mid keeps the stricter rule (+-3 s per group).
 robustness:
   default_shift_set_s: [-3.0, -1.5, 0.0, 1.5, 3.0]
   i6_high_shift_set_s: [-1.5, 0.0, 1.5]
@@ -74,8 +73,8 @@ exit_along_maps: [M2, M3, M4]   # narrow passages (3-4 m): crossing pairs / cros
 # has no 2.5 m free line across it; the pedestrian then turns in place at the end of the leg and walks back (designed dwell, as for every route end).
 min_exit_m: {M1: 1.8, M2: 1.2, M3: 1.2, M4: 1.2}
 
-# Route extension (phase 2b): a pedestrian whose script ends before the scene does walks on to far waypoint-graph nodes (>= 3 m from the meeting point and from what it
-# walked) instead of retracing its last leg, so a pair that met does not meet again. retrace = the old behaviour of C's realize.
+# Route extension: a pedestrian whose script ends before the scene does walks on to far waypoint-graph nodes (>= 3 m from the meeting point and from what it
+# walked) instead of retracing its last leg, so a pair that met does not meet again. retrace = walk the last leg back and forth.
 route_extension: sink
 # Builders query the clearance field ~10^5 times per scene (graph, free lines, string pulling): structure polygons come from a once-per-map raster distance transform (0.025 m,
 # error <= ~0.02 m); the study checks (check_scene, check_study) still use the exact polygon distances, so a scene that passes them passes exactly.
@@ -100,7 +99,7 @@ skins:
   pool: [arena_actor1, arena_actor2]
   similar: {arena_actor1: arena_actor1, arena_actor2: arena_actor2}
 
-common_args: "--ref-path global --vref 1.2 --lighting lit"
+common_args: "--vref 1.2 --lighting lit"
 
 # cells: id, map, interaction, density (in-view band), static level. dyn = the cell whose pedestrian stream an S2 cell shares (its S1 partner).
 cells:

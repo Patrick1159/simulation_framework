@@ -21,7 +21,7 @@ def fixture(name):
         return [l for l in fh.read().splitlines() if l.strip()]
 
 
-def test_fb_queue_identical_to_old_generator():
+def test_fb_queue_equals_stored_queue():
     new = Q.lines(["gt", "scot", "dodt", "fapp"], "20261130")
     old = fixture("queue_fb.txt.gz")
     assert len(new) == len(old) == 1548
@@ -42,7 +42,7 @@ def test_baseline_queue_dodtl():
 
 @pytest.mark.parametrize("abl,tag,date,name", [("box", "nopt", "20261202", "queue_ablation_box.txt"),
                                                ("norematch", "norm", "20261202", "queue_ablation_norematch.txt")])
-def test_ablation_rows(abl, tag, date, name):
+def test_ablation_queues(abl, tag, date, name):
     new = {l.split()[0]: l for l in Q.lines(["scot"], date, prefix="ab", ablation=abl, tag=tag)}
     old = fixture(name)
     assert len(old) == 175

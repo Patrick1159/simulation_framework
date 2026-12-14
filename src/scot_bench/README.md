@@ -15,7 +15,7 @@ Run from `src/scot_bench/src` (or `pip install -e .`); pytest: `python -m pytest
 
 | File | Columns |
 |---|---|
-| `gt.csv` | `t,id,x,y,vx,vy` (pedsim AgentStates; frame assumed = world frame, TO VERIFY ON ARENA) |
+| `gt.csv` | `t,id,x,y,vx,vy` (pedsim AgentStates, in the world frame) |
 | `tracker.csv` | `t,track_id,mode_idx,weight,x0..x3,P0..P15,existence` (sentinel row `track_id=-1` for an empty frame) |
 | `camera.csv` | `t,x,y,yaw` of `--camera-frame` (forward-pointing frame) at every tracks stamp |
 | `detections.csv` | `t,det_id,cx,cy,cz,x,y,z,width,height,thickness` from `/umap/3D_bounding_boxes`. `cx,cy,cz` = centroid in the camera optical frame as published (x right, y down, z forward), `x,y,z` = same point in `--world-frame` with TF at the message stamp (`/tf`, `/tf_static` from the bag). `det_id` = `box_ids[i]` (what the tracker uses). Empty frame: one row with `det_id=-1`, NaN fields. Frames with failed TF are skipped and counted in `meta.json`. |

@@ -1,5 +1,5 @@
-# sha256 of the real-bag GT files rb_score.py reads (directory REALBAG_DIR/gt, flat). Sources (copied 2026-12-03 from the laptop real-bag
-# audit of 2026-11-29/30): <bag>_h.csv = mocap poses of the bag (topic,rec_t,stamp,x,y,z,q*); <bag>_depth_rec_t.csv = record time of every depth
+# sha256 of the real-bag GT files rb_score.py reads (directory REALBAG_DIR/gt, flat). Files:
+# <bag>_h.csv = mocap poses of the bag (topic,rec_t,stamp,x,y,z,q*); <bag>_depth_rec_t.csv = record time of every depth
 # image; *_obstacles.json / multi_2_obstacle_*.json = the manual appear windows of the test bags (--manual).
 a05b58a89672e48dc1e158706be50b5d4f93f10ac3823b24b511fa88d5f2d133  multi_2_depth_rec_t.csv
 836706db16dd973650157beb229c66b7d2d593e31a48270e20d082ac6871a69c  multi_2_h.csv

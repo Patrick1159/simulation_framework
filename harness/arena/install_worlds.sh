@@ -21,7 +21,7 @@ ARENA_WORLDS=${ARENA_WORLDS:-/ws/src/arena/simulation-setup/worlds}
 [ -d "$ARENA_WORLDS" ] || { echo "install_worlds: $ARENA_WORLDS missing (Arena workspace not mounted?)" >&2; exit 1; }
 link_dir_files() {   # link_dir_files <source dir> <real destination dir>: destination = real dir with a symlink to each source file
   local sd="$1" dd="$2" f b
-  if [ -L "$dd" ]; then rm -f "$dd" || return 1; fi          # old layout: the whole dir was a symlink into /scripts
+  if [ -L "$dd" ]; then rm -f "$dd" || return 1; fi          # a destination that is itself a symlink is replaced by a real dir
   mkdir -p "$dd" || return 1
   [ -w "$dd" ] || { echo "install_worlds: $dd is not writable" >&2; return 1; }
   for f in "$sd"/*; do

@@ -8,11 +8,11 @@ All pedestrian scripts are designed against this robot (design time = script tim
 
 * visibility: ``labeler.ped_visibility`` with the nominal camera, FOV 87 deg and axial depth 0.3-7 m (``STUDY_FOV``), static occluders only
   (``occluding_ids=set()``: pedestrians do not hide each other here).
-* density level (D11): n(t) = number of persons (``kind: person``) visible at t; level = 1-s sustained peak = max_t min_{[t, t+1 s]} n(t).
+* density level: n(t) = number of persons (``kind: person``) visible at t; level = 1-s sustained peak = max_t min_{[t, t+1 s]} n(t).
 * occlusion pattern: per agent, the in-FOV samples are ``V`` (visible) or ``B`` (blocked). ``I4``: V run >= 0.5 s -> B run -> V run >= 0.5 s.
   ``I9``: the B run immediately before the first V sample (0 s when the agent is first seen already visible).
 * held pose (progress-trigger compatibility): an agent that has not started to move must be invisible from every nominal camera pose with route
-  progress in [0, s_limit] and lateral offset in +-lat_tol (D17), not only from the start pose.
+  progress in [0, s_limit] and lateral offset in +-lat_tol, not only from the start pose.
 * shift robustness: each sync group is delayed or advanced by up to +-3 s independently; undesignated pairs must keep the
   validator's gap (``PED_GAP_MARGIN``).
 """
@@ -30,8 +30,8 @@ STUDY_FOV = FovParams(87.0, 0.3, 7.0)
 VREF = 1.2
 T_LAG = 0.75
 DT = 0.05
-LAT_TOL = 0.5          # [m] D17
-S_EXTRA = 2.0          # [m] D17: held pose checked up to progress s* + S_EXTRA
+LAT_TOL = 0.5          # [m] lateral tolerance of the held pose
+S_EXTRA = 2.0          # [m] held pose checked up to progress s* + S_EXTRA
 SHIFT_SET = (-3.0, -1.5, 0.0, 1.5, 3.0)
 
 
@@ -167,7 +167,7 @@ def view_count(vis: dict, person_ids: Iterable[int]) -> np.ndarray:
 
 
 def sustained_peak(n: np.ndarray, dt: float = DT, window: float = 1.0) -> int:
-    """max_t min over [t, t + window] of n (D11); windows that do not fit are not used (0 if the series is shorter than a window)."""
+    """max_t min over [t, t + window] of n; windows that do not fit are not used (0 if the series is shorter than a window)."""
     w = int(round(window / dt)) + 1
     if len(n) < w:
         return 0
@@ -177,7 +177,7 @@ def sustained_peak(n: np.ndarray, dt: float = DT, window: float = 1.0) -> int:
 
 def density_level(trajs, scn: Scenario, nom: Nominal, polys=None, fov: FovParams = STUDY_FOV, person_occlusion: bool = False) -> dict:
     """Nominal in-view person count series and its 1-s sustained peak. ``person_occlusion=True``: a person hidden behind another agent is not in view
-    (every agent of the scene hides the others); default False = static occluders only (the D11 definition)."""
+    (every agent of the scene hides the others); default False = static occluders only (the definition of the density level)."""
     polys = static_polys(scn) if polys is None else polys
     pids = [p.id for p in scn.pedestrians if p.is_person]
     if person_occlusion:

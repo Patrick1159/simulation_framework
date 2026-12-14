@@ -13,11 +13,11 @@ import study_common as C   # noqa: E402
 import make_study_scenes as M   # noqa: E402
 
 
-def test_duration_for_default_is_old_rule():
+def test_duration_for_default_is_matrix_rule():
     C._BUNDLES.clear()
     mx = C.load_matrix()
     b = C.MapBundle("scot_m1_corridor", mx)
-    assert b.duration_for(12.0) == b.duration                       # default = the D14 rule of every old scene
+    assert b.duration_for(12.0) == b.duration                       # default = the duration rule of the matrix
     assert b.duration_for(25.0) == pytest.approx(b.duration + 13.0, abs=0.06)
     C._BUNDLES.clear()
 

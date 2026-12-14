@@ -15,7 +15,7 @@ from .scenario import CAMERA_AHEAD, Scenario
 from .trajectory import Trajectory, build_trajectories, crossing_geometry, crossing_trajectories, quantise_pre_roll
 
 
-PED_GAP_MARGIN = 0.3   # [m] minimal gap between two pedestrian disc boundaries unless the pair is designated (survey 3.2: reject d < 2r + margin; the margin
+PED_GAP_MARGIN = 0.3   # [m] minimal gap between two pedestrian disc boundaries unless the pair is designated (reject d < 2r + margin; the margin
                        # equals the smallest designed near-miss gap, so an undesignated pair is never closer than the closest designed one)
 PAIR_GAP_TOL = 0.1     # [m] tolerance of a designed near-miss gap (the arrival times are quantised to dt: v * dt / 2 ~ 0.03-0.07 m)
 ROBOT_START_KEEP_OUT = 0.5   # [m] extra clearance (beyond the disc radii) that no pedestrian may violate at the waiting robot until START_WINDOW

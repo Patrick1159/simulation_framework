@@ -26,12 +26,12 @@ import numpy as np
 from . import geometry as geo
 
 CLASSES = ("low", "mid", "tall", "pole")
-OCCLUDE_H = 1.5          # D4: an object occludes iff its height reaches this [m]
+OCCLUDE_H = 1.5          # an object occludes iff its height reaches this [m]
 CYL_SIDES = 16
 ROLES = ("layout", "i4_occluder", "near_route")
 DEFAULT_COLOR = (0.4, 0.3, 0.2, 1.0)
 SCHEMA_KEYS = ("id", "shape", "x", "y", "yaw", "sx", "sy", "r", "h", "cls", "occludes", "color", "role")
-# S1 design counts per scene (D5), scaled by the map's free area relative to M2 (see scaled_counts)
+# S1 design counts per scene, scaled by the map's free area relative to M2 (see scaled_counts)
 S1_COUNTS = {"low": 4, "mid": 3, "tall": 3, "pole": 3}
 
 
@@ -165,7 +165,7 @@ def class_counts(entries: Sequence[Dict]) -> Dict[str, int]:
 
 
 def scaled_counts(base: Dict[str, int], free_area: float, ref_area: float) -> Dict[str, int]:
-    """Counts scaled by the map's free area relative to the reference map (D5), each class rounded, at least 1 where base > 0."""
+    """Counts scaled by the map's free area relative to the reference map, each class rounded, at least 1 where base > 0."""
     f = free_area / ref_area
     return {c: (max(1, int(round(n * f))) if n > 0 else 0) for c, n in base.items()}
 

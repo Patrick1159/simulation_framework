@@ -10,8 +10,8 @@ tracker.csv t,track_id,mode_idx,weight,x0..x3,P0..P15,existence   t = sensor sta
             get one sentinel row (track_id=-1)
 camera.csv  t,x,y,yaw             pose of --camera-frame in --world-frame at every tracks stamp;
             yaw must be the viewing direction, so use a frame whose x axis points forward
-            (not an optical frame). GT is assumed to be in --world-frame (TO VERIFY: Arena frame).
-Detections (D2 calibration; skipped if the topic is absent from the bag):
+            (not an optical frame). GT is in --world-frame.
+Detections (skipped if the topic is absent from the bag):
 detections.csv     t,det_id,cx,cy,cz,x,y,z,width,height,thickness,u_min,u_max,v_min,v_max,img_w,img_h,box_from_2d
             from --boxes3d-topic
             (default /umap/3D_bounding_boxes). cx,cy,cz = centroid in the camera optical frame as
@@ -26,7 +26,7 @@ detections.csv     t,det_id,cx,cy,cz,x,y,z,width,height,thickness,u_min,u_max,v_
 camera_optical.csv t,x,y,yaw,z,pitch   pose of the detections' optical frame at every detection stamp
             (yaw = heading of the optical z axis, i.e. the true viewing direction)
 meta.json   fx,fy,cx,cy,width,height from --camera-info-topic (if given and present), image size
-            from the boxes message, frame ids, counts. calibrate.py reads fx from here.
+            from the boxes message, frame ids, counts.
 appearance.csv  t,det_id,valid,e0..  from --appearance-topic (default: off), AppearanceResult
 Free-space evidence logs (each file only if its topic is in the bag, none is required):
 tracks_debug.csv     from --tracks-debug-topic (default /scot/tracks_debug, Float64MultiArray): one row per track and frame, the column names come

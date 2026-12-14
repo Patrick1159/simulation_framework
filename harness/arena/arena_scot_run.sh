@@ -5,21 +5,20 @@
 #
 #   arena_scot_run.sh --frontend FE --scene /scripts/scenes/fb/<...>.yaml --map NAME --floor-z Z --duration S --seed N --start-mode progress \
 #       [--vref V] [--lighting lit] [--scot-arg K:=V ...] [--inject SPEC] [--videos] [--rec-depth] [--rec-rgb] [--difficulty] [--no-process] [--dry-run] --out-root /runs/<id>/data
-# (--export-level det and --ref-path astar are still accepted, and ignored, because the queue files of the batch carry them; any other value is fatal)
 # Any other argument is fatal ("unknown arg", exit 2).
 #
 # --frontend gt|dodt|dodtl|fapp|scot|scot_norematch (required): perception front end (scot_arena.launch frontend:=, frontends/frontend_<name>.launch).
 #   gt = camera-limited ground truth (gt_frontend.py); dodt / dodtl (DODT with its official YOLO learning module) / fapp = live baselines (src/bf_baselines);
 #   scot = SCOT (umap/config/arena.yaml + crop_mode:=maskfill_letterbox), scot_norematch = SCOT without re-match (arena_no_rematch.yaml); every other
 #   SCOT parameter is a launch default of umap/launch/arena.launch at the SCOT tree's commit (the one place of the SCOT configuration; the framework
-#   passes only the topics, the K6 log dir, the arm's config yaml, the arm's crop_mode and the --scot-arg overrides).
+#   passes only the topics, the tracker log dir, the arm's config yaml, the arm's crop_mode and the --scot-arg overrides).
 #   Every front end publishes frontend_msgs/ScotTrackArray on /frontend/tracks (recorded); the adapter exports each track deterministically.
 #   scot / scot_norematch are the launch front end `scot`: frontend_scot.launch holds only the bridge scot_frontend_bridge.py (/scot_frontend/rematch/tracker_details ->
 #   /frontend/tracks); the SCOT nodes (umap/launch/arena.launch, namespace /scot_frontend) run in a separate roslaunch, started first (model loading is the longest part of the start-up), stopped with SIGINT
-#   before the teardown so the K6 logs (<run dir>/kf_log/) flush. Readiness: /scot/perception_ok AND the appearance node's "[appearance] node running"
+#   before the teardown so the tracker logs (<run dir>/kf_log/) flush. Readiness: /scot/perception_ok AND the appearance node's "[appearance] node running"
 #   line in roslaunch_scot_nodes.log. Extra recorded topics: /scot_frontend/rematch/tracker_details, /scot_frontend/umap/3D_bounding_boxes.
 #   Written to frontend.txt (the --frontend value), frontend_variant.txt (gt | dodt | dodt_l | fapp | scot | scot_norematch), planning_metrics.json.
-# --scot-arg K:=V (repeatable): one extra roslaunch argument for arena.launch (ablation row 1 = --scot-arg segfirst_tracker:=box). Recorded: scot_config.txt
+# --scot-arg K:=V (repeatable): one extra roslaunch argument for arena.launch (the box-tracker ablation = --scot-arg segfirst_tracker:=box). Recorded: scot_config.txt
 #   (the config yaml, the SCOT sha and the whole roslaunch argument list) and scot_params.yaml (`roslaunch --dump-params` with exactly those arguments: every
 #   parameter the SCOT nodes get, launch defaults included; fatal when the launch does not resolve).
 # Provenance of every run: tree_state.txt (`sf <sha> scot <sha>` + porcelain of both trees), overlay_built_from.txt (the overlay's BUILT_FROM.txt).
@@ -75,8 +74,6 @@ while [[ $# -gt 0 ]]; do case "$1" in
   --scene) SCENE="$2"; shift 2;; --frontend) FRONTEND="$2"; shift 2;; --map) MAP="$2"; shift 2;; --floor-z) FLOOR_Z="$2"; shift 2;; --lighting) LIGHTING="$2"; shift 2;;
   --duration) DURATION="$2"; shift 2;; --seed) SEED="$2"; shift 2;; --vref) VREF="$2"; shift 2;;
   --start-mode) [[ "$2" == progress ]] || { echo "--start-mode must be progress (got $2)" >&2; exit 2; }; shift 2;;
-  --export-level) [[ "$2" == det ]] || { echo "--export-level must be det (got $2)" >&2; exit 2; }; shift 2;;
-  --ref-path) [[ "$2" == astar ]] || { echo "--ref-path must be astar (got $2)" >&2; exit 2; }; shift 2;;
   --scot-arg) SCOT_USER_ARGS="$SCOT_USER_ARGS $2"; shift 2;; --inject) INJECT="$2"; shift 2;; --videos) VIDEOS=1; shift;; --rec-depth) REC_DEPTH=1; shift;; --rec-rgb) REC_RGB=1; shift;;
   --out-root) OUT_ROOT="$2"; shift 2;; --no-process) PROCESS=0; shift;; --difficulty) DIFFICULTY=--difficulty; shift;; --dry-run) DRY_RUN=1; shift;;
   *) echo "unknown arg $1" >&2; exit 2;; esac; done
@@ -141,7 +138,7 @@ export ROS_LOG_DIR="$RUN_DIR/roslog"; mkdir -p "$ROS_LOG_DIR"
 echo "$FRONTEND_NAME" > "$RUN_DIR/frontend.txt"; echo "$FE_VARIANT" > "$RUN_DIR/frontend_variant.txt"
 SCENE_KEY=$(basename "$SCENE" .yaml)
 # ---- 2. the SCOT nodes (front end scot: umap/launch/arena.launch of the SCOT tree, namespace /scot_frontend), in their own roslaunch: started as soon as the master is up, before
-#      everything else (their Python imports and model loading are the longest part of the start-up), and stopped first (SIGINT, so the K6 logs in $RUN_DIR/kf_log flush).
+#      everything else (their Python imports and model loading are the longest part of the start-up), and stopped first (SIGINT, so the tracker logs in $RUN_DIR/kf_log flush).
 #      The arguments are checked by `roslaunch --dump-params` in the background (scot_params.yaml: every parameter the SCOT nodes get; a launch that does not resolve
 #      is fatal before GO).
 [[ $DRY_RUN == 1 ]] || wait $MASTER_PID || { echo "the ROS master did not start (see /tmp/rosmaster.log)" >&2; exit 3; }

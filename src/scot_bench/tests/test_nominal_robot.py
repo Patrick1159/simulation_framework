@@ -66,7 +66,7 @@ def test_i7_size_override():
 def test_group_trigger_and_hold_follow_nominal():
     from scot_bench import scene_stats as ss
     s0, tau0 = ss.group_trigger(6.0)
-    assert tau0 == pytest.approx(0.75 + s0 / 1.2)                       # default = old behaviour
+    assert tau0 == pytest.approx(0.75 + s0 / 1.2)                       # default
     s1, tau1 = ss.group_trigger(6.0, 0.89, 0.0)
     assert tau1 == pytest.approx(0.0 + s1 / 0.89)
     nom = ss.Nominal([0, 0], [18, 0], 0.89, 0.0)

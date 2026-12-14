@@ -65,7 +65,7 @@ def bands_of(mx):
 
 def bg_conf(mx, cell):
     """Background configuration of a cell: matrix ``background`` overridden by the cell's ``background`` (keys of the crowd background: mode walkers|crowd,
-    routes any|axis, clutter_first). Absent ``mode`` = walkers (old behaviour)."""
+    routes any|axis, clutter_first). Absent ``mode`` = walkers."""
     c = dict(mx.get("background", {}))
     c.update(cell.get("background", {}) or {})
     if c.get("mode") == "crowd" and "routes" not in c:
@@ -365,7 +365,7 @@ def build_job(args):
     """Worker: one cell x seed. Returns a record dict (ok, text of the yaml, manifest fields) or a failure record. S2 cells need their S1 partner file on disk."""
     mxsrc, cell_id, seed, skins, out_dir, timeout = args
     mx = mxsrc if isinstance(mxsrc, dict) else C.load_matrix(mxsrc)     # a matrix path, or a loaded matrix with per-cell overrides (make_scenes.py)
-    sp.SKINS = BUILD_SKINS       # skin-neutral build: the build-time skins are placeholders (the final skins come from assign_skins below, matrix pool); module default = old behaviour
+    sp.SKINS = BUILD_SKINS       # skin-neutral build: the build-time skins are placeholders (the final skins come from assign_skins below, matrix pool)
     cell = mx["cell_by_id"][cell_id]
     b = C.bundle(mx["maps"][cell["map"]]["name"], mx)
     t0 = time.time()
@@ -428,7 +428,7 @@ def build_job(args):
                     ci = dict(getattr(ctx, "crowd_info", {}))
                     scn["study"]["bg_mode"] = "crowd"
                     scn["study"]["params"].update(ci)
-                if margin_s != 12.0:                                # default margin: key absent, so older scenes stay byte-identical
+                if margin_s != 12.0:                                # default margin: key absent
                     scn["study"]["params"]["duration_margin_s"] = margin_s
                 scn = assign_skins(scn, skins, seed, cell_id)
                 scn["study"]["interactions"] = interactions_of(scn)

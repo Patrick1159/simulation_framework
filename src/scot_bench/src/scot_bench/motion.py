@@ -4,15 +4,15 @@ A pedestrian = ROUTE (polyline on free space) x SPEED PROGRAM x SCHEDULE (start 
 and a speed program (accelerate / cruise / turn-slow / decelerate / dwell) with cubic (smoothstep) speed transitions, and samples both on the scene
 time grid. Everything is analytic up to the 1 cm arc-length resolution of the path.
 
-CONVENTIONS (marginal parameters: nobody publishes them, see lit/ped_motion_primitives_survey.md sec. 3.2 and 4; no tuning):
-  * cruise speed: given by the caller, U(1.0, 1.4) m/s (survey: Brown 2021 preferred speed 1.35 m/s, ETH mean 1.38 m/s).
-  * turn arcs: radius R = min(R_MAX, largest radius that fits the adjacent segments), only if R >= R_MIN = 1 m (survey P2: Brown 2021, radii 1-4 m
+CONVENTIONS (marginal parameters without a published standard; no tuning):
+  * cruise speed: given by the caller, U(1.0, 1.4) m/s (Brown 2021 preferred speed 1.35 m/s, ETH mean 1.38 m/s).
+  * turn arcs: radius R = min(R_MAX, largest radius that fits the adjacent segments), only if R >= R_MIN = 1 m (Brown 2021, radii 1-4 m
     tested, "never using sharp turns"); R_MAX = 2 m is a design choice (inside the 1-4 m range). A corner that does not fit is turned IN PLACE:
     the pedestrian stops, rotates at 1.46 rad/s (Brown 2021 steady turning rate) and walks on (dwell = angle / 1.46 s).
-  * turn slowdown (survey: "v(R) only qualitative; set a conservative cap"): on an arc the speed is capped at sqrt(A_LAT * R) with A_LAT = 1.0 m/s^2,
+  * turn slowdown (the literature gives v(R) only qualitatively, hence a conservative cap): on an arc the speed is capped at sqrt(A_LAT * R) with A_LAT = 1.0 m/s^2,
     i.e. half of the scene acceleration limit ``Limits.a_max`` = 2.0 m/s^2 (the other half stays for tangential acceleration). R = 1 m -> 1.0 m/s,
     R = 2 m -> 1.41 m/s: speed rises with the radius as in Brown's circle data (qualitative). Design choice, own limit.
-  * speed transitions: smoothstep (cubic, zero gradient at both ends; survey P4: OpenSCENARIO DynamicsShape cubic) between speeds, duration
+  * speed transitions: smoothstep (cubic, zero gradient at both ends; OpenSCENARIO DynamicsShape cubic) between speeds, duration
     T = 1.5 |dv| / A_TAN with A_TAN = 1.0 m/s^2 (= a_max / 2, so that the peak acceleration of a ramp is A_TAN and the total, tangential +
     centripetal, stays below a_max). A smoothstep ramp va -> vb covers the distance T (va + vb) / 2 = 0.75 |vb^2 - va^2| / A_TAN.
   * dwell durations are chosen by the primitives (motion_library), not here.

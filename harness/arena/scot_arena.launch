@@ -61,7 +61,6 @@
     <param name="r_robot" value="$(arg r_robot)"/>
     <param name="r_obstacle" value="$(arg r_obstacle)"/>
     <param name="odom_topic" value="$(arg odom_topic)"/>
-    <param name="diag_gtfilter" value="false"/>   <!-- fixed: the value every run passed (former diag-gtfilter flag) -->
   </node>
   <!-- Static channel, perception only: umap publishes non-ground/ground depth points (arena_perception.yaml static_cloud);
        the filter removes the footprints of every obstacle the adapter exports (/planner/obstacles) from the non-ground cloud

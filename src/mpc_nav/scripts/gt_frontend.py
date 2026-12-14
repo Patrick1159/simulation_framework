@@ -10,7 +10,7 @@ state where the camera can see the pedestrian; nothing the camera cannot see, ex
   time: pose AND the actual velocity of the scripted trajectory in twist.linear). Agent ids `ped<N>` -> track id N.
 * Timing: one output per depth frame (subscribed to the depth camera_info, same stamp as the image). header.stamp = the
   frame stamp, states = the pedestrian states AT that stamp: position AND velocity linearly interpolated between the two bracketing agent
-  messages (the old version took the velocity of the preceding sample, a lag of up to one sample interval); constant-velocity extrapolation from
+  messages; constant-velocity extrapolation from
   the newest message when the frame is newer than every message.
 * Visibility (oracle_visibility, ROS-free, unit tested): a pedestrian is a disc of its scene radius r (agent_radii) on the floor plane. It is
   visible iff (1) some part of the disc lies inside the depth camera's horizontal FOV (|bearing| <= atan(W / (2 fx)) = 43.5 deg here) and (2)
