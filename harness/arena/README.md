@@ -55,7 +55,7 @@ switches with `--scot-arg K:=V`), `--ablation norematch` = SCOT without re-match
 `pytest study/test_make_queue.py` checks the output against the stored queues of the paper's batch (`study/tests_data/`: the 1548-line main queue,
 the DODT-L baseline queue and both ablation queues).
 
-### Per-episode extras (`extras/`, run by `process_run.sh`)
+### Per-episode coverage file (`<run-dir>/extras/`, written by `process_run.sh`)
 
 Beside the metrics (as soon as `csv/` is written), `process_run.sh` writes `<run-dir>/extras/coverage.json` for full-batch runs
 (`batch/coverage.py`: `cov_n`, `mov_n`, `fp_slots`, `slot_msgs`, `vis_movers`). Switch: `EXTRAS=auto`
@@ -102,7 +102,7 @@ Run dir `<RUNS_DIR>/<run-id>/data/<scene_id>/arena/run_<seed>/` (scripts find ru
 | `planning_metrics.json` | goal, path, clearance and collisions (per kind), message counts, MPC solve time, `valid`, `invalid_reasons`, `success` |
 | `tracking_metrics.json` | MOTA / IDF1 / IDSW on the visible GT, `detection_rate_by_kind`, `latency_chain` per pedestrian |
 | `encounter.json`, `scene_check.json`, `events.json` | encounter flag, scenario validation, GO time |
-| `csv/` | `gt.csv`, `tracker.csv`, `camera.csv`, `detections.csv`, `mpc_status.csv`, `view_count.csv` (`src/scot_bench/README.md`) |
+| `csv/` | `gt.csv`, `tracker.csv`, `camera.csv`, `detections.csv` and the other files of `bag_to_csv.py` (`src/scot_bench/README.md`); `mpc_status.csv`, `view_count.csv` (docstring of `arena_metrics.py`) |
 | `cmd.txt`, `run.log`, `events.txt`, `slots.txt`, `phase_times.json`, `roslaunch_*.log` | provenance, exit reason, timing, logs |
 
 The metric definitions are in the docstring of `arena_metrics.py`. A metrics block that raises (tracking, latency, encounter)

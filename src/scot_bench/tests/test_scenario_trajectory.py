@@ -31,17 +31,15 @@ def test_designed_pair_is_valid_and_its_gap_is_reported(offset, rel_angle, speed
     assert pair["t"] == pytest.approx(6.0, abs=0.06)
 
 
-def test_scene_file_round_trip(tmp_path):
+def test_scene_file_loads(tmp_path):
     d = crossing_scene()
     d["camera"] = {"h_fov_deg": 87.0, "min_range": 0.3, "max_range": 6.5}      # alias keys of min_depth / max_depth
     f = tmp_path / "scene.yaml"
     f.write_text(yaml.safe_dump(d))
     scn = load_scenario(str(f))
     assert (scn.camera.min_depth, scn.camera.max_depth, scn.camera.max_range) == (0.3, 6.5, 6.5)
-    out = scn.to_dict()
-    assert out["camera"]["max_depth"] == 6.5 and out["camera"]["max_range"] == 6.5      # both keys written
-    assert scenario_from_dict(out).to_dict() == out
-    assert [p["trajectory"]["xy"] for p in out["pedestrians"]] == [p["trajectory"]["xy"] for p in d["pedestrians"]]
+    assert [p.trajectory["xy"] for p in scn.pedestrians] == [p["trajectory"]["xy"] for p in d["pedestrians"]]
+    assert scn.pairs == d["pairs"] and scn.robot.goal == [-1.0, 6.0]
 
 
 def test_schema_errors():

@@ -18,14 +18,6 @@ def write_gt_csv(path: str, gt: GT) -> None:
             w.writerow(r)
 
 
-def write_camera_csv(path: str, t, xy, yaw) -> None:
-    with open(path, "w", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(["t", "x", "y", "yaw"])
-        for i in range(len(t)):
-            w.writerow([float(t[i]), float(xy[i][0]), float(xy[i][1]), float(yaw[i])])
-
-
 def write_tracker_csv(path: str, frames: TrackerFrames) -> None:
     with open(path, "w", newline="") as f:
         w = csv.writer(f)

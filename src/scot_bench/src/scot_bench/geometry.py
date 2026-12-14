@@ -25,16 +25,6 @@ def points_in_polygon(pts: np.ndarray, poly: np.ndarray) -> np.ndarray:
     return np.logical_xor.reduce(cond & (x < xint), axis=1)
 
 
-def _point_segment_dist(pts: np.ndarray, a: np.ndarray, b: np.ndarray) -> np.ndarray:
-    """Distance from points (N,2) to one segment a-b."""
-    ab = b - a
-    den = float(ab @ ab)
-    if den < 1e-18:
-        return np.linalg.norm(pts - a, axis=1)
-    s = np.clip(((pts - a) @ ab) / den, 0.0, 1.0)
-    return np.linalg.norm(pts - (a + s[:, None] * ab), axis=1)
-
-
 def points_polygon_distance(pts: np.ndarray, poly: np.ndarray) -> np.ndarray:
     """Distance from points to the polygon region (0 inside). Edges are handled in one broadcast (same arithmetic as the per-edge loop)."""
     pts = np.asarray(pts, dtype=float).reshape(-1, 2)

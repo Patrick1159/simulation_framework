@@ -1,6 +1,5 @@
 """Scripted non-human agents (scene type I10): schema, trajectories, validator, occlusion rule, unchanged default serialisation."""
 import glob
-import json
 import os
 
 import numpy as np
@@ -35,13 +34,9 @@ def test_mixed_round_trip():
     assert p_person.is_person and p_person.radius == 0.25 and p_person.size is None
     assert p_box.kind == "box" and p_box.size == [0.4, 0.4, 0.3] and p_box.model is None
     assert p_box.radius == pytest.approx(0.5 * np.hypot(0.4, 0.4)) == pytest.approx(default_radius("box", [0.4, 0.4, 0.3]))
-    d = scn.to_dict()
-    assert set(d["pedestrians"][0]) == {"id", "skin", "radius", "trajectory"}          # person entry unchanged
-    assert {"kind", "size", "color"} <= set(d["pedestrians"][1]) and "model" not in d["pedestrians"][1]
-    assert json.dumps(scenario_from_dict(d).to_dict()) == json.dumps(d)                  # to_dict round trip (same key order, same values)
-    assert scenario_from_dict(yaml.safe_load(yaml.safe_dump(d))).to_dict() == d           # and through yaml
-    d2 = d
-    assert d2["pedestrians"][1]["radius"] == pytest.approx(p_box.radius)
+    assert p_box.color == [0.8, 0.2, 0.2, 1.0] and p_person.kind == "person" and p_person.model is None and p_person.color is None
+    again = scenario_from_dict(yaml.safe_load(yaml.safe_dump(mixed_scene())))             # the same scene through a yaml file
+    assert again == scn
 
 
 def test_radius_override_and_model_path():
@@ -50,7 +45,6 @@ def test_radius_override_and_model_path():
     scn = scenario_from_dict(d)
     b = scn.pedestrians[1]
     assert b.radius == 0.4 and b.model == "/some/model.sdf" and b.kind == "robot"
-    assert scenario_from_dict(scn.to_dict()).to_dict() == scn.to_dict()
     d["pedestrians"][1]["model"] = "prim"
     assert scenario_from_dict(d).pedestrians[1].model == "prim"
 
@@ -106,13 +100,13 @@ def test_validator_pre_go_visibility_uses_radius():
     assert "visible_before_motion" in rep.kinds()
 
 
-def test_person_entry_is_unchanged_next_to_a_non_person():
+def test_non_person_next_to_a_person():
     d = crossing_scene()
     p = d["pedestrians"][1]
     p.update(kind="cart", size=[0.9, 0.6, 0.9])
     scn = scenario_from_dict(d)
     assert scn.pedestrians[1].kind == "cart" and scn.pedestrians[1].radius == pytest.approx(0.5 * np.hypot(0.9, 0.6))
-    assert scn.to_dict()["pedestrians"][0].keys() == {"id", "skin", "radius", "trajectory"}
+    assert scn.pedestrians[0].is_person and scn.pedestrians[0].radius == 0.25
 
 
 def test_occludes_follows_height():
@@ -135,7 +129,7 @@ def test_low_agent_does_not_occlude_ped_visibility():
     assert ped_visibility(*args, occluding_ids={1, 2})[1][1].all()
 
 
-def test_pedestrian_serialisation_keys():
+def test_released_scene_files_load():
     paths = sorted(glob.glob(os.path.join(SCENES, "fb", "base-M1I1*", "*.yaml")))[:3]
     assert paths
     n = 0
@@ -147,10 +141,10 @@ def test_pedestrian_serialisation_keys():
             scn = scenario_from_dict(raw)
         except ScenarioError:
             continue
-        for p, q in zip(raw["pedestrians"], scn.to_dict()["pedestrians"]):
-            assert list(q) == ["id", "skin", "radius", "trajectory"], pth
-            assert q["radius"] == float(p.get("radius", 0.25))
-            assert q["trajectory"].keys() >= {"type"}
+        for p, q in zip(raw["pedestrians"], scn.pedestrians):
+            assert q.is_person == (p.get("kind", "person") == "person"), pth
+            assert q.radius == float(p["radius"]) and q.trajectory["type"] == "timed"
+            assert len(q.trajectory["xy"]) == len(p["trajectory"]["xy"])
             n += 1
     assert n > 0
 

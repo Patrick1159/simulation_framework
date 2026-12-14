@@ -29,7 +29,6 @@ CLASSES = ("low", "mid", "tall", "pole")
 OCCLUDE_H = 1.5          # an object occludes iff its height reaches this [m]
 CYL_SIDES = 16
 ROLES = ("layout", "i4_occluder", "near_route")
-DEFAULT_COLOR = (0.4, 0.3, 0.2, 1.0)
 SCHEMA_KEYS = ("id", "shape", "x", "y", "yaw", "sx", "sy", "r", "h", "cls", "occludes", "color", "role")
 # object counts per class of a reference scene (the scene matrices give the counts per map)
 S1_COUNTS = {"low": 4, "mid": 3, "tall": 3, "pole": 3}

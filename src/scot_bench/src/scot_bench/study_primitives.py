@@ -1,6 +1,6 @@
 """Scripted-pedestrian builders for the study scene matrix.
 
-One builder per interaction I1-I6, I9, I10, on the path / speed-program machinery of ``motion``.
+One builder per interaction I1-I7, I9, I10, on the path / speed-program machinery of ``motion``.
 
 Conventions (see also ``scene_stats``):
 * every agent is a ``timed`` trajectory on the grid t = 0, dt, ..., duration. It is HELD at its first sample (an invisible pose, checked along the route

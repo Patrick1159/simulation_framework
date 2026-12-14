@@ -17,7 +17,6 @@ of an SDF file), ``color`` (rgba, prim only). Its trajectory, clock, validator r
 defaults to half the footprint diagonal (:func:`default_radius`) instead of 0.25 m and ``size[2]`` is its height for the occlusion rule
 (:attr:`PedSpec.occludes`).
 """
-import copy
 import math
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
@@ -120,43 +119,6 @@ class Scenario:
     occluders: List[Occluder] = field(default_factory=list)
     pedestrians: List[PedSpec] = field(default_factory=list)
     pairs: List[Dict[str, Any]] = field(default_factory=list)  # designated pedestrian pairs, see module docstring
-
-    def to_dict(self) -> Dict[str, Any]:
-        d = {
-            "scenario_id": self.scenario_id,
-            "world": self.world,
-            "seed": int(self.seed),
-            "duration": float(self.duration),
-            "dt": float(self.dt),
-            "robot": {"start": list(self.robot.start), "goal": list(self.robot.goal),
-                      "radius": float(self.robot.radius)},
-            "camera": {"h_fov_deg": self.camera.h_fov_deg, "min_depth": self.camera.min_depth,
-                       "max_depth": self.camera.max_depth,
-                       # alias keys (same values)
-                       "min_range": self.camera.min_depth, "max_range": self.camera.max_depth},
-            "limits": {"v_max": self.limits.v_max, "a_max": self.limits.a_max},
-            "map_bounds": None if self.map_bounds is None else list(self.map_bounds),
-            "occluders": [{"id": o.id, "polygon": [list(map(float, p)) for p in o.polygon]}
-                          for o in self.occluders],
-            "pedestrians": [_ped_dict(p) for p in self.pedestrians],
-        }
-        if self.pairs:
-            d["pairs"] = copy.deepcopy(self.pairs)
-        return d
-
-
-def _ped_dict(p: PedSpec) -> Dict[str, Any]:
-    """One pedestrians[] entry. A person serialises without kind/model/size/color keys."""
-    d = {"id": int(p.id), "skin": p.skin, "radius": float(p.radius)}
-    if not p.is_person:
-        d["kind"] = p.kind
-        if p.model is not None:
-            d["model"] = p.model
-        d["size"] = [float(v) for v in p.size]
-        if p.color is not None:
-            d["color"] = [float(v) for v in p.color]
-    d["trajectory"] = copy.deepcopy(p.trajectory)
-    return d
 
 
 def _req(d: Dict[str, Any], key: str, where: str):
