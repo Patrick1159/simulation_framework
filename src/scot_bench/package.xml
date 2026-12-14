@@ -7,7 +7,7 @@
     (MOTA/IDF1) and skin variant tool. The core Python
     modules are ROS-free; only scripts/bag_to_csv.py needs ROS.
   </description>
-  <maintainer email="patrick@todo.todo">patrick</maintainer>
+  <maintainer email="pyzhang1@sjtu.edu.cn">SCOT maintainers</maintainer>
   <license>TODO</license>
 
   <buildtool_depend>catkin</buildtool_depend>
