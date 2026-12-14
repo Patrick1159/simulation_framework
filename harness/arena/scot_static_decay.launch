@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<!-- Static-channel time decay, included by scot_arena.launch inside its `static_channel` group after the costmap_2d node; the planner reads
+<!-- Static-channel time decay, included by scot_arena.launch after the costmap_2d node; the planner reads
      /static_costmap/planner_costmap (the decayed grid with the known static map merged in).
      Reads costmap_2d's grid + /scot/static_points, publishes /static_costmap/decayed_costmap. T_decay is derived inside the node (static_decay_gate.py docstring):
      (o / tan(h/2) + cam_fwd + o) / v_move, o = robot_radius + margin + res/2; margin = decomp margin of mpc_planner_jackalsimulator settings.yaml. -->

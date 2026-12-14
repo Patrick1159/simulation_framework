@@ -1,4 +1,4 @@
-# ros_control for scot_disc (structure of Arena's jackal/control.yaml; loaded into the robot namespace by launch/control.launch).
+# ros_control for scot_disc (structure of Arena's jackal/control.yaml; loaded into the robot namespace by scot_world.launch).
 # Limits = the real robot / the planner: v <= 1.5 m/s (solver_model.py v upper bound), |w| <= 1.2 rad/s (solver w bound).
 # Accelerations: the planner bounds a to [-2.0, +1.0] m/s^2 and its infeasible-brake is 3.0 m/s^2 (settings.yaml), so the controller
 # allows 3.0 m/s^2 (never the limiting element for a feasible plan, still a finite physical limit); angular 10 rad/s^2.

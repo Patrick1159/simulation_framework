@@ -2,7 +2,7 @@
 <package format="2">
   <name>bf_baselines</name>
   <version>0.1.0</version>
-  <description>Offline replay loggers for the native DODT (onboard_detector) and FAPP (mot_mapping) pipelines, run live and on recorded bags.</description>
+  <description>The native DODT (onboard_detector) and FAPP (mot_mapping) pipelines as live front ends of the closed loop (/frontend/tracks) and on recorded bags, with per-track CSV loggers.</description>
   <maintainer email="none@example.com">scot</maintainer>
   <license>TODO</license>
   <buildtool_depend>catkin</buildtool_depend>

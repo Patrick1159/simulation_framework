@@ -1,7 +1,7 @@
 """Time-parameterised pedestrian trajectories.
 
 All trajectories are sampled on a uniform grid ``t_k = k*dt`` and interpolated linearly.
-``timed`` trajectories (motion library) are stored samples. Crossing trajectories are analytic (constant velocity plus constant-deceleration turn-back);
+``timed`` trajectories are stored samples. Crossing trajectories are analytic (constant velocity plus constant-deceleration turn-back);
 waypoint trajectories come from an acceleration-limited velocity follower.
 """
 import math

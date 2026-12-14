@@ -3,7 +3,6 @@ import hashlib
 import json
 import math
 import os
-import subprocess
 import sys
 
 import numpy as np
@@ -65,15 +64,6 @@ def plain(o):
 
 def dump_scene(d) -> str:
     return yaml.safe_dump(plain(d), default_flow_style=None, width=1 << 30, sort_keys=False)
-
-
-def git_sha():
-    try:
-        sha = subprocess.check_output(["git", "-C", SF, "rev-parse", "--short", "HEAD"], stderr=subprocess.DEVNULL).decode().strip()
-        dirty = subprocess.check_output(["git", "-C", SF, "status", "--porcelain"], stderr=subprocess.DEVNULL).decode().strip()
-        return sha + ("+dirty" if dirty else "")
-    except Exception:
-        return "unknown"
 
 
 def _box_poly(b, inflate=0.0):

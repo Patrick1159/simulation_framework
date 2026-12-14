@@ -60,12 +60,6 @@ def jsonable(o):
     return o
 
 
-def rect_polygon(cx, cy, sx, sy, yaw):
-    c, s = math.cos(yaw), math.sin(yaw)
-    pts = [(-sx / 2, -sy / 2), (sx / 2, -sy / 2), (sx / 2, sy / 2), (-sx / 2, sy / 2)]
-    return np.array([[cx + c * x - s * y, cy + s * x + c * y] for x, y in pts])
-
-
 def episodes_below(t, v, thr):
     """number of contiguous runs with v < thr"""
     m = v < thr

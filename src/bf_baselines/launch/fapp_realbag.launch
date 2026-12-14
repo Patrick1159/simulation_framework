@@ -1,8 +1,8 @@
 <launch>
   <!-- NATIVE FAPP mot_mapping on the REAL-ROBOT test bags. Chain as fapp_live.launch, but the processor reads the bag's mocap
        pose and real colour image directly, so neither camera_pose.py nor
-       dummy_color.py runs. FAPP's odom = the same mocap pose as nav_msgs/Odometry (scripts/pose_to_odom.py, started by the replay
-       script on /bf_realbag/odom). Config files by path ($(dirname)). out_prefix: <out_dir>/fapp -->
+       dummy_color.py runs. FAPP's odom = the same mocap pose as nav_msgs/Odometry (/bf_realbag/odom of scripts/pose_fix.py, started by the
+       replay script). Config files by path ($(dirname)). out_prefix: <out_dir>/fapp -->
   <arg name="out_prefix" default="/tmp/bf_fapp"/>
   <!-- camera pose and odom = floor-plane corrected mocap pose (scripts/pose_fix.py: /bf_realbag/pose, /bf_realbag/odom);
        pcgen_extra / map_extra = override yamls loaded after the base (default: the empty override) -->

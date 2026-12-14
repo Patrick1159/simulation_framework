@@ -11,7 +11,7 @@ from the one source each, printed as shell assignments (eval'd by arena_scot_run
   VMAX       velocity upper bound (index 5 of upper_bound = [a, w, x, y, psi, v, spline]) of ContouringSecondOrderUnicycleModel in
              src/mpc_planner/solver_generator/solver_model.py (regex: the module imports casadi, which the container's venv lacks)
   V_PED_MAX  largest scripted pedestrian speed, the constant V_PED_MAX below (1.4 m/s, upper end of the scene generator's speed range;
-             owner: the scene generator in src/scot_bench, SPEED_PERSON / SPEED_RANGE)
+             defined by the scene generator in src/scot_bench, SPEED_PERSON)
   R_PED      smallest pedestrian radius of the scene (0.25 when none is given)
   MARGIN_DELTA  scot_bridge.chord_margin(ROBOT_R + R_PED, VMAX + V_PED_MAX, DT): the adapter's stage margin (recorded only; the adapter
              derives it itself from the same launch args)
@@ -27,7 +27,7 @@ import yaml
 
 
 # Largest scripted pedestrian speed [m/s] of the scenes, the upper end of the speed range of the scene generator (src/scot_bench
-# study_primitives.SPEED_PERSON = motion_library.SPEED_RANGE = (1.0, 1.4)). One constant here, so this per-run script does not parse generator source;
+# study_primitives.SPEED_PERSON = (1.0, 1.4)). One constant here, so this per-run script does not parse generator source;
 # change it together with the generator's range.
 V_PED_MAX = 1.4
 

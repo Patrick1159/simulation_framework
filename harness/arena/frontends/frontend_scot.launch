@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <!-- SCOT front end (harness side): ONLY the bridge. The SCOT perception nodes (package umap of the SCOT tree, namespace /scot_frontend) are NOT started here:
-     arena_scot_run.sh (front end scot) starts them in a separate roslaunch of umap/arena.launch (early, in parallel with Arena's bring-up, and stopped
+     arena_scot_run.sh (front end scot) starts them in a separate roslaunch of umap/arena.launch (early, in parallel with the start of the world, and stopped
      with SIGINT first so their tracker logs flush).
      Here: scot_frontend_bridge.py turns /scot_frontend/rematch/tracker_details (umap/TrackerDetailArray) into frontend_msgs/ScotTrackArray on /frontend/tracks, one message per
      depth frame plus one per details message (held tracks predicted to now; empty array only when nothing is held; see the script). The shared scot_static/umap_extract of scot_arena.launch keeps running for the static channel.

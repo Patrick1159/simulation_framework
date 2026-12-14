@@ -257,7 +257,6 @@ def test_install_worlds_idempotent(tmp_path):
     for n in NAMES:
         d = arena / n
         assert d.is_dir() and not d.is_symlink()
-        assert (d / "scenarios").is_dir() and not (d / "scenarios").is_symlink() and os.access(d / "scenarios", os.W_OK)
         assert (d / "map" / "map.yaml").is_file() and (d / "worlds" / (n + ".world")).is_file()
         assert (d / "map").is_dir() and not (d / "map").is_symlink() and os.access(d / "map", os.W_OK)     # real, writable (Arena writes distance_map.png there)
         assert sorted(os.listdir(d / "map")) == ["map.png", "map.yaml"] and all((d / "map" / f).is_symlink() for f in ("map.png", "map.yaml"))

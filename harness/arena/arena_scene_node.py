@@ -19,8 +19,6 @@ Non-human scripted agents (scene type I10; PedSpec.kind != person: robot / cart 
      evaluated from GT): ``model: prim`` (default) = one box ``size`` at z = h/2, or ``model: <path.sdf>`` (a dropped-in model: its root <model name>
      is replaced, <static> forced false, <collision> elements removed, gravity off, spawned with its origin on the floor). Motion: every loop tick a
      gazebo_msgs/ModelState (pose + twist, reference_frame world) goes to /gazebo/set_model_state from the SAME trajectory sample as the AgentState.
-Arena's own pedsim keeps publishing its (here: no) background agents on the same topic; ids do not clash
-(PedsimGazeboActorPlugin only reacts to its own id).
 Static occluders are part of the map's Gazebo world (`arena.occluders_by: world`, the only supported value): the node neither
 spawns nor verifies them.
 Pedestrian skin: PedSpec.skin `arena_<name>` -> Arena dynamic entity `<name>/sdf/<name>.sdf` (~skin_dir); unknown skin -> ~actor_sdf / actor1.

@@ -6,6 +6,7 @@
 #pragma once
 #include <ros/ros.h>
 #include <frontend_msgs/ScotTrackArray.h>
+#include <string>
 #include <vector>
 
 namespace bf {

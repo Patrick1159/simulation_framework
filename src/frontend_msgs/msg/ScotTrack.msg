@@ -1,15 +1,14 @@
-# One tracked obstacle. 1 mode unless the track is inside
-# an open ambiguity episode, then 1..K modes (one per kept joint hypothesis).
+# One tracked obstacle: one mode per motion hypothesis. Every front end of this framework writes exactly one mode.
 int32 id
 uint8 STATUS_TENTATIVE=0
 uint8 STATUS_CONFIRMED=1
 uint8 STATUS_COASTING=2
 uint8 status
-bool mover                  # passed the motion-significance test (with hysteresis)
-float32 existence           # Bernoulli existence probability r in [0,1]
-float32 radius              # [m] footprint radius from the low-pass size estimate
-float32 z                   # [m] low-pass centroid height in odom
-float32 height              # [m] low-pass height
+bool mover                  # the obstacle moves (every front end writes true)
+float32 existence           # existence probability in [0,1]; the adapter exports tracks with existence > 0 (every front end writes 1)
+float32 radius              # [m] footprint radius
+float32 z                   # [m] centroid height in odom
+float32 height              # [m] height
 float64 last_update         # [s] sensor time of the last associated measurement
 ScotTrackMode[] modes
 # association-ambiguity fields (reserved: the adapter does not read them; the front ends write -1, 0, 0, 0)

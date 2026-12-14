@@ -1,49 +1,42 @@
 """Scenario schema (YAML) and loader.
 
-A scenario fixes: world id, robot start/goal, static occluders (polygons), pedestrians
-(id, skin id, trajectory spec) and a seed. Three trajectory specs exist:
+A scenario fixes: world id, robot start/goal, static occluders (polygons), pedestrians (id, skin id, trajectory spec) and a seed.
+The script clock t = 0 is the robot's GO. Three trajectory specs exist:
 
+  {type: timed, t0: 0.0, dt: 0.05, xy: [[x, y], ...], meta: {...}}
   {type: waypoints, points: [[x, y], ...], speed: 1.2, t_start: 0.0, dwell: false}
   {type: crossing, crossing: <name>, role: 0|1, pre_roll: 0.0}
-  {type: timed, t0: -3.0, dt: 0.05, xy: [[x, y], ...], meta: {...}}
 
-``timed`` (motion library, :mod:`scot_bench.motion_library`) is a complete time-stamped trajectory: sample k is the pedestrian
-position at script time ``t0 + k*dt`` (t0 <= 0 = the pre-roll: the pedestrian is held at xy[0] until t0, walks from there before GO, and
-the last sample is at ``duration``). The scene node replays it exactly (linear interpolation, like every other trajectory); ``meta`` is
-descriptive only (primitive tags, route, turns, dwell intervals ``dwells: [[t0, t1, kind], ...]``, designed encounters) and read by the
-validator (``dwells`` are the only intervals in which a pedestrian may stand still) and the labeler. Optional top-level ``pairs`` (list of
+``timed`` is the type of every scene of the generated scene set (``study_primitives``): a complete time-stamped trajectory, sample k is the
+position at script time ``t0 + k*dt`` and the last sample is at ``duration``. The scene node replays it exactly (linear interpolation, like
+every other trajectory); ``meta`` is descriptive (route, turns, dwell intervals ``dwells: [[t0, t1, kind], ...]``, designed encounters) and read by
+the validator (``dwells`` are the only intervals in which a pedestrian may stand still) and the labeler. Optional top-level ``pairs`` (list of
 ``{type: follow|group|cross, ids: [a, b], ...}``) designates pedestrian pairs that are allowed closer than ``PED_GAP_MARGIN`` and are checked
-against their design value (validator). Scenes without ``timed`` pedestrians and without ``pairs`` are unchanged (and serialise identically).
+against their design value (validator).
 
-Pedestrians never wait in view: the script clock t = 0 is the robot's GO; a pedestrian whose pose at t = 0
-would be visible from the robot start pose (FOV, axial depth, occlusion: labeler.ped_visibility) gets a ``pre_roll``
-[s] (crossing only): it is held at the invisible point ``P(-pre_roll)`` of its own path (the path extended backwards at its
-constant speed), walks from there before GO and is at ``P(0)`` exactly at GO, so every crossing time/geometry stays as
-designed. ``dwell`` (waypoints): False (default) = the pedestrian keeps walking along its last heading after the final
-waypoint instead of stopping there; True = brake to rest at the last waypoint (an explicit dwell).
-
-Non-human agents (scene type I10): a ``pedestrians[]`` entry may carry ``kind`` (``person`` default | ``robot`` | ``cart`` | ``box`` | any
-string without whitespace), and for a non-person ``size: [sx, sy, h]`` (required, metres), ``model`` (``prim`` = one box of ``size``, default; or the path
-of an SDF file), ``color`` (rgba, prim only). Its trajectory (waypoints / crossing / timed), clock, validator rules and GT export are those of a
-pedestrian; its ``radius`` defaults to half the footprint diagonal (:func:`default_radius`) instead of 0.25 m and ``size[2]`` is its height for the
-occlusion rule (:attr:`PedSpec.occludes`). A scene without these keys serialises without them.
-
-A pedestrian pair that crosses shares one entry of ``crossings`` (the primitive):
+``waypoints`` and ``crossing`` are for scenes written by hand (``config/example_crossing_A.yaml``).
+``waypoints``: a polyline walked at constant speed; ``dwell`` False (default) = the pedestrian keeps walking along its last heading after the
+final waypoint, True = it brakes to rest there.
+``crossing``: a pedestrian pair that crosses shares one entry of ``crossings``:
 
   crossings:
     c1: {centre: [x, y], angle_deg: 0, lateral_offset: 0.6, speed: 1.2, t_cross: 6.0,
          variant: A_continue | B_turn_back, decel_limit: 1.5,
          relative_angle_deg: 180, side: 1, match_kinematics: false}
 
-``match_kinematics`` (default false): A_continue walks through at constant speed while
-B_turn_back brakes to a stop and walks back. With true, A_continue performs the same
-brake-stop-go as B (forward instead of backward), so that for ``lateral_offset = 0`` both
-variants occupy exactly the same positions at all times and differ only in identity.
+``angle_deg`` is the heading of pedestrian role 0; role 1 heads ``angle_deg + relative_angle_deg`` (180 = head-on). ``lateral_offset`` is the
+minimal distance between the two pedestrians in the continue variant. A_continue walks through at constant speed, B_turn_back brakes to a
+stop and walks back; with ``match_kinematics: true`` A_continue performs the same brake-stop-go as B (forward instead of backward), so that for
+``lateral_offset = 0`` both variants occupy the same positions at all times and differ only in identity. :func:`mirror_pair` makes the A/B
+pair of one scene. A crossing pedestrian whose pose at t = 0 would be visible from the robot start pose (FOV, axial depth, occlusion:
+labeler.ped_visibility) gets a ``pre_roll`` [s]: it is held at the invisible point ``P(-pre_roll)`` of its own path, walks from there before
+GO and is at ``P(0)`` exactly at GO, so every crossing time and geometry stays as designed.
 
-``angle_deg`` is the heading of pedestrian role 0; role 1 heads ``angle_deg +
-relative_angle_deg`` (180 = head-on). ``lateral_offset`` is the minimal distance between the
-two pedestrians in the continue variant. Mirrored A/B pairs differ only in ``variant``
-(see :func:`mirror_pair`).
+Non-human agents (scene type I10): a ``pedestrians[]`` entry may carry ``kind`` (``person`` default | ``robot`` | ``cart`` | ``box`` | any
+string without whitespace), and for a non-person ``size: [sx, sy, h]`` (required, metres), ``model`` (``prim`` = one box of ``size``, default; or the path
+of an SDF file), ``color`` (rgba, prim only). Its trajectory, clock, validator rules and GT export are those of a pedestrian; its ``radius``
+defaults to half the footprint diagonal (:func:`default_radius`) instead of 0.25 m and ``size[2]`` is its height for the occlusion rule
+(:attr:`PedSpec.occludes`).
 """
 import copy
 import math
@@ -150,7 +143,7 @@ class Scenario:
     occluders: List[Occluder] = field(default_factory=list)
     crossings: Dict[str, Dict[str, Any]] = field(default_factory=dict)
     pedestrians: List[PedSpec] = field(default_factory=list)
-    pairs: List[Dict[str, Any]] = field(default_factory=list)  # designated pedestrian pairs (motion library), see module docstring
+    pairs: List[Dict[str, Any]] = field(default_factory=list)  # designated pedestrian pairs, see module docstring
 
     def to_dict(self) -> Dict[str, Any]:
         d = {

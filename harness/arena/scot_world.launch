@@ -4,7 +4,7 @@
      controllers, its odometry (ground truth from the Gazebo model state, Arena's gazebo_utils/odom.py) and the static transforms map -> odom,
      map -> scot_disc/odom. Arena-Rosnav supplies the assets (worlds, actor skins and their plugin, odom.py); its bring-up (start_arena.launch,
      task generator, pedsim, map server, move_base_flex) is not started: no node of the closed loop reads anything from it.
-     Node names, namespaces, parameters and frames are those the robot had under Arena's robot.launch (namespace and tf prefix scot_disc). -->
+     Node names, namespaces, parameters and frames follow Arena's robot.launch (namespace and tf prefix scot_disc). -->
 <launch>
   <arg name="x"/>
   <arg name="y"/>

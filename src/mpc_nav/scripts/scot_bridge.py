@@ -267,7 +267,7 @@ def select_topk_nearest(specs, eps, max_obstacles, robot_xy):
 # --------------------------------------------------------------------------
 
 def perception_age(now, stamp):
-    """Age [s] of the newest /scot/tracks message; inf if none received."""
+    """Age [s] of the newest tracks message; inf if none received."""
     if stamp is None:
         return float("inf")
     return now - stamp

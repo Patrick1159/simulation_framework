@@ -6,8 +6,7 @@
 #   arena_launch.sh scot <run-id> <arena_scot_run.sh args...>   # SCOT closed loop in Arena (xvfb), --out-root /runs/<run-id>/data is appended
 #       world/map/lighting: ... --map scot_m1_corridor [--lighting arena_default|dark|lit|lit_shadows]
 #       RENDER=gpu (env, scot mode): Gazebo cameras render on the host GPU through the host X server (GPU_DISPLAY=:1, GPU_XAUTH=cookie file;
-#       a wildcard-host COPY of the cookie is made in the run dir and removed afterwards; nothing on the host is reconfigured); default RENDER=cpu = xvfb/llvmpipe (the parallel driver defaults to gpu for non-formal queues). If the host display is unavailable RENDER=gpu falls back to cpu; the run dir's render.txt says which.
-#       (recorded in cmd.sh/cmd.txt and in the run dir: world_info.json, map_check.json, planning_metrics.json)
+#       a wildcard-host COPY of the cookie is made in the run dir and removed afterwards; nothing on the host is reconfigured); RENDER=cpu = xvfb/llvmpipe. If the host display is unavailable RENDER=gpu falls back to cpu; the run dir's render.txt says which.
 # Host paths come from harness/scot.env (copy of harness/scot.env.example) or the file named by SCOT_ENV; it is REQUIRED (no built-in defaults), variables
 # already in the environment win. Inside the container: workspace /ws ($ARENA_WS), the ONE overlay workspace /scot_ws ($OVERLAY, extends /ws/devel), runs /runs
 # ($RUNS_DIR), these scripts /scripts (= $SF/harness/arena of the mounted tree, read-only), /docker

@@ -11,7 +11,7 @@ git revision of every tree, the overlay build stamps and all overrides, so an ep
 ## Quick start
 
 ```bash
-git clone --recursive <this repo> simulation_framework && cd simulation_framework
+git clone <this repo> simulation_framework && cd simulation_framework
 cp harness/scot.env.example harness/scot.env          # edit SCOT_ROOT (default ~/scot_repro) and, if needed, the other paths
 bash harness/fetch_trees.sh                            # SCOT tree at the recorded commit + third-party repos + patches     (section 2)
 # images (section 3), Arena workspace (section 4)
@@ -24,9 +24,9 @@ bash harness/arena/batch/mini_batch.sh                 # 1 scene x 5 front ends,
 
 - Linux x86_64, Docker with the NVIDIA container toolkit, NVIDIA driver >= 535 (torch 2.7.1+cu118 in the image).
 - About 45 GB of disk for the images and workspaces, 0.5 GB for the assets, and about 60 MB per episode (the bag; the metrics take ~100 KB).
-- Optional: a host X server on the NVIDIA GPU (`RENDER=gpu` in `scot.env`, Gazebo cameras rendered on the GPU; the paper's batch used it).
+- Optional: a host X server on the NVIDIA GPU (`RENDER=gpu` in `scot.env` or in the environment, Gazebo cameras rendered on the GPU; the paper's batch used it).
   Without it the harness renders with xvfb/llvmpipe (`RENDER=cpu`), which is slower.
-- One simulation at a time. The scripts take a host-wide lock, because parallel runs change the planner's solve time.
+- One simulation at a time, because parallel runs change the planner's solve time: the mini batch and the real-bag replay take a host-wide lock, and a formal queue (`FORMAL=1`) runs one episode at a time.
 
 ## 2. Code
 
@@ -70,7 +70,7 @@ rebuilt image against `lock/dpkg.txt`.
 . $SF/harness/scot.env
 cd $SF/harness/arena
 FG=1 ./arena_launch.sh job arena-fetch  "bash /scripts/fetch_ws.sh"          # vcs import of arena_pinned.repos (arena-rosnav 5de9d38 and 13 more repos, incl. rosnav-rl d9004d3)
-FG=1 ./arena_launch.sh job arena-skips  "bash /scripts/apply_skips.sh"       # CATKIN_IGNORE on unused robots and planners
+FG=1 ./arena_launch.sh job arena-skips  "bash /scripts/apply_skips.sh"       # CATKIN_IGNORE on the unused third-party robot packages
 FG=1 ./arena_launch.sh job arena-build  "bash /scripts/build_ws.sh"          # catkin build of the Arena workspace
 ```
 

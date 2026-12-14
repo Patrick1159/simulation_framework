@@ -24,14 +24,10 @@ catkin config --extend /ws/devel --cmake-args -DCMAKE_BUILD_TYPE=Release -DPYTHO
 catkin config --skiplist mpc_planner_dingo mpc_planner_jackal mpc_planner_rosnavigation >/dev/null
 catkin clean -y --orphans   # build products of packages link_overlay.sh no longer links
 if [[ -f BUILT_FROM.txt ]]; then   # same package name, other source (link target changed): clean that package
-  if grep -q '^link ' BUILT_FROM.txt; then
-    while read -r _ k old; do
-      [[ -L src/$k && -d build/$k ]] || continue; new=$(readlink src/$k)
-      [[ "$new" == "$old" ]] || { echo "link target of $k changed ($old -> $new): catkin clean $k"; catkin clean -y "$k"; }
-    done < <(grep '^link ' BUILT_FROM.txt)
-  else   # overlay without link lines in BUILT_FROM.txt: its umap and pointcloud_generator may come from another source
-    for k in umap pointcloud_generator; do [[ -d build/$k ]] && { echo "overlay without link records: catkin clean $k"; catkin clean -y "$k"; }; done
-  fi
+  while read -r _ k old; do
+    [[ -L src/$k && -d build/$k ]] || continue; new=$(readlink src/$k)
+    [[ "$new" == "$old" ]] || { echo "link target of $k changed ($old -> $new): catkin clean $k"; catkin clean -y "$k"; }
+  done < <(grep '^link ' BUILT_FROM.txt)
 fi
 catkin build --no-status --summarize "$@"
 SFSHA=$(git -C $SF rev-parse HEAD); SCOTSHA=$(git -C $SCOT_TREE rev-parse HEAD)

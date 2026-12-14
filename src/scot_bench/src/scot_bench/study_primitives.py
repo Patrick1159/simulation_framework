@@ -1,7 +1,6 @@
 """Scripted-pedestrian builders for the study scene matrix.
 
-One builder per interaction I1-I6, I9, I10. The path / speed-program machinery of ``motion`` is used; the primitives of ``motion_library`` mostly are not (they carry
-their pre-roll in ``t0 < 0``, which a progress-trigger start cannot retime).
+One builder per interaction I1-I6, I9, I10, on the path / speed-program machinery of ``motion``.
 
 Conventions (see also ``scene_stats``):
 * every agent is a ``timed`` trajectory on the grid t = 0, dt, ..., duration. It is HELD at its first sample (an invisible pose, checked along the route
@@ -26,7 +25,6 @@ import numpy as np
 from . import geometry as geo
 from . import motion as mo
 from . import scene_stats as ss
-from .motion_library import _min_dist_lines
 from .scenario import default_radius, scenario_from_dict
 from .survivability import static_clearance_fn
 from .trajectory import Trajectory
@@ -46,6 +44,15 @@ I10_SIZES = {"robot": lambda r: [0.5, 0.4, float(r.uniform(0.3, 0.5))],
              "cart": lambda r: [float(r.uniform(0.8, 1.0)), 0.5, 0.9],
              "box": lambda r: [0.3, 0.3, float(r.uniform(0.2, 0.3))]}
 I10_COLOR = {"robot": [0.15, 0.15, 0.2, 1.0], "cart": [0.45, 0.3, 0.15, 1.0], "box": [0.75, 0.6, 0.35, 1.0]}
+
+
+def _min_dist_lines(ua, va, ta, ub, vb, tb):
+    """min over t of |A(t) - B(t)| for A(t) = ua va (t - ta), B(t) = ub vb (t - tb) (both through the origin)."""
+    w0 = -ua * va * ta + ub * vb * tb
+    wd = ua * va - ub * vb
+    den = float(np.dot(wd, wd))
+    t = 0.0 if den < 1e-12 else -float(np.dot(w0, wd)) / den
+    return float(np.linalg.norm(w0 + wd * t))
 
 
 class BuildFailed(Exception):

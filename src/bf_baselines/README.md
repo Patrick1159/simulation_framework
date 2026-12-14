@@ -1,6 +1,6 @@
 # bf_baselines: live DODT / FAPP front ends and real-bag runs of the NATIVE pipelines
 
-Purpose: run exactly what DODT (onboard_detector 4b4be99 + `third_party_state/onboard_detector.patch`, which only adds persistent track ids; detector parameters are the upstream defaults except sensor/frame fields, see "DODT parameters" below) and FAPP (mot_mapping, dbd8173 + `third_party_state/FAPP*.patch`) would hand to their planners, (1) as live front ends in the Arena closed loop (`/frontend/tracks`, below) and (2) on the real-robot test bags (`dodt_realbag.launch`, `fapp_realbag.launch`; same binaries, CSV logging on, mocap pose instead of TF). The tuned parameters are `config/dodt_tuned.yaml` and `config/dodtl_tuned.yaml`.
+Purpose: run exactly what DODT (onboard_detector 4b4be99 + `third_party_state/onboard_detector.patch` and `onboard_detector_params.patch`, which add persistent track ids and expose hard-coded numbers as parameters without changing detection; for the parameter values see "DODT parameters" below) and FAPP (mot_mapping, dbd8173 + `third_party_state/FAPP*.patch`) would hand to their planners, (1) as live front ends in the Arena closed loop (`/frontend/tracks`, below) and (2) on the real-robot test bags (`dodt_realbag.launch`, `fapp_realbag.launch`; same binaries, CSV logging on, mocap pose instead of TF). The tuned parameters are `config/dodt_tuned.yaml` and `config/dodtl_tuned.yaml`.
 
 ## Files
 | File | Role |
@@ -8,7 +8,7 @@ Purpose: run exactly what DODT (onboard_detector 4b4be99 + `third_party_state/on
 | `src/dodt_logger.cpp` | `dynamicDetector` built exactly as `detector_node.cpp`; 200 Hz sim-time timer calls `getDynamicObstacles(boxes, 0)`; optional CSV (`t,track_id,x,y,vx,vy,wx,wy` (deduped) + `*_tracked.csv` + `*_diag.txt`) and track publishing |
 | `src/fapp_logger.cpp` | hook TU of `fapp_live`: `MappingRos` built as `mapping_node.cpp` on a patched copy of FAPP's `mapping_manger.cpp`, `Hungarian.cpp` (mot_mapping CMake flags copied); hook on the same synchronizer; optional CSV of every tracker per callback, plus `/states`; track publishing |
 | `launch/dodt_live.launch`, `launch/fapp_live.launch` | Arena live front ends; `config/*_arena.yaml` = Arena params, `config/*_tuned.yaml` = tuned overrides |
-| `launch/dodt_realbag.launch`, `launch/fapp_realbag.launch` | real-robot bags (mocap pose); `config/*_realbag.yaml`, `config/realbag_floor_calib.yaml`; `scripts/pose_fix.py`, `scripts/pose_to_odom.py` publish `/bf_realbag/pose` and `/bf_realbag/odom` |
+| `launch/dodt_realbag.launch`, `launch/fapp_realbag.launch` | real-robot bags (mocap pose); `config/*_realbag.yaml`, `config/realbag_floor_calib.yaml`; `scripts/pose_fix.py` publishes `/bf_realbag/pose` and `/bf_realbag/odom` |
 | `scripts/dummy_color.py` | one latched black image (pointcloud_generator returns until it has a colour image; Arena bags have no RGB) |
 
 Both third-party trees are untouched; private state is read with `-fno-access-control` in our translation units only (class layout unchanged).

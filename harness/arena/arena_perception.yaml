@@ -18,7 +18,7 @@ umap_node:
   hist_size: 175
   ground_removal: true
   ground_z_max: 0.10
-  ground_frame: "odom"   # Arena: odom == map, z = 0 on the floor; scot_disc/base_link is on the floor (z ~ 0), camera optical centre 0.55 m above it (Jackal: 0.0635 / 0.463)
+  ground_frame: "odom"   # Arena: odom == map, z = 0 on the floor; scot_disc/base_link is on the floor (z ~ 0), camera optical centre 0.55 m above it
   # Static channel (planner static obstacles from perception only): voxel-downsampled non-ground / ground depth points,
   # camera frame, consumed by the costmap (arena_static_costmap.yaml) after static_points_filter removed the exported tracks.
   static_cloud:

@@ -1,8 +1,8 @@
 /*
   fapp_logger.cpp -- NATIVE FAPP mot_mapping (MappingRos) with a per-tracker logger.
 
-  main() is mapping_node.cpp (node name "tracker_node", private NodeHandle, MappingRos::init()).  FAPP's own sources
-  (mapping_manger.cpp, Hungarian.cpp) are compiled unmodified into this executable.
+  main() follows FAPP's mapping_node.cpp (private NodeHandle, MappingRos::init()).  FAPP's own sources (mapping_manger.cpp,
+  Hungarian.cpp) are compiled into this executable from a copy with the patches of third_party_state/ (see CMakeLists.txt).
 
   Hook.  MappingRos receives (cloud, odom) through an ApproximateTime message_filters::Synchronizer, so its callback
   runs from inside whichever of the two subscribers completes a pair -- a second plain subscriber on the cloud topic

@@ -5,9 +5,9 @@ Run from `src/scot_bench/src` (or `pip install -e .`); pytest: `python -m pytest
 
 | Module | Purpose |
 |---|---|
-| `scenario`, `trajectory`, `validator` | scenario YAML, scripted pedestrians, validity checks |
+| `scenario`, `trajectory`, `validator` | scenario YAML (generated `timed` trajectories; `waypoints` and `crossing` for scenes written by hand), scripted pedestrians, validity checks |
 | `labeler`, `difficulty`, `survivability` | crossing events, occlusion/FOV intervals, survivability, association difficulty |
-| `motion`, `motion_library`, `waypoint_graph`, `crowd_sim` | pedestrian paths and speed programs, motion primitives, routes on the free space of a map, crowd background by an offline social-force simulation |
+| `motion`, `waypoint_graph`, `crowd_sim` | pedestrian paths and speed programs, routes on the free space of a map, crowd background by an offline social-force simulation |
 | `study_primitives`, `study_checks`, `scene_stats` | builders of the scene matrix (one per interaction), checks of a built scene, nominal-robot statistics of a scene |
 | `skin_variants` | recolour of a pedestrian skin to a target CIELAB difference |
 | `evaluation`, `mot` | MOTA/IDF1/IDSW vs GT (one implementation; the test cross-checks it against py-motmetrics when installed) |

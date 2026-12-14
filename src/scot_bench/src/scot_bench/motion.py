@@ -1,4 +1,4 @@
-"""Smooth pedestrian paths and speed programs (motion library).
+"""Smooth pedestrian paths and speed programs.
 
 A pedestrian = ROUTE (polyline on free space) x SPEED PROGRAM x SCHEDULE (start time). This module turns a polyline into a C1 path (arcs at turns)
 and a speed program (accelerate / cruise / turn-slow / decelerate / dwell) with cubic (smoothstep) speed transitions, and samples both on the scene
@@ -15,7 +15,7 @@ CONVENTIONS (marginal parameters without a published standard; no tuning):
   * speed transitions: smoothstep (cubic, zero gradient at both ends; OpenSCENARIO DynamicsShape cubic) between speeds, duration
     T = 1.5 |dv| / A_TAN with A_TAN = 1.0 m/s^2 (= a_max / 2, so that the peak acceleration of a ramp is A_TAN and the total, tangential +
     centripetal, stays below a_max). A smoothstep ramp va -> vb covers the distance T (va + vb) / 2 = 0.75 |vb^2 - va^2| / A_TAN.
-  * dwell durations are chosen by the primitives (motion_library), not here.
+  * dwell durations are chosen by the scene builders (study_primitives), not here.
 """
 import math
 from dataclasses import dataclass

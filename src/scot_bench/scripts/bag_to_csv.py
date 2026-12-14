@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""bag -> gt.csv, tracker.csv, camera.csv (needs ROS: rosbag, tf2_ros, umap msgs).
+"""bag -> the CSV files of a run (needs ROS: rosbag, tf2_ros, the message packages).
 
   bag_to_csv.py run.bag --out-dir out/ [--tracks-topic /frontend/tracks]
       [--gt-topic /pedsim_simulator/simulated_agents] [--world-frame odom] [--camera-frame base_link]

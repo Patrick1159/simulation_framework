@@ -4,7 +4,7 @@
      same /frontend/tracks output) + onboard_detector's own scripts/yolo_detector/yolo_detector_node.py, i.e. the graph of upstream
      launch/detector_with_learning_module.launch (run_detector.launch + yolo_detector_node.py; the paper's "YOLO-MAD" ensemble).
      The YOLO node runs UNMODIFIED from the onboard_detector tree (4b4be99): its weights, COCO "person" only, threshold 0.65,
-     device cpu (upstream default; we pass ~device, see yolo_device below), 0.033 s (ROS time) timers. Only the wiring is ours:
+     device ~device (upstream: cpu; see yolo_device below), 0.033 s (ROS time) timers. Only the wiring is ours:
        * its hard-coded colour topic /camera/color/image_raw is remapped to the Arena RGB stream (rgb_topic, rgb8);
        * cwd="node": the script loads ./module/shufflenetv2.pth relative to the working directory;
        * launch-prefix $SCOT_PY: the image's Python 3.9 env (torch 2.7.1, cv2, rospy, cv_bridge, vision_msgs);

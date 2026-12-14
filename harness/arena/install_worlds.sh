@@ -10,7 +10,6 @@
 #           without checking that the map is the same).
 #   worlds  -> <SCRIPTS>/worlds/<name>/worlds    (<name>.world: Gazebo, make_world_variant.py)
 #   models  -> ../../gazebo_models               (make_world_variant.py links models/ from the source world; Arena sets GAZEBO_MODEL_PATH to it)
-#   scenarios/                                   a REAL, writable directory: arena_scot_run.sh writes the per-run scenario json there, while /scripts is read-only
 # (structure.json is not linked: only the generator tools read it.) Links are replaced atomically (temp link + mv -T) and only when they
 # differ, so a container that is running does not see a link disappear. Existing Arena worlds are never touched.
 # Environment overrides (tests): SCRIPTS (default /scripts), ARENA_WORLDS (default /ws/src/arena/simulation-setup/worlds).
@@ -44,7 +43,7 @@ for src in "$SCRIPTS"/worlds/scot_m*/; do
   [ -f "$src/map/map.yaml" ] && [ -f "$src/worlds/$name.world" ] || { echo "install_worlds: $src incomplete (map/map.yaml or worlds/$name.world missing)" >&2; RC=1; continue; }
   dst="$ARENA_WORLDS/$name"
   [ -L "$dst" ] && { echo "install_worlds: $dst is a symlink, expected a real directory" >&2; RC=1; continue; }
-  mkdir -p "$dst/scenarios" || { RC=1; continue; }
+  mkdir -p "$dst" || { RC=1; continue; }
   link_dir_files "${src%/}/map" "$dst/map" || { RC=1; continue; }
   link "${src%/}/worlds" "$dst/worlds" || RC=1
   link "../../gazebo_models" "$dst/models" || RC=1

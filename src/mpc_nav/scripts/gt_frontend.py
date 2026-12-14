@@ -25,8 +25,7 @@ state where the camera can see the pedestrian; nothing the camera cannot see, ex
   1.7 m body) does not hide a standing pedestrian from a camera at 0.55 m (the study's `occludes` flag; ~clutter_occludes: flag | all, `all` =
   known_static.KnownStatic exactly).
 * While visible: status CONFIRMED, exact id, position and velocity at the frame stamp. When it stops being visible the pedestrian is kept for
-  UNMATCHED_PUBLISH_TIMEOUT = 0.5 s (SCOT arena.yaml tracker_node and rematch_node, realbag.yaml rematch_node; the coarse node
-  of the real-robot yaml has 0.7) with status COASTING (2) and the constant-velocity extrapolation of its last visible state, then it is
+  UNMATCHED_PUBLISH_TIMEOUT = 0.5 s (the value of SCOT's fine tracker, rematch_node in arena.yaml) with status COASTING (2) and the constant-velocity extrapolation of its last visible state, then it is
   dropped. A pedestrian that was never visible is never exported. A pedestrian that re-enters view is CONFIRMED again at once.
 * Output per track: id, status, mover true, existence 1.0 (also while coasting), radius = the agent's disc radius from the scene yaml
   (~scene; see agent_radii: person = PedSpec.radius, default 0.25 m; non-person agent = 0.5 * hypot(size x, size y), the enclosing
@@ -151,7 +150,7 @@ def visible_tracks(states, R_cw, t_cw, fx, width, min_depth=0.3, max_depth=7.0):
 # Oracle (camera-limited): disc visibility with occlusion, coasting
 # --------------------------------------------------------------------------------------------------------------------------------------
 ORACLE_NAME = "oracle (camera-limited)"
-UNMATCHED_PUBLISH_TIMEOUT = 0.5     # s, SCOT arena.yaml (tracker_node and rematch_node), realbag.yaml (rematch_node)
+UNMATCHED_PUBLISH_TIMEOUT = 0.5     # s, as SCOT's fine tracker (rematch_node of arena.yaml)
 N_RAYS = 7
 RAY_STEP = 0.025                    # m, spacing of the static-map lookups along a ray (map resolution 0.05 m)
 RAY_END_GAP = 0.05                  # m, a static-map ray stops this far before the disc (a pedestrian next to a wall is not hidden by the wall it touches)
