@@ -191,7 +191,6 @@ occluders:
   - [16.0025, 9.7586]
   - [16.0157, 9.7675]
   - [16.0246, 9.7807]
-crossings: {}
 pedestrians:
 - id: 101
   skin: arena_scot_luca_visitor_kid

@@ -179,7 +179,6 @@ occluders:
   - [8.1206, 6.8379]
   - [8.1415, 6.8519]
   - [8.1555, 6.8728]
-crossings: {}
 pedestrians:
 - id: 101
   skin: arena_scot_hunav_regular_man

@@ -119,7 +119,6 @@ occluders:
   - [7.245, 11.076]
   - [7.2704, 11.093]
   - [7.2873, 11.1184]
-crossings: {}
 pedestrians:
 - id: 106
   skin: arena_actor1

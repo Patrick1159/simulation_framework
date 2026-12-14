@@ -185,7 +185,6 @@ occluders:
   - [10.1808, 2.6261]
   - [10.2025, 2.6406]
   - [10.217, 2.6623]
-crossings: {}
 pedestrians:
 - id: 101
   skin: ''

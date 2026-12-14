@@ -107,7 +107,6 @@ occluders:
   - [3.4693, 11.6375]
   - [3.487, 11.6493]
   - [3.4988, 11.667]
-crossings: {}
 pedestrians:
 - id: 101
   skin: arena_scot_hunav_elegant_woman

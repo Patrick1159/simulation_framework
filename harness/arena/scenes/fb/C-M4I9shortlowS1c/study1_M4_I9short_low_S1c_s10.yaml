@@ -95,7 +95,6 @@ occluders:
   - [11.0332, 13.3077]
   - [11.0543, 13.3218]
   - [11.0684, 13.3429]
-crossings: {}
 pedestrians:
 - id: 129
   skin: arena_scot_luca_doctor

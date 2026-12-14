@@ -1586,7 +1586,7 @@ def assemble_scene(ctx: StudyCtx, sid: str, seed: int, interaction: str, built: 
          "camera": {"h_fov_deg": 87.0, "min_depth": 0.3, "max_depth": 7.0, "min_range": 0.3, "max_range": 7.0},
          "limits": {"v_max": 2.0, "a_max": 2.0}, "map_bounds": None,
          "occluders": [{"id": i, "polygon": np.round(p, 4).tolist()} for i, p in ctx.occluders],
-         "crossings": {}, "pedestrians": [a.ped_dict() for a in ags]}
+         "pedestrians": [a.ped_dict() for a in ags]}
     if built.pairs:
         d["pairs"] = built.pairs
     d["arena"] = {"offset": [0.0, 0.0], "map": ctx.map_name, "world": ctx.map_name, "occluders_by": "world",

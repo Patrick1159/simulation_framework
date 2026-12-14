@@ -119,7 +119,6 @@ occluders:
   - [10.3336, 13.0308]
   - [10.3541, 13.0446]
   - [10.3679, 13.0651]
-crossings: {}
 pedestrians:
 - id: 101
   skin: arena_scot_hunav_worker_man

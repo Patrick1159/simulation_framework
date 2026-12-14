@@ -185,7 +185,6 @@ occluders:
   - [9.927, 4.614]
   - [9.946, 4.6266]
   - [9.9586, 4.6456]
-crossings: {}
 pedestrians:
 - id: 101
   skin: arena_scot_man_green
