@@ -10,7 +10,7 @@ One run writes, per map, three artefacts that cannot disagree because they come 
                                         wall / rack / pillar as a static box model (collision + visual)
   <out>/<name>/structure.json           every wall/rack/pillar polygon with height, kind and box parameters, doors/openings, fixed
                                         robot routes, named regions (hidden sources/sinks, aisles, rooms, arms), floor_z 0.0
-No randomness: every number is a constant below (door widths and rack-aisle widths were drawn once and written down). The output is
+No randomness: every number is a constant below. The output is
 byte-identical on every run (--check regenerates in memory and compares with the files on disk, exit 1 on any difference).
 
 Construction: a map is a canvas, a list of FREE rectangles (their union is the walkable interior) and a list of solid OBSTACLE boxes

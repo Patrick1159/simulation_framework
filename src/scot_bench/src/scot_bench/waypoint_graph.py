@@ -91,7 +91,7 @@ class WaypointGraph(object):
         for i in range(n):
             d = np.linalg.norm(nodes - nodes[i], axis=1)
             for j in np.nonzero((d <= r_conn) & (np.arange(n) > i))[0]:
-                m = n_pts = None
+                m = None
                 a, b = nodes[i], nodes[j]
                 npts = max(2, int(np.ceil(d[j] / 0.1)) + 1)
                 pts = a[None, :] + np.linspace(0.0, 1.0, npts)[:, None] * (b - a)[None, :]

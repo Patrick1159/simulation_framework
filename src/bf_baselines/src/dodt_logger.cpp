@@ -21,7 +21,7 @@
   classification timer is <= 5 ms.  Extra files: <prefix>_tracked.csv (all tracked boxes incl. non-dynamic, with
   is_dynamic and history length), <prefix>_diag.txt written at shutdown (timer lag statistics).
 
-  Access to trackedBBoxes_/boxHist_ (private) uses -fno-access-control for this TU only.  No third-party file is edited.
+  Access to trackedBBoxes_/boxHist_ (private) uses -fno-access-control for this TU only.
 
   LIVE MODE (param ~publish_tracks:=true; closed-loop front end, see launch/dodt_live.launch): in addition the node publishes
   frontend_msgs/ScotTrackArray on ~tracks_topic (/frontend/tracks) with EXACTLY the boxes getDynamicObstacles(boxes, 0) returns (box id, centre

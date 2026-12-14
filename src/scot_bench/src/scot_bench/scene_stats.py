@@ -269,7 +269,7 @@ def pair_closest(a: Trajectory, b: Trajectory) -> dict:
 # ------------------------------------------------------------------------------------------------ held pose
 def held_poses(nom: Nominal, s_limit: float, lat_tol: float = LAT_TOL, ds: float = 0.25):
     s = np.arange(0.0, min(s_limit, nom.L) + 1e-9, ds)
-    cams, yaws = [], []
+    cams = []
     for lat in (-lat_tol, 0.0, lat_tol):
         cams.append(nom.cam_at_s(s, lat))
     cam = np.concatenate(cams)
@@ -349,16 +349,13 @@ def shift_robust(trajs: Dict[int, Trajectory], groups: Dict[int, str], radius: D
                 bad.append({"ids": [a, b], "gap": d, "shifts": {g: dr[g] for g in (groups[a], groups[b])}})
     return {"ok": not bad, "worst_gap": float(worst) if np.isfinite(worst) else None, "n_draws": len(draws) - 1, "bad": bad[:5]}
 
-# Source of the numbers (the bands are derived from the front ends' coast / deletion times):
+# Source of the numbers (the bands are laid out around the front ends' coast / deletion times):
 #  DODT  0 s:  unmatched track histories are dropped in the same frame (tracking callback, box association).
 #  FAPP  deletion when age - update_num > 20. ``age`` grows by one per DETECTION of the frame for every tracker, so an unmatched tracker
 #              dies after 21 / n_det frames: n_det = 1 gives 21 frames = 1.4 s at the 15 Hz detector rate, n_det = 3 gives 7 frames = 0.47 s;
 #              in frames without detection nothing ages (never deleted).
-#  SCOT  a track is deleted when its existence falls below 0.05 or its larger position std exceeds 3.0 m. A numerical integration of
-#              the occluded miss update (frame rates 15 / 30 Hz, initial existence 0.8-0.99, initial velocity std 0.1-0.3 m/s) gives a
-#              coast time of 2.8-7.9 s.
-#              rates 15 / 30 Hz, initial r 0.8-0.99, initial velocity std 0.1-0.3 m/s): r < r_min after 2.8-7.9 s, std > 3 m after 7.8-10.2 s, so the
-#              coast time is 2.8-7.9 s. Ambiguity episodes (t_episode_max 5 s, scot_tracker.yaml:52) can protect a track for longer: unmodelled.
+#  SCOT  2.8 s and 7.9 s are constants of the scene set: the occlusion bands of the released scenes were laid out with them (every scene
+#              carries them as ``frontend_coast_s``). They are not a property of the SCOT tracker.
 COAST_S = {"dodt": 0.0, "fapp_n1": 1.4, "fapp_n3": 0.47, "scot_min": 2.8, "scot_max": 7.9}
 T_MIN_OCC = 0.4        # [s] shortest occlusion that the 0.5 s visible-run pattern and the 15 Hz detectors can resolve (6 frames)
 

@@ -16,8 +16,8 @@ SF=${SF:?SF (the simulation_framework tree)}; SCOT_TREE=${SCOT_TREE:?SCOT_TREE (
 declare -A MAP=()
 for k in asr_rapidxml catkin_simple DecompUtil guidance_planner mpc_nav mpc_planner roadmap ros_tools scot_bench frontend_msgs; do MAP[$k]=$SF/src/$k; done
 # baselines (one overlay for every front end): the live DODT / DODT-L / FAPP front ends (src/bf_baselines) and what they need. Linked when the
-# third-party repos were fetched (harness/docker/fetch_third_party.sh); BASELINES=0 leaves them out.
-if [[ ${BASELINES:-1} == 1 && -d $SF/src/onboard_detector && -d $SF/src/FAPP/src/obj_state_msgs ]]; then
+# third-party repos were fetched (harness/docker/fetch_third_party.sh).
+if [[ -d $SF/src/onboard_detector && -d $SF/src/FAPP/src/obj_state_msgs ]]; then
   MAP[bf_baselines]=$SF/src/bf_baselines; MAP[onboard_detector]=$SF/src/onboard_detector; MAP[obj_state_msgs]=$SF/src/FAPP/src/obj_state_msgs
   MAP[pointcloud_generator]=$SF/src/pointcloud_generator
 fi

@@ -12,9 +12,8 @@
   mean path from the state propagated to now, major/minor semi-axes exactly 0 at every step, probability 1 (planner: DETERMINISTIC
   obstacle, chi = 1).  Existence is not a probability here; there is no existence threshold.
 * The solver has a fixed number of obstacle slots (max_obstacles).  If the tracks need more
-  pseudo-obstacles than that, the adapter keeps a subset chosen by ~selection ('topk_nearest': nearest
-  tracks; 'risk': p_h * P(reach), see scot_bridge.select_tracks) and reports how many tracks it dropped
-  on ~dropped_topic.
+  pseudo-obstacles than that, the adapter keeps the tracks nearest to the robot (scot_bridge.select_tracks)
+  and reports how many tracks it dropped on ~dropped_topic.
 * Every obstacle carries its own disc radius (ObstacleGMM.radius = ScotTrack.radius + delta; the front ends
   fill ScotTrack.radius, delta = stage-discretisation margin, scot_bridge.chord_margin, about 0.09 m).  A radius <= 0 makes the
   planner use its config obstacle_radius.
@@ -49,13 +48,11 @@ class ScotToTmpc:
         self.dt = float(p('~dt', 0.2))
         self.rate = float(p('~rate', 20.0))
         self.t_dead = float(p('~t_dead', 0.5))
-        self.r_robot = float(p('~r_robot', 0.18))       # [m] for the merge gap and the slot priority
-        self.r_obstacle = float(p('~r_obstacle', 0.3))  # [m] planner obstacle_radius (slot priority only)
+        self.r_robot = float(p('~r_robot', 0.18))       # [m] for the stage margin below
         # must equal the planner's settings.yaml (the planner reads CONFIG, not ROS params)
         self.risk = float(p('~risk', 0.05))             # probabilistic.risk (eps)
         self.max_obstacles = int(p('~max_obstacles', 12))
-        self.selection = p('~selection', 'topk_nearest')  # slot rule when pseudo-obstacles > max_obstacles
-        self.v_max = float(p('~v_max', 1.5))            # robot speed bound: slot priority and the stage margin below
+        self.v_max = float(p('~v_max', 1.5))            # robot speed bound, for the stage margin below
         # Planner safety margin delta (ONE place, every front end passes through this adapter): the planner constrains the robot only at the
         # stage nodes (dt = 0.2 s), so between two nodes it may cut into an obstacle by up to the chord depth (scot_bridge.chord_margin).
         # Every exported obstacle radius r_i > 0 is inflated by delta, so the planner keeps r_robot + r_i + delta at the nodes while the
@@ -76,7 +73,6 @@ class ScotToTmpc:
         self.publish_markers = p('~publish_markers', True)
         self.marker_topic = p('~marker_topic', '/scot_obstacles_tmpc_markers')
         assert self.N >= 2 and self.dt > 0.0 and self.rate > 0.0 and self.t_dead > 0.0
-        assert self.selection in bridge.SELECTIONS, "selection must be one of %s" % (bridge.SELECTIONS,)
         assert 0.0 < self.risk < 1.0 and self.max_obstacles >= 1 and self.v_max > 0.0
 
         self.cfg = dict(N=self.N, dt=self.dt)
@@ -94,10 +90,10 @@ class ScotToTmpc:
         self.timer = rospy.Timer(rospy.Duration(1.0 / self.rate), self.on_timer)
 
         rospy.loginfo("scot_to_tmpc: %s -> %s, deterministic export, N=%d dt=%.2f rate=%.0f Hz, "
-                      "t_dead=%.2f s, slots=%d (selection %s, risk %.3f, v_max %.2f, odom %s), "
+                      "t_dead=%.2f s, slots=%d (risk %.3f, v_max %.2f, odom %s), "
                       "stage margin delta=%.4f m (r_ped %.2f, v_ped_max %.2f)",
                       self.input_topic, self.output_topic, self.N,
-                      self.dt, self.rate, self.t_dead, self.max_obstacles, self.selection, self.risk,
+                      self.dt, self.rate, self.t_dead, self.max_obstacles, self.risk,
                       self.v_max, self.odom_topic, self.margin_delta, self.r_ped, self.v_ped_max)
 
     def on_tracks(self, msg):
@@ -153,7 +149,7 @@ class ScotToTmpc:
         ok = bridge.perception_ok(now, t_state, self.t_dead)
         self.ok_pub.publish(Bool(data=ok))
         if not ok:
-            rospy.logwarn_throttle(2.0, "scot_to_tmpc: /scot/tracks stale (%.2f s > t_dead=%.2f s); "
+            rospy.logwarn_throttle(2.0, "scot_to_tmpc: /frontend/tracks stale (%.2f s > t_dead=%.2f s); "
                                    "publishing aged belief, perception_ok=False",
                                    now - t_state, self.t_dead)
 
@@ -174,20 +170,18 @@ class ScotToTmpc:
 
         n_total = bridge.sum_pseudo_obstacles(specs, self.risk)
         if n_total > self.max_obstacles and self.robot_xy is None:
-            # cannot rank by urgency without the robot position: leave the choice to the planner's own
-            # (distance-only) truncation, and say so
+            # cannot rank by distance without the robot position: leave the choice to the planner's own
+            # truncation, and say so
             rospy.logwarn_throttle(2.0, "scot_to_tmpc: %d pseudo-obstacles > max_obstacles=%d and no odometry on %s: "
                                    "publishing all, the planner truncates by distance",
                                    n_total, self.max_obstacles, self.odom_topic)
             kept, n_dropped = specs, 0
         else:
-            kept, n_dropped, _ = bridge.select_tracks(
-                specs, self.risk, self.max_obstacles, self.robot_xy, self.v_max, self.dt,
-                self.r_obstacle + self.r_robot, self.selection)
+            kept, n_dropped, _ = bridge.select_tracks(specs, self.risk, self.max_obstacles, self.robot_xy)
             if n_dropped:
                 rospy.logwarn_throttle(2.0, "scot_to_tmpc: %d pseudo-obstacles of %d tracks > max_obstacles=%d: "
-                                       "dropped %d track(s) by %s (kept %d)",
-                                       n_total, len(specs), self.max_obstacles, n_dropped, self.selection, len(kept))
+                                       "dropped the %d farthest track(s) (kept %d)",
+                                       n_total, len(specs), self.max_obstacles, n_dropped, len(kept))
         self.dropped_pub.publish(Int32(data=n_dropped))
 
         markers = MarkerArray() if self.publish_markers else None

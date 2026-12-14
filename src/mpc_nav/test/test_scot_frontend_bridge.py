@@ -147,8 +147,8 @@ def test_output_sorted_by_id_and_input_not_mutated():
     assert h.heartbeat(10.5)[0]["x"][0] == pytest.approx(1.25)   # repeated heartbeat does not accumulate prediction
 
 
-def test_funnel_scenario_no_empty_heartbeat_while_tracks_exist():
-    """Calibration-funnel failure mode: details at 0.5 s latency, depth frames every 33 ms. Once a message was held, no output is
+def test_no_empty_heartbeat_while_tracks_exist():
+    """Slow front end: details at 0.5 s latency, depth frames every 33 ms. Once a message was held, no output is
     empty until the coast limit."""
     h = b.TrackHold(coast_s=1.0)
     empties, t = 0, 0.0

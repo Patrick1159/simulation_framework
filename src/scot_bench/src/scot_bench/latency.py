@@ -8,7 +8,7 @@ exceeds a small floor, see :func:`motion_onsets`; without ``t_onset`` the chain 
 ``rec["t_fov_entry"]`` keeps the plain first visible frame, ``rec["n_det_before_onset"]`` /
 ``rec["n_track_before_onset"]`` count detections / published tracks at the pedestrian's GT position before its onset)
 
-    t_entry -> first detection -> first published track (/scot/tracks, any status)
+    t_entry -> first detection -> first published track (/frontend/tracks, any status)
             -> first published CONFIRMED/COASTING track -> first planner obstacle (/planner/obstacles)
 
 A stage "reacts" when one of its items lies within ``tol`` metres of the GT position at the item's

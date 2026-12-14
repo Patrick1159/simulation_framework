@@ -272,7 +272,7 @@ def validate_scenario(scn: Scenario, tol_offset: float = 0.05, tol_time: float =
 
     ``held_onset`` (opt-in, study scenes of the scene matrix): a pedestrian may start to move after GO (``starts_after_go`` is not raised) because it
     is HELD at its first sample until its onset. That is safe only while the held pose is invisible: ``visible_before_motion`` checks it from the robot start
-    pose, ``scene_stats.onset_hold_ok`` / ``study_checks`` along the whole route prefix. Default False: every existing scene validates unchanged."""
+    pose, ``scene_stats.onset_hold_ok`` / ``study_checks`` along the whole route prefix. Default False."""
     rep = ValidationReport()
     if trajs is None:
         trajs = build_trajectories(scn, with_pre_roll=True)

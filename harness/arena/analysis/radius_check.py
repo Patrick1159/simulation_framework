@@ -8,7 +8,7 @@ RUN_DIR = a run directory holding raw.bag, scene.yaml and frontend.txt (arena_sc
 Sources (both read from raw.bag, only messages at/after the first /scot_arena/goal = GO):
   obstacles  /planner/obstacles, the planner's view: ObstacleGMM.radius (<= 0 = the planner config radius, taken from
              radii.txt, default 0.3). One sample per obstacle per 20 Hz message, position = pose at "now".
-  tracks     the front end's own ScotTrackArray (/scot/tracks for scot, /frontend/tracks otherwise): ScotTrack.radius, position =
+  tracks     the front end's own ScotTrackArray (/frontend/tracks): ScotTrack.radius, position =
              mode-0 (x, y). Includes tentative tracks that the adapter may not export.
 GT: /pedsim_simulator/simulated_agents (ped<N> -> id N), positions linearly interpolated to the sample time; kind from scene.yaml
 (pedestrians[].kind, default person). A sample is matched to the GT agent nearest to it if that distance is <= --match-dist (0.5 m).
@@ -83,8 +83,7 @@ def read_run(run_dir, source, config_radius):
     frontend = open(fe_path).read().strip().split("+")[0] if os.path.exists(fe_path) else "scot"
     scene = yaml.safe_load(open(os.path.join(run_dir, "scene.yaml")))
     kinds = {int(p["id"]): str(p.get("kind", "person") or "person") for p in scene.get("pedestrians", []) or []}
-    tracks_topic = "/scot/tracks" if frontend == "scot" else "/frontend/tracks"
-    topic = "/planner/obstacles" if source == "obstacles" else tracks_topic
+    topic = "/planner/obstacles" if source == "obstacles" else "/frontend/tracks"
     gt_rows, samples, t_go = {}, [], None
     with rosbag.Bag(bag_path) as bag:
         for tp, m, t in bag.read_messages(topics=["/scot_arena/goal", "/pedsim_simulator/simulated_agents", topic]):

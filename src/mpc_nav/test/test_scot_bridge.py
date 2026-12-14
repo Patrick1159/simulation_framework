@@ -163,7 +163,7 @@ def test_det_counts_one_slot_per_track():
     specs = [sb.track_to_spec(make_track(id=i, modes=[mode(1.0, (float(i), 0.0, 0.0, 0.0))]), now=10.0, cfg=CFG)
              for i in range(5)]
     assert sb.sum_pseudo_obstacles(specs, eps=0.05) == 5
-    kept, dropped, total = sb.select_tracks(specs, 0.05, 3, (0.0, 0.0), 1.5, 0.2, 0.55, "topk_nearest")
+    kept, dropped, total = sb.select_tracks(specs, 0.05, 3, (0.0, 0.0))
     assert (len(kept), dropped, total) == (3, 2, 5)
     assert [s["pos"][0] for s in kept] == [0.0, 1.0, 2.0]
 
@@ -182,11 +182,10 @@ def test_spec_radius_unknown_or_invalid_is_zero_so_the_planner_uses_its_config(b
 
 
 # ---- slot budget (max_obstacles) -----------------------------------------------
-# The export always yields one mode of probability 1 per track.  The selection rules are generic in the number
+# The export always yields one mode of probability 1 per track.  The selection is generic in the number
 # of modes and their probability, so these tests build the specs directly (prob = the probability a spec's mode carries).
 
 EPS = 0.05
-R_SUM = 0.48
 
 
 def spec_at(x, y, existence=1.0, tid=1, vx=0.0, vy=0.0, modes=None):
@@ -196,14 +195,14 @@ def spec_at(x, y, existence=1.0, tid=1, vx=0.0, vy=0.0, modes=None):
             "modes": [{"prob": p, "steps": sb.mode_steps(mode(1.0, st), 10.0, 10.0, 30, 0.2)} for p, st in ms]}
 
 
-
-def select(specs, budget, robot=(0.0, 0.0), v_max=1.5):
-    return sb.select_by_risk(specs, EPS, budget, robot, v_max, 0.2, R_SUM)
+def pick(specs, budget, robot=(0.0, 0.0)):
+    kept, dropped, total = sb.select_tracks(specs, EPS, budget, robot)
+    return [s["id"] for s in kept], dropped, total
 
 
 def test_selection_keeps_everything_that_fits_without_a_robot_position():
     specs = [spec_at(1, 0, tid=1), spec_at(2, 0, tid=2)]
-    kept, dropped, total = sb.select_by_risk(specs, EPS, 12, None, 1.5, 0.2, R_SUM)
+    kept, dropped, total = sb.select_tracks(specs, EPS, 12, None)
     assert [s["id"] for s in kept] == [1, 2] and dropped == 0 and total == 2
 
 
@@ -212,139 +211,31 @@ def test_selection_counts_pseudo_obstacles_not_tracks():
     assert sb.n_pseudo_obstacles(two, EPS) == 2
     one_dead = spec_at(0, 0, tid=2, existence=0.04)           # r < eps: no slot needed
     assert sb.n_pseudo_obstacles(one_dead, EPS) == 0
-    kept, dropped, total = select([two, one_dead, spec_at(5, 5, tid=3)], budget=3)
-    assert total == 3 and dropped == 0 and len(kept) == 3
+    ids, dropped, total = pick([two, one_dead, spec_at(5, 5, tid=3)], 3)
+    assert total == 3 and dropped == 0 and len(ids) == 3
 
 
-def test_selection_prefers_reachable_over_unreachable_even_if_less_certain():
-    # horizon 6 s, v_max 1.5: reach <= 9.5 m. A ped 30 m away cannot be hit even if r = 1;
-    # a tentative ped (r = 0.1) at 2 m can.
-    far_sure = spec_at(30, 0, existence=1.0, tid=1)
-    near_tentative = spec_at(2, 0, existence=0.1, tid=2)
-    kept, dropped, total = select([far_sure, near_tentative], budget=1)
-    assert [s["id"] for s in kept] == [2] and dropped == 1 and total == 2
-
-
-def test_selection_weighs_existence_inside_the_reachable_class():
-    close_ghost = spec_at(1.0, 0, existence=0.08, tid=1)       # very close but very unlikely
-    farther_sure = spec_at(2.5, 0, existence=1.0, tid=2)
-    kept, _, _ = select([close_ghost, farther_sure], budget=1)
-    assert [s["id"] for s in kept] == [2]
-    certain_close = spec_at(1.0, 0, existence=0.9, tid=3)
-    kept, _, _ = select([farther_sure, certain_close], budget=1)
-    assert [s["id"] for s in kept] == [3]
-
-
-def test_selection_uses_time_of_approach_not_only_distance():
-    # A is 4 m away but walks towards the robot (reaches it at t = 1.6 s); B is 3 m away and walks away
-    approaching = spec_at(4.0, 0, tid=1, vx=-2.5)
-    receding = spec_at(3.0, 0, tid=2, vx=+1.0)
-    kept, _, _ = select([approaching, receding], budget=1)
-    assert [s["id"] for s in kept] == [1]
-
-
-def test_selection_is_deterministic_and_never_splits_a_track():
-    a = spec_at(3, 0, tid=5)
-    b = spec_at(0, 3, tid=4)        # same distance, same key: lower id wins
-    kept, _, _ = select([a, b], budget=1)
-    assert [s["id"] for s in kept] == [4]
-    two = spec_at(0, 0, tid=1, modes=[(0.5, [1, 0, 0, 0]), (0.5, [1, 1, 0, 0])])
-    single = spec_at(5, 0, tid=2)
-    kept, dropped, _ = select([two, single], budget=2)      # `two` (more urgent) takes both slots
-    assert [s["id"] for s in kept] == [1] and dropped == 1
-    kept, dropped, _ = select([single, two], budget=1)      # `two` does not fit, the single track is taken
-    assert [s["id"] for s in kept] == [2] and dropped == 1
-
-
-def test_selection_fills_exactly_the_budget_with_the_most_urgent():
-    specs = [spec_at(1.0 + 0.5 * i, 0.0, tid=i) for i in range(20)]
-    kept, dropped, total = select(specs, budget=12)
-    assert total == 20 and dropped == 8
-    assert sorted(s["id"] for s in kept) == list(range(12))
-
-
-# ---- selection rules (param ~selection): topk_nearest vs risk -------------------------------
-
-def pick(specs, budget, selection, robot=(0.0, 0.0)):
-    kept, dropped, total = sb.select_tracks(specs, EPS, budget, robot, 1.5, 0.2, R_SUM, selection)
-    return [s["id"] for s in kept], dropped, total
-
-
-def test_unknown_selection_is_rejected():
-    with pytest.raises(ValueError):
-        pick([spec_at(1, 0, tid=1), spec_at(2, 0, tid=2)], 1, "distance_over_p")
-
-
-def test_both_rules_keep_everything_that_fits():
-    specs = [spec_at(1, 0, tid=1), spec_at(2, 0, tid=2)]
-    for rule in sb.SELECTIONS:
-        kept, dropped, total = sb.select_tracks(specs, EPS, 12, None, 1.5, 0.2, R_SUM, rule)
-        assert [s["id"] for s in kept] == [1, 2] and dropped == 0 and total == 2
-
-
-def test_topk_nearest_keeps_the_nearest_whole_tracks_and_ignores_existence():
+def test_selection_keeps_the_nearest_whole_tracks_and_ignores_existence():
     ghost = spec_at(1.0, 0, existence=0.08, tid=1)
     far_sure = spec_at(6.0, 0, existence=1.0, tid=2)
     mid = spec_at(3.0, 0, existence=1.0, tid=3)
-    ids, dropped, total = pick([far_sure, mid, ghost], 2, "topk_nearest")
+    ids, dropped, total = pick([far_sure, mid, ghost], 2)
     assert sorted(ids) == [1, 3] and dropped == 1 and total == 3
     two = spec_at(0, 0, tid=4, modes=[(0.5, [0.5, 0, 0, 0]), (0.5, [0.5, 1, 0, 0])])
-    ids, dropped, _ = pick([two, mid], 1, "topk_nearest")      # nearest track needs 2 slots: skipped, next one fits
+    ids, dropped, _ = pick([two, mid], 1)      # nearest track needs 2 slots: skipped, next one fits
     assert ids == [3] and dropped == 1
 
 
-def test_topk_nearest_is_deterministic_on_ties():
+def test_selection_is_deterministic_on_ties():
     a, b = spec_at(3, 0, tid=5), spec_at(0, 3, tid=4)
-    assert pick([a, b], 1, "topk_nearest")[0] == [4]
+    assert pick([a, b], 1)[0] == [4]
 
 
-def test_risk_near_low_existence_mode_outranks_far_certain_pedestrians():
-    # A distance / probability key (q / p, q = min_k d_k / (v_max t_k + r_sum)) ranks the ghost
-    # 0.21 / 0.1 = 2.1 behind the certain pedestrians at q = 0.84 -> 0.84.  The risk key must not.
-    ghost = spec_at(2.0, 0, existence=0.1, tid=1)
-    far_sure = [spec_at(8.0, 0.5 * i, existence=1.0, tid=10 + i) for i in range(3)]
-    ids, dropped, total = pick(far_sure + [ghost], 1, "risk")
-    assert ids == [1] and dropped == 3 and total == 4
-    # ... while topk_nearest keeps the ghost too (it is nearest), so the rules agree here ...
-    assert pick(far_sure + [ghost], 1, "topk_nearest")[0] == [1]
-    # ... and differ when the ghost is farther: the nearest-first rule takes the certain pedestrian that is
-    # closer, the risk rule the certain pedestrian as well (p = 1 vs 0.1 at similar range)
-    ghost_far = spec_at(7.5, 0, existence=0.1, tid=2)
-    near_sure = spec_at(3.0, 0, existence=1.0, tid=3)
-    assert pick([ghost_far, near_sure], 1, "risk")[0] == [3]
-
-
-def test_risk_certain_pedestrian_beats_a_ghost_at_similar_range():
-    ghost = spec_at(2.0, 0, existence=0.1, tid=1)
-    sure = spec_at(2.5, 0, existence=1.0, tid=2)
-    assert pick([ghost, sure], 1, "risk")[0] == [2]
-    assert pick([ghost, sure], 1, "topk_nearest")[0] == [1]       # distance only: the ghost wins
-
-
-def test_risk_unreachable_track_ranks_last_even_if_certain():
-    # horizon 6 s, v_max 1.5 -> reach <= 9 m (+ r_sum); a certain pedestrian 30 m away cannot collide
-    far_sure = spec_at(30, 0, existence=1.0, tid=1)
-    near_ghost = spec_at(2, 0, existence=0.1, tid=2)
-    assert sb.track_risk(far_sure, EPS, (0, 0), 1.5, 0.2, R_SUM) == 0.0
-    assert pick([far_sure, near_ghost], 1, "risk")[0] == [2]
-
-
-def test_risk_uses_time_of_approach():
-    approaching = spec_at(4.0, 0, tid=1, vx=-2.5)    # at the robot after 1.6 s
-    receding = spec_at(3.0, 0, tid=2, vx=+1.0)
-    assert pick([approaching, receding], 1, "risk")[0] == [1]
-
-
-def test_disc_overlap_fraction_limits():
-    assert sb.disc_overlap_fraction(1.0, 0.5, 2.0) == 0.0                       # disjoint
-    assert sb.disc_overlap_fraction(1.0, 0.5, 0.2) == pytest.approx(0.25)       # obstacle disc inside reach disc
-    assert sb.disc_overlap_fraction(0.1, 0.5, 0.2) == pytest.approx(1.0)        # reach disc inside obstacle disc
-    # symmetric half-overlap check against a Monte Carlo estimate
-    rng = np.random.default_rng(0)
-    pts = rng.uniform(-1.0, 1.0, size=(200000, 2))
-    inside = (np.hypot(pts[:, 0], pts[:, 1]) <= 1.0)
-    hit = inside & (np.hypot(pts[:, 0] - 1.0, pts[:, 1]) <= 0.5)
-    assert sb.disc_overlap_fraction(1.0, 0.5, 1.0) == pytest.approx(hit.sum() / inside.sum(), abs=0.01)
+def test_selection_fills_exactly_the_budget_with_the_nearest():
+    specs = [spec_at(1.0 + 0.5 * i, 0.0, tid=i) for i in range(20)]
+    ids, dropped, total = pick(specs, 12)
+    assert total == 20 and dropped == 8
+    assert sorted(ids) == list(range(12))
 
 
 # ---- staleness / gate -----------------------------------------------------

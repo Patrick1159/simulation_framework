@@ -5,7 +5,7 @@ detection), survivability (polygons) and the study scene generator.
 
 Schema of one `arena.clutter` entry (scenario-local coordinates, world = local + arena.offset):
 
-  list form (unchanged):   [cx, cy, sx, sy, h, yaw]                      -> a box, cls derived from h, occludes = (h >= 1.5)
+  list form:               [cx, cy, sx, sy, h, yaw]                      -> a box, cls derived from h, occludes = (h >= 1.5)
   dict form:               {id, shape: box|cyl, x, y, yaw, sx, sy | r, h, cls: low|mid|tall|pole, occludes: bool,
                             color: [r, g, b, a], role: layout|i4_occluder|near_route}
                            every key but shape/x/y/h (and sx, sy | r) is optional; `id` defaults to ``clutter_<list index>``.
@@ -146,7 +146,7 @@ def entry_polygon(e: Dict, off=(0.0, 0.0)) -> np.ndarray:
 
 
 def clutter_polygons(arena: Optional[Dict], off=(0.0, 0.0)) -> List[Tuple[str, np.ndarray]]:
-    """[(id, polygon)] of every clutter entry (static footprints). Replaces the three private list parsers (metrics, survivability, scene node)."""
+    """[(id, polygon)] of every clutter entry (static footprints). Used by the metrics, survivability and the scene node."""
     return [(e["id"], entry_polygon(e, off)) for e in clutter_entries(arena)]
 
 

@@ -56,10 +56,8 @@
     <param name="t_dead" value="0.5"/>
     <param name="risk" value="$(arg risk)"/>
     <param name="max_obstacles" value="$(arg max_obstacles)"/>
-    <param name="selection" value="topk_nearest"/>    <!-- slot rule when the tracks need more than max_obstacles slots -->
     <param name="v_max" value="$(arg v_max)"/>
     <param name="r_robot" value="$(arg r_robot)"/>
-    <param name="r_obstacle" value="$(arg r_obstacle)"/>
     <param name="odom_topic" value="$(arg odom_topic)"/>
   </node>
   <!-- Static channel, perception only: umap publishes non-ground/ground depth points (arena_perception.yaml static_cloud);

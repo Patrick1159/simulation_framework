@@ -368,7 +368,6 @@ def _leg_guard_ok(ctx: StudyCtx, leg, t_cur: float, v: float, guard: dict) -> bo
     P, ell = np.vstack(P), np.concatenate(ell)
     A = float(guard["allowance_s"])
     waits = np.array(guard.get("wait_s", (1.5, 3.0, 4.5)), float)         # the walker may stand at the end of the leg (turn in place, ramp) before it leaves again: that spot must stay clear too
-    n_leg = len(P)
     P = np.vstack([P, np.repeat(P[-1][None, :], len(waits), axis=0)])
     D = np.linalg.norm(P[:, None, :] - Rp[None, :, :], axis=2)            # (samples, route points), once per leg
     idx = np.arange(len(sg))[None, :]
@@ -656,7 +655,6 @@ REL_SHIFTS = tuple(np.arange(-6.0, 6.01, 1.5))
 def _pair_ok(ctx, agents, cand: Agent, margin=PED_GAP_MARGIN + 0.05, skip_ids=()) -> bool:
     """Gap >= margin between the disc boundaries at the nominal timing AND for every relative group shift in +-6 s (two groups of
     a progress-mode run are each delayed or advanced by up to 3 s)."""
-    tc = cand.traj()
     for o in agents:
         if o.id in skip_ids:
             continue

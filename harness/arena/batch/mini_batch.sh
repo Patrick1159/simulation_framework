@@ -3,7 +3,7 @@
 # ends (camera-limited ground truth, SCOT, DODT, DODT-L, FAPP), one episode at a time, computes the metrics and prints a table next to
 # the values of the same episodes in the paper's batch (expected_mini.csv).
 #   mini_batch.sh [--scenes N|all] [--fe gt,scot,dodt,dodtl,fapp] [--tag TAG] [--dry]
-#     --scenes 1 (default) = the first scene of mini_scenes.txt; all = the three scenes (one per difficulty tertile)
+#     --scenes 1 (default) = the first scene of mini_scenes.txt; all = the three scenes
 #     --fe     front ends to run (default all five)
 #     --tag    suffix of the run ids (default the current time); --dry prints the commands only
 # Time: one episode takes about 100-115 s on the paper's machine (RTX 4070 laptop, RENDER=gpu; median of the batch, metrics included),
@@ -37,7 +37,7 @@ for ((i = 0; i < NS; i++)); do
     echo "[$(date +%T)] $id"
     ec=$(run1 $id $args $fa --no-process)
     [ "$ec" != 0 ] && spawn_failed "$RUNS_DIR/$id/run.log" && SPAWN_FAIL=$((SPAWN_FAIL + 1))
-    if retry_rule "$RUNS_DIR/$id/run.log" "$ec"; then echo "  exit $ec (transient start-up failure), retry as ${id}r"; RETRIES=$((RETRIES + 1)); id=${id}r; ec=$(run1 $id $args $fa --no-process)
+    if retry_rule "$RUNS_DIR/$id/run.log" "$ec"; then echo "  exit $ec (transient start-up failure), retry as ${id}-retry1"; RETRIES=$((RETRIES + 1)); id=${id}-retry1; ec=$(run1 $id $args $fa --no-process)
       [ "$ec" != 0 ] && spawn_failed "$RUNS_DIR/$id/run.log" && SPAWN_FAIL=$((SPAWN_FAIL + 1)); fi
     [ "$ec" = 0 ] || { echo "  FAILED: exit $ec, see $RUNS_DIR/$id/run.log"; IDS+=("$id"); continue; }
     POST_CPUSET=none bash "$P" --once "$id" >/dev/null 2>&1

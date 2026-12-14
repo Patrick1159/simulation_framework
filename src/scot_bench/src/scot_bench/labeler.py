@@ -238,7 +238,6 @@ def label_run(gt: GT, cam_t: np.ndarray, cam_xy: np.ndarray, cam_yaw: np.ndarray
     cam_t = np.asarray(cam_t, float)
     cam_xy = np.asarray(cam_xy, float)
     cam_yaw = np.asarray(cam_yaw, float)
-    rad = (lambda i: float(ped_radius[i])) if isinstance(ped_radius, dict) else (lambda i: float(ped_radius))
     ids = sorted(gt)
     vis = ped_visibility(gt, cam_t, cam_xy, cam_yaw, occluders, fov, ped_radius, occluding_ids)
     in_fov_iv, occl_iv = [], []

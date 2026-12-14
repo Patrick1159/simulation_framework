@@ -1,8 +1,8 @@
 """Crowd background by an offline social-force simulation, replayed open loop.
 
-Why. Independent scripted background walks cannot reach N = 12 / 16: every pair must keep the 0.35 m gap over the whole scene, and placement saturates at
-8-10 persons. The background crowd comes from an offline crowd simulation and is replayed open loop, as the
-Arena simulator replays pedsim's social-force agents. The crowd does not react to the robot (paired comparison across front ends); the robot-start
+Used for the background of the scenes with N = 12 / 16 persons (independent scripted walks cannot be placed at that density: every pair must keep the
+0.35 m gap over the whole scene, and placement saturates at 8-10 persons). The background crowd comes from an offline crowd simulation and is replayed
+open loop, as the Arena simulator replays pedsim's social-force agents. The crowd does not react to the robot (paired comparison across front ends); the robot-start
 keep-out and every other scene rule are still checked.
 
 Entry point: :func:`add_crowd` (called by ``study_primitives.make_scene`` when ``ctx.bg_mode == "crowd"``); :func:`build_i6_crowd` is the empty core
@@ -28,7 +28,7 @@ Mechanism.
      (U0 / R = 50 m/s^2, R = 0.2 m) is not used: its repulsion (3 m/s^2 at 1 m) exceeds the driving term (v0 / tau = 2.4 m/s^2), so a lone person cannot pass
      within ~1 m of a door tip and stands still in front of a 2 m door.
    * limits: speed capped at 1.4 m/s; |a| capped at 1.8 m/s^2 (the validator limit a_max = 2.0 with 10 % margin for the grid differences).
-   The values are fixed once; they are not tuned on results.
+   The values are constants of the scene set.
 2. Scripted agents are one-way obstacles: the designed core interaction (and any I10 mover) keeps its exact script; crowd persons are repelled by it,
    it is not affected. Persons that have not started (held at their hidden source) are standing bodies for the others.
 3. Routes. Source = a hidden waypoint-graph node, or a free point within 1.2 m of one (a corridor chain holds one node per 1-2.5 m), that passes ``ctx.hold_ok`` (held pose invisible until the person moves). The goal is a graph node
@@ -43,7 +43,7 @@ Mechanism.
    total standing <= 8 s (a person stuck for longer is a simulation artefact). Every offender (the later onset of a violating pair) is removed, a
    replacement is drawn and everything is re-simulated; at most 20 iterations, then offenders are only removed (the returned set is always a verified one).
 
-New problems and the answer inside the method:
+Limits of the crowd model and how the generator handles them:
 * The social force gives no hard gap guarantee -> the effective radius (equilibrium beyond the limit) plus the post-check repair loop (5).
 * The crowd does not react to the robot (open loop); the robot-start keep-out is still checked, the in-view level is a label.
 * The crowd may wander into the designed interaction -> scripted agents are hard obstacles for the crowd; the I7 level and person-occlusion statistics are
@@ -340,7 +340,6 @@ def _draw_plan(ctx, R: _Routes, used_src, avoid_xy, k_dir, p, max_tries=250) -> 
             ctx.count("crowd:source_visible")
             continue
         # sink chain until the walk outlasts the scene
-        nodes = [i, j]
         chain = [route]
         need = v0 * (ctx.duration - t_on) * 1.1 + 4.0
         cur, zone = j, int(R.zone[j])

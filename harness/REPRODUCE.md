@@ -60,7 +60,8 @@ cd $SF/harness/arena
 docker build -f Dockerfile.arena -t scot-arena:noetic .
 ```
 
-Both Dockerfiles pin the base image digest, every pip package and FastSAM to the versions in the images the paper used.
+`docker/Dockerfile` pins the base image digest, and both Dockerfiles pin every pip package and FastSAM to the versions in the images the paper used
+(`Dockerfile.arena` builds on the local `scot:noetic`).
 `harness/docker/lock/` holds the full `pip freeze` of each Python env and the `dpkg` list. apt packages are not version-pinned: compare a
 rebuilt image against `lock/dpkg.txt`.
 
@@ -107,7 +108,7 @@ bash $SF/harness/fetch_assets.sh      # --check only verifies; needs the Arena w
 |---|---|---|---|
 | FastSAM-s | SCOT segmentation | the FastSAM authors' release (Google Drive). Ultralytics' file of the same name is different. | sha256 |
 | DINOv2 ViT-S/14 weights and the dinov2 code at `81b2b641` | SCOT appearance | Meta, GitHub | sha256, commit |
-| pedestrian skin meshes (93 files) | every episode | release `skins-v2` of this repository (70 MB; sources and licences in its `LICENSES.md`: HuNavSim MIT, Gazebo Fuel Luca CC-BY-4.0, Gazebo Apache-2.0). The six meshes derived from osrf/gazebo_models, which asserts no licence, are not in the archive: `skins/tools/build_man_skins.py` rebuilds them byte for byte from your Arena checkout | sha256 of the archive, then `MANIFEST.md5` of the complete tree |
+| pedestrian skin meshes (93 files) | every episode | release `skins-v2` of this repository (70 MB; sources and licences in its `LICENSES.md`: HuNavSim MIT, Gazebo Fuel Luca CC-BY-4.0, Gazebo Apache-2.0). The six meshes derived from osrf/gazebo_models, which asserts no licence, are not in the archive: `skins/tools/build_man_skins.py` rebuilds them byte for byte from your Arena checkout. The archive is the output of `skins/tools/build_skins.py` on the mesh sources named in `skins/skins_src.yaml`; a reproduction does not need to run it | sha256 of the archive, then `MANIFEST.md5` of the complete tree |
 | YOLO weights of DODT-L | DODT-L | shipped with onboard_detector | git commit |
 
 ## 7. Mini batch (about ten minutes)
@@ -119,7 +120,8 @@ bash $SF/harness/arena/batch/mini_batch.sh --scenes all          # three scenes 
 ```
 
 `mini_scenes.txt` holds three scenes of the paper's batch. They were chosen by a rule, not by result: base scene family, lowest test
-seed, a scene the ground-truth front end solved in the batch, one scene per tertile of the planning-difficulty score. The episode
+seed, a scene the ground-truth front end solved in the batch, one scene from each third of the batch's ranking by planning difficulty
+(the ranking is a result of the batch and is not computed by this repository). The episode
 arguments are exactly those of the batch. For each episode the script runs the closed loop, computes the metrics (`post_queue.sh`,
 `arena_metrics.py`) and the planner coverage (`batch/coverage.py`), and finally prints one row per episode with the value of the same
 episode in the paper's batch in brackets (`expected_mini.csv`):
@@ -150,14 +152,15 @@ A run is valid only if the robot moved, the front end published tracks and the p
 ## 8. The paper's batch
 
 The full batch is 387 test scenes x 5 front ends, one episode each, run one at a time (about 60 hours on the machine above). Its
-queue is printed by `harness/arena/study/make_queue.py` and run by `harness/arena/run_queue_arena_par.sh` (`FORMAL=1`).
+queue is printed by `harness/arena/study/make_queue.py --arms gt,scot,dodt,dodtl,fapp` (the default `--arms` has no `dodtl`) and run by
+`harness/arena/run_queue_arena_par.sh` (`FORMAL=1`).
 
 1. Scenes: the scene families of the study (base set, crowd density N = 4/8/12/16, long static occlusion, crowd copies), test seeds only
    (the two lowest seeds of every cell were used for development). Seeds are ordered round-robin over cells, so a partial batch stays balanced.
 2. Driver: as `mini_batch.sh`, one queue line per episode, a start-up failure before GO retried once, metrics after every episode.
 3. Episode record: after the metrics only `cmd.txt`, `run.log` and the episode JSONs (planning, tracking, encounters, events, coverage;
    difficulty only for runs with `--difficulty`) are kept and the bag is deleted. An episode is reproduced by re-running its `cmd.txt`.
-4. Analysis: the front ends are paired per scene, invalid runs dropped, and success, collisions, coverage and IDF1 reported. The main
-   view counts the scenes the ground-truth front end solves, the secondary view all scenes, both per difficulty tertile and on average.
+4. Analysis: the front ends are paired per scene, invalid runs dropped, and success, collisions, coverage and IDF1 are taken from the
+   episode JSONs. The aggregation into tables is not part of this repository; `arena/batch/mini_summary.py` shows how the episode JSONs are read.
    Baseline parameters are the values tuned on one real-world recording: the defaults of
    `src/bf_baselines/launch/{fapp_live,dodt_live}.launch`, `config/dodt_tuned.yaml` and `config/dodtl_tuned.yaml`.

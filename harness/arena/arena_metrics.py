@@ -491,7 +491,6 @@ def main():
     pm["umap_boxes_msgs"] = len(bx); pm["umap_boxes_rate_hz"] = len(bx) / T
     pm["umap_boxes_nonempty_msgs"] = int(sum(1 for r in bx if r[1] > 0))
     pm["planner_obstacle_msgs"] = len(ob); pm["planner_obstacle_nonempty_msgs"] = int(sum(1 for r in ob if r[1] > 0))
-    pm["rematch_msgs"] = pm["scot_tracks_nonempty_msgs"]    # the name check_runs.py and the run checks read
     pm["mpc_status_msgs"] = len(st); pm["mpc_success_frac"] = float(np.mean([r[1] for r in st])) if st else None
     # solver exit code histogram (after GO): {exit_flag: {"n", "text"}}; {} when the bag carries none
     ex = {}

@@ -149,31 +149,11 @@ def track_to_spec(track, now, cfg):
 #
 # The planner turns every mode with eps_h < 1 into one pseudo-obstacle, and the solver has a fixed
 # number of slots (settings.yaml max_obstacles).  If the tracks need more, the adapter chooses before
-# it publishes (the planner's own truncation never fires).  Two rules, param ~selection (A/B comparison):
-#
-#   topk_nearest  (baseline) keep the tracks whose nearest kept mode is nearest to the robot NOW
-#                 (distance of the mode's first pose, i.e. now + dt, to the robot); the same idea as
-#                 T-MPC's own truncation, but whole tracks are kept together.  Ignores existence and
-#                 the time of approach.
-#   risk          rank by collision risk = p_h * P(reach)  (below).
-#
-# Both: tracks are taken greedily in rank order while their pseudo-obstacle count fits into the
-# remaining slots (a track is never split); ties by track id.
-#
-# Risk of one pseudo-obstacle (mode h, probability p_h = w_h * existence), per step k at time
-# t_k = (k + 1) * dt:
-#   R_k   = v_max * t_k                     reach of the robot: where it can be at t_k (disc around its position now)
-#   P_k   = area(disc(robot, R_k) intersected with disc(mode centre_k, r_sum)) / (pi R_k^2)
-#           "uninformative prior": the robot is anywhere in its reach disc with equal density; the
-#           mode collides if the robot centre lies within r_sum = obstacle + robot radius of it.
-#           P_k = 0 if d_k >= R_k + r_sum (collision kinematically impossible; smooth at that boundary),
-#           ~ (r_sum / R_k)^2 when well inside, 1 if already overlapping.
-#   risk_h = p_h * max_k P_k ;  a track's risk = max over its kept modes.
-# Unlike a distance / probability key, a near low-existence mode can outrank a
-# far certain pedestrian, because the far one is only reachable late and with a small share of the disc;
-# and a track that cannot be reached at all gets risk 0 and comes last (ordered by distance).
-
-SELECTIONS = ("topk_nearest", "risk")
+# it publishes (the planner's own truncation never fires): it keeps the tracks whose nearest kept mode
+# is nearest to the robot now (distance of the mode's first pose, i.e. now + dt, to the robot); the same
+# idea as T-MPC's own truncation, but whole tracks are kept together.  Tracks are taken greedily in that
+# order while their pseudo-obstacle count fits into the remaining slots (a track is never split); ties
+# by track id.
 
 
 def n_pseudo_obstacles(spec, eps):
@@ -186,28 +166,6 @@ def sum_pseudo_obstacles(specs, eps):
     return sum(n_pseudo_obstacles(s, eps) for s in specs)
 
 
-def disc_overlap_fraction(R, r, d):
-    """area of the intersection of disc(0, R) and disc(d, r), divided by pi R^2; R > 0."""
-    if d >= R + r:
-        return 0.0
-    if d <= abs(R - r):
-        return min(R, r) ** 2 / (R * R)
-    a = (d * d + R * R - r * r) / (2.0 * d * R)
-    b = (d * d + r * r - R * R) / (2.0 * d * r)
-    area = (R * R * math.acos(max(-1.0, min(1.0, a))) + r * r * math.acos(max(-1.0, min(1.0, b)))
-            - 0.5 * math.sqrt(max(0.0, (-d + R + r) * (d + R - r) * (d - R + r) * (d + R + r))))
-    return max(0.0, area) / (math.pi * R * R)
-
-
-def mode_collision_risk(spec, h, robot_xy, v_max, dt, r_sum):
-    """p_h * max_k P_k of mode h of a track spec (see the block comment)."""
-    best = 0.0
-    for k, (px, py, _yaw, _major, _minor) in enumerate(spec["modes"][h]["steps"]):
-        R = v_max * (k + 1) * dt
-        best = max(best, disc_overlap_fraction(R, r_sum, math.hypot(px - robot_xy[0], py - robot_xy[1])))
-    return spec["modes"][h]["prob"] * best
-
-
 def track_distance_now(spec, eps, robot_xy):
     """Distance [m] from the robot to the nearest kept mode (first pose); inf if no mode is kept."""
     kept = kept_modes([m["prob"] for m in spec["modes"]], eps)
@@ -216,33 +174,17 @@ def track_distance_now(spec, eps, robot_xy):
                default=float("inf"))
 
 
-def track_risk(spec, eps, robot_xy, v_max, dt, r_sum):
-    """Collision risk of a track = max over its kept modes (0 if it has none)."""
-    return max((mode_collision_risk(spec, h, robot_xy, v_max, dt, r_sum)
-                for h, _ in kept_modes([m["prob"] for m in spec["modes"]], eps)), default=0.0)
+def select_tracks(specs, eps, max_obstacles, robot_xy):
+    """Choose the tracks that fit into max_obstacles planner slots, nearest to the robot first.
 
-
-def select_tracks(specs, eps, max_obstacles, robot_xy, v_max, dt, r_sum, selection="risk"):
-    """Choose the tracks that fit into max_obstacles planner slots.
-
-    specs: list of track specs (track_to_spec); r_sum = obstacle radius + robot radius [m];
-    selection: 'topk_nearest' | 'risk'.
+    specs: list of track specs (track_to_spec).
     Returns (kept_specs, n_dropped_tracks, n_pseudo_total).  If everything fits, all specs are kept
     unchanged (robot_xy is not needed then and may be None)."""
-    if selection not in SELECTIONS:
-        raise ValueError("selection must be one of %s, got %r" % (SELECTIONS, selection))
     counts = [n_pseudo_obstacles(s, eps) for s in specs]
     total = sum(counts)
     if total <= max_obstacles:
         return list(specs), 0, total
-    if selection == "topk_nearest":
-        def key(i):
-            return (track_distance_now(specs[i], eps, robot_xy), specs[i]["id"])
-    else:
-        def key(i):
-            return (-track_risk(specs[i], eps, robot_xy, v_max, dt, r_sum),
-                    track_distance_now(specs[i], eps, robot_xy), specs[i]["id"])
-    order = sorted(range(len(specs)), key=key)
+    order = sorted(range(len(specs)), key=lambda i: (track_distance_now(specs[i], eps, robot_xy), specs[i]["id"]))
     kept, used = set(), 0
     for i in order:
         if counts[i] == 0:
@@ -252,14 +194,6 @@ def select_tracks(specs, eps, max_obstacles, robot_xy, v_max, dt, r_sum, selecti
             used += counts[i]
     out = [s for i, s in enumerate(specs) if i in kept]
     return out, len(specs) - len(out), total
-
-
-def select_by_risk(specs, eps, max_obstacles, robot_xy, v_max, dt, r_sum):
-    return select_tracks(specs, eps, max_obstacles, robot_xy, v_max, dt, r_sum, "risk")
-
-
-def select_topk_nearest(specs, eps, max_obstacles, robot_xy):
-    return select_tracks(specs, eps, max_obstacles, robot_xy, 1.0, 0.2, 0.5, "topk_nearest")
 
 
 # --------------------------------------------------------------------------

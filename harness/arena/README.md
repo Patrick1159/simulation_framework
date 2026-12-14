@@ -6,7 +6,7 @@ records a bag and computes the metrics. The data path is the same for every perc
 
 ```
 front end -> /frontend/tracks (frontend_msgs/ScotTrackArray) -> scot_to_tmpc.py adapter -> /planner/obstacles -> T-MPC -> safety_gate.py -> cmd_vel
-depth -> scot_static/umap_extract non-ground / ground clouds -> static_points_filter.py -> costmap_2d -> DecompUtil half-spaces in T-MPC   (static channel)
+depth -> scot_static/umap_extract non-ground / ground clouds -> static_points_filter.py -> costmap_2d -> static_decay_gate.py -> DecompUtil half-spaces in T-MPC   (static channel)
 ```
 
 The reference for every flag and output is the header of the script named below; this file says how the pieces fit together.

@@ -31,7 +31,6 @@ def test_rotation_from_quaternion():
 
 def test_points_inside_exported_footprint_removed_others_kept():
     ped = np.array([4.0, 2.0])                       # exported pedestrian centre (odom, ground plane)
-    box = np.array([5.0, 3.5])                       # static box, not exported
     pts_odom = [(4.0, 2.0, 1.0), (4.2, 2.1, 0.3), (3.7, 1.9, 1.5),    # pedestrian points at several heights
                 (5.0, 3.5, 0.5), (5.1, 3.4, 0.9),                   # box
                 (4.6, 2.0, 1.0)]                                    # 0.6 m from the pedestrian centre: outside r 0.4
