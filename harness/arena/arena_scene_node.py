@@ -21,13 +21,12 @@ Non-human scripted agents (scene type I10; PedSpec.kind != person: robot / cart 
      gazebo_msgs/ModelState (pose + twist, reference_frame world) goes to /gazebo/set_model_state from the SAME trajectory sample as the AgentState.
 Arena's own pedsim keeps publishing its (here: no) background agents on the same topic; ids do not clash
 (PedsimGazeboActorPlugin only reacts to its own id).
-Static occluders: the scene yaml must have `arena.occluders_by: world` (the occluder polygons are part of the Gazebo world, own map): the node neither
-spawns nor verifies them. Any other value is rejected (every scene of scenes/fb is `world`).
+Static occluders are part of the map's Gazebo world (`arena.occluders_by: world`, the only supported value): the node neither
+spawns nor verifies them.
 Pedestrian skin: PedSpec.skin `arena_<name>` -> Arena dynamic entity `<name>/sdf/<name>.sdf` (~skin_dir); unknown skin -> ~actor_sdf / actor1.
 Parameter: ~scenario (the scene yaml path); everything else is constant (rate 50 Hz, frame odom, scenario `arena.offset`, Arena's actor1 / skin sdf).
 Static layer (scot_bench.static_layout): `arena.clutter` entries in dict form {id, shape: box|cyl, x, y, yaw, sx, sy | r, h, cls, occludes, color, role}: boxes and
-     cylinders spawned as static models ``clutter_<id>``, verified in /gazebo/model_states (pose within 0.02 m, fatal otherwise). The list form
-     [cx, cy, sx, sy, h, yaw] is rejected (no scene of scenes/fb has it).
+     cylinders spawned as static models ``clutter_<id>``, verified in /gazebo/model_states (pose within 0.02 m, fatal otherwise).
 Start clocks. Every agent has a local clock tau (its trajectory is `timed`: samples at tau0 + k*dt, onset tau_on, held at the first
      sample before). Scene yaml per pedestrian: `start: {sync_group: g, s_trigger_m: s*, tau_trigger_s: tau*}`. tau(g) = tau* + (t_sim - T_f(g)) from the
      moment T_f(g) the robot's progress s(t) first reaches s*; before T_f the agent is held at its first sample (invisible by the study design).
@@ -67,7 +66,6 @@ SKIN_DIR = "/ws/src/arena/simulation-setup/entities/obstacles/dynamic"
 
 
 def skin_sdf_path(skin, skin_dir=SKIN_DIR):
-    import os
     name = skin[len("arena_"):] if skin.startswith("arena_") else skin
     p = os.path.join(skin_dir, name, "sdf", name + ".sdf")
     return p if os.path.isfile(p) else None
@@ -246,7 +244,7 @@ def main():
     if arena.get("occluders_by") != "world":
         rospy.logfatal("arena.occluders_by must be 'world' (got %r)", arena.get("occluders_by"))
         sys.exit(2)
-    trajs = build_trajectories(scn, with_pre_roll=True)      # one grid from -max(pre_roll) (= from the first sample: no scene has a pre_roll); a pedestrian is held at its first sample until its onset
+    trajs = build_trajectories(scn, with_pre_roll=True)      # one time grid for all agents; a pedestrian is held at its first sample until its onset
     vkw = {"held_onset": True} if study.get("held_onset") else {}
     rep = validate_scenario(scn, trajs=trajs, **vkw)
     if not rep.ok:

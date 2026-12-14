@@ -4,14 +4,14 @@
 #   arena_launch.sh job  <run-id> <command...>   # command inside scot-arena:noetic (cwd /ws), no X
 #   arena_launch.sh xjob <run-id> <command...>   # same, wrapped in xvfb-run (Gazebo cameras need an X context)
 #   arena_launch.sh scot <run-id> <arena_scot_run.sh args...>   # SCOT closed loop in Arena (xvfb), --out-root /runs/<run-id>/data is appended
-#       world/map/lighting: ... --map arena_corridor [--lighting arena_default|dark|lit|lit_shadows]
+#       world/map/lighting: ... --map scot_m1_corridor [--lighting arena_default|dark|lit|lit_shadows]
 #       RENDER=gpu (env, scot mode): Gazebo cameras render on the host GPU through the host X server (GPU_DISPLAY=:1, GPU_XAUTH=cookie file;
 #       a wildcard-host COPY of the cookie is made in the run dir and removed afterwards; nothing on the host is reconfigured); default RENDER=cpu = xvfb/llvmpipe (the parallel driver defaults to gpu for non-formal queues). If the host display is unavailable RENDER=gpu falls back to cpu; the run dir's render.txt says which.
 #       (recorded in cmd.sh/cmd.txt and in the run dir: world_info.json, map_check.json, planning_metrics.json)
 # Host paths come from harness/scot.env (copy of harness/scot.env.example) or the file named by SCOT_ENV; it is REQUIRED (no built-in defaults), variables
 # already in the environment win. Inside the container: workspace /ws ($ARENA_WS), the ONE overlay workspace /scot_ws ($OVERLAY, extends /ws/devel), runs /runs
-# ($RUNS_DIR), these scripts /scripts (= $SF/harness/arena of the mounted tree, read-only), harness/docker =
-# /docker, the tree's harness/docker mounted read-only), RUN_DIR=/runs/<run-id>.
+# ($RUNS_DIR), these scripts /scripts (= $SF/harness/arena of the mounted tree, read-only), /docker
+# (= the tree's harness/docker, read-only), RUN_DIR=/runs/<run-id>.
 # The simulation_framework git tree is mounted at its HOST path ($SF; the overlay's src/* are symlinks into it, SYSTEM_CONFIG_PATH(__FILE__) resolves there):
 # read-only for `scot` runs, read-write for job/xjob/host (solver generation, overlay build) unless SF_MODE=ro|rw. Runs start only from the git tree ($SF/harness/arena).
 # To test a code snapshot in a separate tree: SF=<tree> OVERLAY=<overlay built from it> (all recorded in cmd.txt). CPUSET=<cpu list>: docker --cpuset-cpus. FG=1: run in the

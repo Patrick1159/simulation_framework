@@ -2,7 +2,7 @@
 
 Free space = {signed clearance >= CLEAR} of the occupancy map (``survivability.OccGrid``: ONE map reader; unknown cells are non-free) united with
 extra static polygons (scene occluders / clutter) through ``survivability.static_clearance_fn``. CLEAR = 0.45 m = pedestrian radius 0.25 m + 0.20 m
-margin (the margin the Arena sampler has used for pedestrian paths, ``sample_scenes.MAP_MARGIN``).
+margin (the margin of pedestrian paths).
 
 Construction (deterministic from the map; no random numbers):
   1. candidate cells on a grid of ``grid`` m (default 0.25) with clearance >= CLEAR;

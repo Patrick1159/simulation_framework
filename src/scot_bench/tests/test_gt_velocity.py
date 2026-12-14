@@ -7,7 +7,7 @@ def _rows(planned: bool):
     # pedestrian held at x=0 until t=3, then walks +x at 1 m/s; 50 Hz GT samples
     t = np.arange(0.0, 8.0, 0.02)
     x = np.maximum(t - 3.0, 0.0)
-    vx = np.ones_like(t) if planned else (t >= 3.0).astype(float)     # planned velocity (old node) vs actual velocity
+    vx = np.ones_like(t) if planned else (t >= 3.0).astype(float)     # planned velocity vs actual velocity
     return [(ti, 101, xi, 0.0, vi, 0.0) for ti, xi, vi in zip(t, x, vx)]
 
 

@@ -6,17 +6,16 @@ Prints ONE json line on stdout: {"world_file": <world name>, "world_dir": <its d
 (arena_prepare.py calls variant() directly).
 The variant dir `<root>/scot_<world>__<preset>/` holds
     worlds/<same name>.world      rewritten <scene> (ambient/shadows/background) and sun cast_shadows; other files in worlds/ symlinked
-    models -> <source world dir>/models   (GAZEBO_MODEL_PATH of the run = <world_dir>/models; hospital/rooms1 link on to ../../gazebo_models)
+    models -> <source world dir>/models   (GAZEBO_MODEL_PATH of the run = <world_dir>/models)
 (the .world inside is named after the variant dir). The map (map yaml/png) stays the original one.
 
 --world: an Arena world name (dir under --root with worlds/<name>.world), an Arena-style world dir path (contains worlds/*.world), or a path to a
 single .world file (then --map names the world dir whose models/ are used).
-Presets (see the table in harness/arena/README.md, "Maps, worlds, lighting"):
-  arena_default  the world exactly as shipped (no copy; world_file = the original name; EXCEPT arena_rooms1: copy with a repaired models path)
+Presets:
+  arena_default  the world exactly as shipped (no copy; world_file = the original name)
   dark           ambient 0 0 0, shadows off, directional sun kept (this IS the shipped map_empty look; for other worlds it darkens them)
   lit            ambient 0.4, directional sun diffuse 0.8 kept/added, shadows OFF
   lit_shadows    as lit with shadows ON (render cost: Gazebo/ogre shadow pass in llvmpipe)
-  lit_bright     ambient 0.7, shadows off (the Arena actor skins are dark: brighter crops for CLIP)
 Creation is atomic and idempotent (parallel runs may call it at the same time)."""
 import argparse
 import hashlib
@@ -31,7 +30,6 @@ PRESETS = {
     "dark": {"ambient": "0 0 0 1", "shadows": 0, "background": None},
     "lit": {"ambient": "0.4 0.4 0.4 1", "shadows": 0, "background": "0.7 0.7 0.7 1"},
     "lit_shadows": {"ambient": "0.4 0.4 0.4 1", "shadows": 1, "background": "0.7 0.7 0.7 1"},
-    "lit_bright": {"ambient": "0.7 0.7 0.7 1", "shadows": 0, "background": "0.7 0.7 0.7 1"},
 }
 SUN = ("    <light name='scot_sun' type='directional'>\n      <cast_shadows>%d</cast_shadows>\n      <pose>0 0 10 0 -0 0</pose>\n"
        "      <diffuse>0.8 0.8 0.8 1</diffuse>\n      <specular>0.2 0.2 0.2 1</specular>\n      <direction>-0.5 0.1 -0.9</direction>\n    </light>\n")
@@ -97,16 +95,7 @@ def variant(world, lighting, root="/ws/src/arena/simulation-setup/worlds", map_n
     text = open(src).read()
     info = {"source_world": src, "source_md5": md5(src), "lighting": lighting, "source_scene": scene_info(text)}
     in_root = os.path.dirname(os.path.dirname(os.path.dirname(src))) == os.path.abspath(root)
-    # arena_rooms1 ships `models/models -> ../../gazebo_models`, a DANGLING link (it resolves to worlds/gazebo_models, the shared dir is
-    # simulation-setup/gazebo_models): GAZEBO_MODEL_PATH=<world>/models then lacks model://arena_rooms1 and Gazebo renders an EMPTY world
-    # (black frames). The copy points `models` at the shared gazebo_models dir.
-    nested = False
-    inner = os.path.join(models, "models")
-    shared = os.path.join(os.path.dirname(os.path.abspath(root)), "gazebo_models")
-    if os.path.islink(inner) and not os.path.exists(inner) and os.path.isdir(shared):
-        models, nested = shared, True
-    info["models_path_fixed"] = bool(nested)
-    if PRESETS[lighting] is None and in_root and not nested:
+    if PRESETS[lighting] is None and in_root:
         info.update(world_file=base, variant=False, world_dir=os.path.dirname(os.path.dirname(src)), scene=info["source_scene"], world_md5=info["source_md5"])
         return info
     name = "scot_%s__%s" % (base, lighting)

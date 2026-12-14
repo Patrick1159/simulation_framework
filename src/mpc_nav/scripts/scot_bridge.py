@@ -163,13 +163,13 @@ def track_to_spec(track, now, cfg):
 # Risk of one pseudo-obstacle (mode h, probability p_h = w_h * existence), per step k at time
 # t_k = (k + 1) * dt:
 #   R_k   = v_max * t_k                     reach of the robot: where it can be at t_k (disc around its position now)
-#   P_k   = area(disc(robot, R_k) ∩ disc(mode centre_k, r_sum)) / (pi R_k^2)
+#   P_k   = area(disc(robot, R_k) intersected with disc(mode centre_k, r_sum)) / (pi R_k^2)
 #           "uninformative prior": the robot is anywhere in its reach disc with equal density; the
 #           mode collides if the robot centre lies within r_sum = obstacle + robot radius of it.
-#           P_k = 0 if d_k >= R_k + r_sum (collision kinematically impossible: the hard q <= 1 test of
-#           Part B, here smooth at its boundary), ~ (r_sum / R_k)^2 when well inside, 1 if already overlapping.
+#           P_k = 0 if d_k >= R_k + r_sum (collision kinematically impossible; smooth at that boundary),
+#           ~ (r_sum / R_k)^2 when well inside, 1 if already overlapping.
 #   risk_h = p_h * max_k P_k ;  a track's risk = max over its kept modes.
-# Unlike the Part B key (distance/p inside the reachable class), a near low-existence mode can outrank a
+# Unlike a distance / probability key, a near low-existence mode can outrank a
 # far certain pedestrian, because the far one is only reachable late and with a small share of the disc;
 # and a track that cannot be reached at all gets risk 0 and comes last (ordered by distance).
 
@@ -187,7 +187,7 @@ def sum_pseudo_obstacles(specs, eps):
 
 
 def disc_overlap_fraction(R, r, d):
-    """area(disc(0, R) ∩ disc(d, r)) / (pi R^2); R > 0."""
+    """area of the intersection of disc(0, R) and disc(d, r), divided by pi R^2; R > 0."""
     if d >= R + r:
         return 0.0
     if d <= abs(R - r):

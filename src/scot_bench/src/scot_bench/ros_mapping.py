@@ -131,50 +131,8 @@ def camera_optical_row(t: float, R_world_cam, t_world_cam) -> list:
             float(t_world_cam[2]), math.asin(max(-1.0, min(1.0, ax[2])))]
 
 
-APPEARANCE_PREFIX = ["t", "det_id", "valid"]
-
-
-def appearance_result_to_rows(msg) -> List[list]:
-    """umap/AppearanceResult -> rows [t, det_id, valid, e0, e1, ...] (one per detection)."""
-    t = msg.header.stamp.to_sec()
-    rows = []
-    for i, d in enumerate(msg.det_ids):
-        valid = bool(msg.valid[i]) if i < len(msg.valid) else False
-        emb = list(msg.embeddings[i].data) if i < len(msg.embeddings) else []
-        rows.append([t, int(d), int(valid)] + [float(v) for v in emb])
-    return rows
-
-
-# ---- free-space evidence logs; additive, plain-Python decoders of std_msgs / nav_msgs / mpc_planner_msgs
-
-FREESPACE_STATS_HEADER = ["t", "mode", "depth_ok", "n_rays", "n_vox_touched", "n_ever_free_total", "n_dets_classified",
-                          "ms_classify", "ms_integrate", "ms_total"]
 SLOTS_HEADER = ["t", "slot", "id", "x", "y", "radius", "n_modes", "prob0"]
 STATIC_LETHAL_HEADER = ["t", "x", "y"]
-
-
-def float64_matrix(msg) -> Tuple[List[str], List[List[float]]]:
-    """(column names, rows) of a std_msgs/Float64MultiArray published as a table: layout.dim[0].size = rows, layout.dim[1].size = columns,
-    layout.dim[1].label = comma list of the column names (empty label -> c0, c1, ...), data row-major (row r, column c = data[r * cols + c]).
-    An empty frame (no dim, or dim[0].size == 0) gives (names, []). A data length that is not rows * cols raises ValueError."""
-    dims = list(msg.layout.dim)
-    data = list(msg.data)
-    if len(dims) < 2:
-        if not data:
-            return [], []
-        raise ValueError("Float64MultiArray with data but %d layout dims (need 2: rows, cols)" % len(dims))
-    n, cols = int(dims[0].size), int(dims[1].size)
-    label = str(dims[1].label)
-    names = [s.strip() for s in label.split(",")] if "," in label else []
-    if names and len(names) != cols:
-        raise ValueError("column label has %d names, dim[1].size = %d" % (len(names), cols))
-    if not names:
-        names = ["c%d" % i for i in range(cols)]
-    if n == 0:
-        return names, []
-    if len(data) != n * cols:
-        raise ValueError("data length %d != %d rows x %d cols" % (len(data), n, cols))
-    return names, [[float(v) for v in data[r * cols:(r + 1) * cols]] for r in range(n)]
 
 
 def obstacle_slots_to_rows(msg) -> List[list]:
@@ -198,18 +156,3 @@ def occupancy_lethal_rows(msg) -> List[list]:
     idx = np.nonzero(np.asarray(msg.data) > 0)[0]
     r, c = np.divmod(idx, w)
     return [[t, ox + (cc + 0.5) * res, oy + (rr + 0.5) * res] for rr, cc in zip(r.tolist(), c.tolist())]
-
-
-def freespace_stats_rows(msg) -> List[list]:
-    """/scot/freespace_stats (Float64MultiArray, 10 values per frame, FREESPACE_STATS_HEADER) -> rows. Accepts the table layout of tracks_debug
-    (dim[0] rows x dim[1] = 10 cols) and a flat 1-D array of 10 (or k * 10) values."""
-    n = len(FREESPACE_STATS_HEADER)
-    data = [float(v) for v in msg.data]
-    if len(msg.layout.dim) >= 2:
-        _, rows = float64_matrix(msg)
-        if rows and len(rows[0]) != n:
-            raise ValueError("freespace_stats has %d columns, expected %d" % (len(rows[0]), n))
-        return rows
-    if len(data) % n:
-        raise ValueError("freespace_stats data length %d is not a multiple of %d" % (len(data), n))
-    return [data[i:i + n] for i in range(0, len(data), n)]

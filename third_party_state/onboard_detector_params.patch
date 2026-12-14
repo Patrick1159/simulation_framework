@@ -1,4 +1,4 @@
-# [bf params patch] 2026-11-30 (user decision: tune DODT's hard-coded NUMBERS, never its structure). Applied on top of onboard_detector.patch
+# Parameter patch (DODT's hard-coded numbers become parameters; its structure is unchanged). Applied on top of onboard_detector.patch
 # (4b4be99). Exposes as parameters, defaults = the hard-coded values: U-depth uv_row_downsample/uv_col_scale/uv_min_dist/uv_threshold_point/
 # uv_threshold_line/uv_min_length_line (UVdetector ctor), match_iou_threshold (findBestMatch 'iou' gate = iou > 0), and the YOLO node's ~conf_thresh.
 --- a/include/onboard_detector/dynamicDetector.cpp

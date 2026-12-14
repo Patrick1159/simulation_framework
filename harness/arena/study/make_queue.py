@@ -13,6 +13,7 @@ Ablations (SCOT arm only, the other args = the batch SCOT; the id gets the ablat
   --ablation box        the box tracker in place of the segment tracker: --scot-arg segfirst_tracker:=box --scot-arg segfirst_box_vel:=kf
                         (extra switches: --scot-arg K:=V, repeatable)
   --ablation norematch  SCOT without re-match: --frontend scot_norematch (arena_no_rematch.yaml = the re-match arm without the re-match block)
+  --tag is free text; the paper's batches use nopt for box and norm for norematch.
 """
 import argparse
 import os

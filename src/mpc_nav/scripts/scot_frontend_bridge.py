@@ -10,7 +10,7 @@ It runs in the framework workspace (frontend_msgs) with the SCOT front end `umap
   TENTATIVE (0.5 = early-published candidate). With the adapter's default export variant `existence` both are exported (p = existence = 1);
   with `confirmed` the tentative ones are dropped. mover = true, existence = 1, last_update = last_update_time.
 * Geometry. position and velocity are in the frame of the array header (odom: the launch sets REMATCH_OUTPUT_FRAME odom; any other frame is
-  refused). box_dimensions is (width, height, thickness) = the extents along the OPTICAL axes x, y, z of the detection (coarse_match_visualization.cpp:
+  refused). box_dimensions is (width, height, thickness) = the extents along the OPTICAL axes x, y, z of the detection (umap:
   `msg.width = optical x-extent, height = optical y-extent, thickness = optical z-extent`). For a level camera y is vertical, so the horizontal
   footprint is (x, z): radius = 0.5 * max(dim.x, dim.z), height = dim.y. z = position.z (odom).
 * Mode: one, weight 1, x = [px, py, vx, vy] at the header stamp (the KF state is propagated to the message stamp = the depth frame's sensor

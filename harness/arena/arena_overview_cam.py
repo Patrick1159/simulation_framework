@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Spawn the fixed overview camera of a study map (overview_cams.yaml) into the running Gazebo as a static model `overview_cam`.
 A Gazebo camera sensor (libgazebo_ros_camera) in a link without visual or collision: no other camera sees it, no physics touches it. Topic /overview_cam/image_raw
-(sensor_msgs/Image rgb8, 640x480; the sensor runs at 20 Hz sim time because a 10 Hz Gazebo camera delivered only ~8 Hz in the measured run (skipped frames), the video recorder takes a 10 Hz grid from it), camera_info alongside, frame `overview_cam_link`. Args: --map NAME [--cfg yaml] [--out pose.json].
-Writes the pose json (eye, target, yaw, pitch, fov, fx = fy, cx, cy) that the video recorder / Part D need to project world points into the overview image."""
+(sensor_msgs/Image rgb8, 640x480; the sensor runs at 20 Hz sim time because a 10 Hz Gazebo camera skips frames; the video recorder takes a 10 Hz grid from it), camera_info alongside, frame `overview_cam_link`. Args: --map NAME [--cfg yaml] [--out pose.json].
+Writes the pose json (eye, target, yaw, pitch, fov, fx = fy, cx, cy) that the video recorder needs to project world points into the overview image."""
 import argparse
 import json
 import math

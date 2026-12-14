@@ -12,7 +12,7 @@
 #   BF_YOLO_CONF (YOLO ~conf_thresh, default 0.65). Pass "dodtl" = DODT-L (dodt_realbag.launch yolo:=true: DODT with its official YOLO
 #   module on /d400/color/image_raw; same DODT params incl. BF_DODT_EXTRA).
 set -uo pipefail
-BAG=${1:?usage: bf_realbag_replay.sh <bag> <out_dir>}; OUT=${2:?out_dir}
+BAG=${1:?usage: bf_replay.sh <bag> <out_dir>}; OUT=${2:?out_dir}
 PASSES=${BF_PASSES:-"dodt fapp"}; RATE=${BF_RATE:-0.25}; BF_OVERLAY=${BF_OVERLAY:-/scot_ws}
 TREE=${SF:?SF (the simulation_framework tree, set by arena_launch.sh)}; PKG=$TREE/src/bf_baselines
 [ -f "$BAG" ] || { echo "no $BAG"; exit 2; }

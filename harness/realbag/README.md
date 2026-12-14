@@ -41,7 +41,7 @@ appear windows of the test bags). Files must be physically there (a symlink out 
 GT file whose sha256 differs. The static camera pose per bag is `src/bf_baselines/config/realbag_floor_calib.yaml` (the file the baselines'
 `pose_fix.py` also reads).
 
-Bag mount: `arena_launch.sh` mounts `REALBAG_DIR` read-only at `/bags` (`realbag_launch.sh` refuses to start while it does not).
+Bag mount: `arena_launch.sh` mounts `REALBAG_DIR` read-only at `/bags`.
 
 ## Outputs (run dir)
 

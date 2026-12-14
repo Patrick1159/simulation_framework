@@ -108,9 +108,8 @@ def in_view(p_cam, fx, width, min_depth=0.3, max_depth=7.0):
 def state_at(samples, t, max_extrapolation=0.25):
     """States of all agents at time t from time-ordered samples [(stamp, {id: (x, y, vx, vy)}), ...].
 
-    Between two samples: linear interpolation of the position AND of the velocity (the velocity at the frame stamp; the old rule took
-    the earlier sample's velocity, which lags by up to one sample interval, 0.02 s of the 50 Hz agent topic, and by more when the scene node
-    publishes slower). t after the newest sample: constant-velocity
+    Between two samples: linear interpolation of the position AND of the velocity (the velocity at the frame stamp, not the earlier sample's,
+    which lags by up to one sample interval). t after the newest sample: constant-velocity
     extrapolation from it, at most max_extrapolation s (else None: stale input). t before the oldest sample: None.
     Agents missing from either bracketing sample are dropped. Returns {id: (x, y, vx, vy)} or None."""
     if not samples or t < samples[0][0] - 1e-9:

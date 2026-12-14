@@ -22,7 +22,7 @@ import argparse, hashlib, json, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 CALIB_DEFAULT = os.path.normpath(os.path.join(HERE, '..', '..', 'src', 'bf_baselines', 'config', 'realbag_floor_calib.yaml'))
 SHA_FILE = os.path.join(HERE, 'gt.sha256')
-# manual appear windows per bag: GT topic -> file in the GT dir (flat names; originally intermediate_statistics/<exp>/...)
+# manual appear windows per bag: GT topic -> file in the GT dir
 MANUAL = {'occlusion': {'/human_pose_1': 'occlusion_obstacles.json'},
           'multi_2': {f'/human_pose_{i}': f'multi_2_obstacle_{i}_{n}.json' for i, n in ((1, 'hx'), (2, 'gy'), (3, 'zpy'))}}
 
@@ -68,7 +68,6 @@ def score(bag, trk, frame, manual=False, gt_dir=None, calib=CALIB_DEFAULT, sha=N
     gt_dir = gt_dir or gt_dir_default()
     win_files = MANUAL.get(bag, {}) if manual else {}
     check_gt(gt_dir, [f'{bag}_h.csv', f'{bag}_depth_rec_t.csv'] + sorted(win_files.values()), sha)
-    # ---- from here on the code of rb_score2.py (inputs by argument instead of fixed paths) ----
     GATE, TT, FX, CX = 1.0, 0.03, 605.3289184570312, 325.57720947265625
     RX = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float)
     c = yaml.safe_load(open(calib))[bag]; Rs = Rot.from_quat(c['q_static']).as_matrix() @ RX; ts = np.array(c['t_static'])

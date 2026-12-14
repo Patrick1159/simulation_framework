@@ -6,7 +6,7 @@ No VLM/learned component: labels are deterministic functions of the trajectories
 import math
 from dataclasses import dataclass, field, asdict
 from itertools import combinations
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import List, Optional, Sequence, Tuple
 
 import numpy as np
 

@@ -22,13 +22,13 @@ def test_removal_radius_is_exported_radius_plus_body_half_width():
     assert r == pytest.approx([R_PED + HW, 0.4, 0.4])
 
 
-def test_body_points_between_the_old_and_the_new_radius_are_removed_now():
-    # body surface points at 0.45 m from the GT centre (K: the actor is wider than r + 0.1 = 0.35)
+def test_body_points_beyond_the_disc_margin_are_removed():
+    # body surface points at 0.45 m from the GT centre (the actor is wider than r + 0.1 = 0.35)
     pts = ring((2.0, 0.0), 0.45)
     c = np.array([[2.0, 0.0]])
-    old = ss.inside_footprints(pts[:, :2], c, R_PED + 0.10)
-    new = ss.inside_footprints(pts[:, :2], c, R_PED + HW)
-    assert not old.any() and new.all()
+    narrow = ss.inside_footprints(pts[:, :2], c, R_PED + 0.10)
+    body = ss.inside_footprints(pts[:, :2], c, R_PED + HW)
+    assert not narrow.any() and body.all()
 
 
 def test_time_alignment_moves_the_centre_to_the_cloud_stamp():

@@ -3,7 +3,7 @@
 ROS-free (numpy, plus scipy only inside the connectivity check).  Shared by the scene node (spawn), arena_metrics (per-class clearance,
 detection), survivability (polygons) and the study scene generator.
 
-Schema of one `arena.clutter` entry (scenario-local coordinates, world = local + arena.offset, exactly as the old list form):
+Schema of one `arena.clutter` entry (scenario-local coordinates, world = local + arena.offset):
 
   list form (unchanged):   [cx, cy, sx, sy, h, yaw]                      -> a box, cls derived from h, occludes = (h >= 1.5)
   dict form:               {id, shape: box|cyl, x, y, yaw, sx, sy | r, h, cls: low|mid|tall|pole, occludes: bool,
@@ -133,8 +133,7 @@ def spawn_name(e: Dict) -> str:
 
 
 def entry_polygon(e: Dict, off=(0.0, 0.0)) -> np.ndarray:
-    """Footprint polygon (world frame = local + off). Box: vertex order (-sx/2,-sy/2), (sx/2,-sy/2), (sx/2,sy/2), (-sx/2,sy/2), rotated by yaw
-    (the order the old list-form code used, so existing scenes give identical arrays)."""
+    """Footprint polygon (world frame = local + off). Box: vertex order (-sx/2,-sy/2), (sx/2,-sy/2), (sx/2,sy/2), (-sx/2,sy/2), rotated by yaw."""
     cx, cy = e["x"] + off[0], e["y"] + off[1]
     if e["shape"] == "cyl":
         rr = e["r"] / math.cos(math.pi / CYL_SIDES)

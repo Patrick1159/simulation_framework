@@ -1,6 +1,5 @@
 """Static layer (scot_bench.static_layout), start clocks (harness arena_scene_node.StartClocks), and the scene-matrix functions of arena_metrics.
 ROS-free: arena_scene_node and arena_metrics import rospy / rosbag lazily."""
-import glob
 import importlib
 import math
 import os
@@ -8,7 +7,6 @@ import sys
 
 import numpy as np
 import pytest
-import yaml
 
 from scot_bench import static_layout as sl
 from scot_bench import survivability as sv

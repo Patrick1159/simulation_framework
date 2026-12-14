@@ -79,7 +79,7 @@ def test_flag_selects_builder(monkeypatch):
     ctx, _ = _ctx("M3", allow=False)
     with pytest.raises(sp.BuildFailed):
         sp.build_i4(ctx, "long", max_cand=3)
-    assert calls == []                                    # off: the old path (random straight / dwell fallback) is taken
+    assert calls == []                                    # off: the random straight / dwell fallback is taken
     ctx, _ = _ctx("M3", allow=True)
     with pytest.raises(sp.BuildFailed, match="sentinel"):
         sp.build_i4(ctx, "long", max_cand=3)

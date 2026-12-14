@@ -3,14 +3,14 @@
 # `arena_launch.sh job`): replays one real-robot bag through one arm, converts its tracks to the scorer format and scores them.
 #   --bag <name>          /bags/<name>.bag (REALBAG_DIR mounted at /bags); <name> is also the key of the GT files and of the static camera
 #                         pose (src/bf_baselines/config/realbag_floor_calib.yaml): multi_3_occlusion (dev bag), multi_2, occlusion, pure_transverse_1
-#   --rate <r>            rosbag play rate; default scot 0.04 (RATE of the old replay), baselines 0.25 (BF_RATE)
+#   --rate <r>            rosbag play rate; default scot 0.04, baselines 0.25
 # SCOT arm (scot_replay.sh; launch = the SCOT tree's realbag.launch with its defaults):
 #   --params <yaml>       rosparam load before the launch (node private params, e.g. segfirst_node: {v_min: 2}); repeatable, loaded in order
 #   --scot-arg K:=V        extra launch argument (EXTRA_LARGS); repeatable
 # Baseline arms (bf_replay.sh, one pass = one arm; launch = src/bf_baselines/launch/{dodt,fapp}_realbag.launch):
 #   --extra <yaml|none>   dodt/dodtl: the DODT override (BF_DODT_EXTRA), default config/dodt.yaml (dodt) or config/dodtl.yaml (dodtl);
-#                         fapp: the mot_mapping override (BF_MAP_EXTRA), default config/fapp_map.yaml. It REPLACES the default (as the
-#                         old BF_*_EXTRA replaced bf_extra_none.yaml): write a complete override; `none` = bf_extra_none.yaml (untuned base)
+#                         fapp: the mot_mapping override (BF_MAP_EXTRA), default config/fapp_map.yaml. It REPLACES the default:
+#                         write a complete override; `none` = bf_extra_none.yaml (untuned base)
 #   --pcgen-extra <yaml|none>  fapp: the point-cloud front-end override (BF_PCGEN_EXTRA), default config/fapp_pcgen.yaml
 #   --yolo-conf <c>       dodtl: YOLO ~conf_thresh (BF_YOLO_CONF; default = the launch's 0.65)
 #   --yolo-device cpu|cuda  dodtl: YOLO ~device (BF_YOLO_DEVICE; default = the launch's cpu)

@@ -14,7 +14,7 @@ Attribution for the SCOT-generated files (CC-BY-4.0): when you use or redistribu
 README for the citation).
 
 The HuNavSim and Luca meshes in this archive are modified: clothing textures contrast-enhanced and patterned, an emissive term added
-to every material (tools/build_skins.py --hc --brighten), and for the Luca models the root joint rotated and the joints that never move in the walking
+to every material (tools/build_skins.py), and for the Luca models the root joint rotated and the joints that never move in the walking
 animation removed (tools/dae_prune.py; vertex positions change by less than 1 mm).
 
 Not in this archive: the meshes of scot_man_blue, scot_man_green, scot_man_red, scot_man_green_s5, scot_man_red_s5 and the walking

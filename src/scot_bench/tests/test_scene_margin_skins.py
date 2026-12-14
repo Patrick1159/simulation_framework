@@ -49,7 +49,7 @@ def test_assign_skins_i2_rest_avoids_core_pair_with_final_pool():
 
 
 def test_assign_skins_placeholder_pool_unchanged():
-    raw = M.assign_skins(_raw("I2", 3, core=(100, 101)), POOL2, 1, "M1_I2_low_S1")      # 2-skin pool: the old draw, no empty remainder
+    raw = M.assign_skins(_raw("I2", 3, core=(100, 101)), POOL2, 1, "M1_I2_low_S1")      # 2-skin pool: no empty remainder
     assert len(raw["pedestrians"]) == 3 and all(p["skin"] in ("a", "b") for p in raw["pedestrians"])
 
 

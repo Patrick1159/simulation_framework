@@ -4,9 +4,9 @@
 Input   nonground cloud (camera frame, umap `static_cloud`), the adapter's published ObstacleArray (/planner/obstacles).
 Output  /scot/static_points: same frame and stamp, same points except those inside the footprint of any exported mode: a disc of radius
         r_i + `body_half_width_m` around the mode's centre. r_i = the obstacle's own radius ObstacleGMM.radius (an obstacle with
-        radius <= 0, an old publisher, gets `exclusion_radius_m`); body_half_width_m = 0.32 m = half of the lateral width of the walking actor
+        radius <= 0 gets `exclusion_radius_m`); body_half_width_m = 0.32 m = half of the lateral width of the walking actor
         skin, measured on the Arena actor skins (linear blend skinning of the skin DAE with the walk animation DAE, max over the gait cycle:
-        0.29-0.32 m over the eight skins measured; the old fixed 0.10 m margin was smaller than the body the disc does not cover).
+        0.29-0.32 m over the eight skins measured; a 0.10 m margin would be smaller than the part of the body the disc does not cover).
         Time alignment: every exported mode is a constant-velocity track published at `now` (poses at now + (k+1) dt); its centre is moved
         to the CLOUD's stamp (scot_static.mode_centers: x(t_cloud) = x(now) + v (t_cloud - now), backwards when the cloud is older than the
         message) before the footprint test, so the footprint sits where the exported pedestrian is when the depth image was taken.

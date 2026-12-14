@@ -17,7 +17,6 @@ CFG=${SCOT_ENV:-$(dirname "$H")/scot.env}
 . "$CFG"
 SF=${SF:?SF (scot.env)}; OVERLAY=${OVERLAY:?OVERLAY (scot.env)}; REALBAG_DIR=${REALBAG_DIR:?REALBAG_DIR (scot.env): the dir with <bag>.bag and gt/}
 LAUNCH=$SF/harness/arena/arena_launch.sh
-grep -q REALBAG_DIR "$LAUNCH" || { echo "$LAUNCH does not mount REALBAG_DIR at /bags yet (harness/realbag/README.md, 'Bag mount')" >&2; exit 2; }
 BAG=""; a=("$@"); for i in "${!a[@]}"; do [ "${a[$i]}" = --bag ] && BAG=${a[$((i + 1))]:-}; done
 [ -n "$BAG" ] || { echo "--bag <name> is required" >&2; exit 2; }
 [ -f "$REALBAG_DIR/$BAG.bag" ] || { echo "no bag $REALBAG_DIR/$BAG.bag" >&2; exit 2; }

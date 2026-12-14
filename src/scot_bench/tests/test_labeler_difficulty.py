@@ -5,7 +5,7 @@ import pytest
 
 from scot_bench.difficulty import association_difficulty, survivability, survivability_at
 from scot_bench.labeler import FovParams, find_crossing_events, label_run
-from scot_bench.scenario import make_crossing_scenario, mirror_pair
+from scot_bench.scenario import make_crossing_scenario
 from scot_bench.trajectory import build_trajectories, trajectories_to_gt
 
 FOV = FovParams(h_fov_deg=90.0, min_depth=0.3, max_depth=8.0)

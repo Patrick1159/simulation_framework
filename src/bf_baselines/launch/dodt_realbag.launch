@@ -4,7 +4,7 @@
        binaries of an existing overlay without rebuilding. out_prefix: <out_dir>/dodt -->
   <arg name="out_prefix" default="/tmp/bf_dodt"/>
   <!-- pose_topic = /bf_realbag/pose (floor-plane corrected mocap pose, scripts/pose_fix.py, started by the replay script);
-       dodt_extra = override yaml loaded after the base (dev-bag tuning; default no change) -->
+       dodt_extra = override yaml loaded after the base (default: the empty override) -->
   <arg name="dodt_extra" default="$(dirname)/../config/bf_extra_none.yaml"/>
   <arg name="pose_topic" default="/bf_realbag/pose"/>
   <rosparam file="$(dirname)/../config/detector_param_realbag.yaml" ns="/onboard_detector" />

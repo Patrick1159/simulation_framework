@@ -1,5 +1,4 @@
 """Scripted non-human agents (scene type I10): schema, trajectories, validator, occlusion rule, unchanged default serialisation."""
-import copy
 import glob
 import json
 import os
@@ -9,7 +8,7 @@ import pytest
 import yaml
 
 from scot_bench.labeler import FovParams, ped_visibility
-from scot_bench.scenario import (CAMERA_HEIGHT, ScenarioError, default_radius, load_scenario, make_crossing_scenario, scenario_from_dict)
+from scot_bench.scenario import CAMERA_HEIGHT, ScenarioError, default_radius, make_crossing_scenario, scenario_from_dict
 from scot_bench.trajectory import build_trajectories
 from scot_bench.validator import validate_scenario
 
@@ -139,7 +138,7 @@ def test_low_agent_does_not_occlude_ped_visibility():
     assert ped_visibility(*args, occluding_ids={1, 2})[1][1].all()
 
 
-def test_existing_scenes_serialise_without_new_keys():
+def test_pedestrian_serialisation_keys():
     paths = sorted(glob.glob(os.path.join(SCENES, "*.yaml"))) + [os.path.join(HERE, "..", "config", "example_crossing_A.yaml")]
     assert paths
     n = 0

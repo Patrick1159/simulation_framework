@@ -10,7 +10,7 @@
   <arg name="tracks_topic" default="/frontend/tracks"/>
   <arg name="csv_prefix" default=""/>
   <!-- Tuned DODT params (default): config/dodt_tuned.yaml on top of the Arena/upstream file, ground cut 0.30 m above
-       the floor. Old (upstream) behaviour: dodt_overrides:=$(find bf_baselines)/config/bf_extra_none.yaml ground_offset:=0.2 -->
+       the floor. The upstream parameters: dodt_overrides:=$(find bf_baselines)/config/bf_extra_none.yaml ground_offset:=0.2 -->
   <arg name="dodt_overrides" default="$(find bf_baselines)/config/dodt_tuned.yaml"/>
   <arg name="ground_offset" default="0.30"/>
   <rosparam file="$(find bf_baselines)/config/detector_param_arena.yaml" ns="/onboard_detector" />

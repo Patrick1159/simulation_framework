@@ -19,8 +19,8 @@
 #
 # Isolation: each container has its own network namespace (own ROS master 11311, Gazebo master 11345, pedsim, tf), own /tmp
 #   (xvfb-run -a picks :99 inside the container), own ~/.gazebo, own ROS_LOG_DIR (= run dir). The only shared files are on the mounts:
-#   /ws scenarios dir  -> the scenario json name carries the container hostname (arena_scot_run.sh; before: only scene+seed+PID, and PID 1.. is
-#                         the same in every container, so equal scene+seed collided),
+#   /ws scenarios dir  -> the scenario json name carries the container hostname (arena_scot_run.sh), so equal scene + seed in two
+#                         containers do not collide,
 #   /ws worlds         -> make_world_variant.py creates `scot_<world>__<preset>` atomically + idempotently,
 #   task_generator.yaml is NOT patched (the scenario is chosen through dynamic_reconfigure),  /scot_ws, SF tree: read only.
 # All runs of one queue use the SAME solver (it lives in the shared tree): never switch planners or check out another commit while a queue runs.
@@ -39,7 +39,7 @@ TAG=${1:?tag}; Q=${2:?queue file}; SLOTS=${SLOTS:-3}; [ "${FORMAL:-0}" = 1 ] && 
 RENDER=${RENDER:-$([ "${FORMAL:-0}" = 1 ] && echo cpu || echo gpu)}; export RENDER   # requested; the effective one per run is in <run>/render.txt
 STAGGER=${STAGGER:-20}   # [s] between launches (Gazebo + model loading peaks)
 # SLOT_CPUSETS="<cpus slot 0>;<cpus slot 1>;..." (env, optional): pin slot k's container to that cpu list (docker --cpuset-cpus, via CPUSET of
-#   arena_launch.sh); each run keeps its slot until it ends. Unset = no pinning (default). Example, i7-14650HX: P-core threads 0-15, E-cores 16-23.
+#   arena_launch.sh); each run keeps its slot until it ends. Unset = no pinning (default). Example for a CPU with P-core threads 0-15 and E-cores 16-23: SLOT_CPUSETS="0-7;8-15".
 IFS=';' read -r -a CPUSETS <<< "${SLOT_CPUSETS:-}"
 [ -n "${SLOT_CPUSETS:-}" ] && [ "${#CPUSETS[@]}" -lt "$SLOTS" ] && { echo "SLOT_CPUSETS has ${#CPUSETS[@]} sets < SLOTS=$SLOTS" >&2; exit 2; }
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
@@ -66,7 +66,7 @@ if [ "$POST" = queue ]; then   # the metrics follower in its own tmux window
   : > "$POSTLIST"; rm -f "$POSTLOG"
   tmux has-session -t "$TS" 2>/dev/null || tmux new-session -d -s "$TS" -n idle
   PW=$(tmux new-window -d -P -F '#{window_id}' -t "$TS:" -n "post-$TAG"); tmux set-option -t "$PW" remain-on-exit on
-  # the new tmux window does not inherit this shell's env: pass the tree/overlay/scripts overrides explicitly (else post_queue.sh uses the main tree)
+  # the new tmux window does not inherit this shell's env: pass the tree/overlay/scripts overrides explicitly (else post_queue.sh uses the values of scot.env)
   PENV=""; for v in SCOT_ENV SF OVERLAY POST_CPUSET POST_NICE TMUX_SESSION; do [ -n "${!v:-}" ] && PENV="$PENV $v=$(printf '%q' "${!v}")"; done
   tmux send-keys -t "$PW" "$PENV bash $HERE/post_queue.sh $TAG --follow $POSTLIST" C-m
   log "metrics follower started (window $PW, list $POSTLIST)"

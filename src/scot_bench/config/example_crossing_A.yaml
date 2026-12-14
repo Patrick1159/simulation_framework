@@ -1,7 +1,7 @@
 # Mirrored A/B crossing pair: produce B with scot_bench.scenario.mirror_pair (only `variant` differs).
 # Robot drives from (-1,-6) toward +y; the pedestrians meet near (0,0) at t=6 s (decision inside the window).
 scenario_id: cross_off0.6_A
-world: arena_empty            # placeholder world id
+world: arena_empty            # world id
 seed: 0
 duration: 16.0
 dt: 0.05

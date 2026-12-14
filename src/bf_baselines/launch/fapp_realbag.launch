@@ -5,7 +5,7 @@
        script on /bf_realbag/odom). Config files by path ($(dirname)). out_prefix: <out_dir>/fapp -->
   <arg name="out_prefix" default="/tmp/bf_fapp"/>
   <!-- camera pose and odom = floor-plane corrected mocap pose (scripts/pose_fix.py: /bf_realbag/pose, /bf_realbag/odom);
-       pcgen_extra / map_extra = override yamls loaded after the base (dev-bag tuning; default no change) -->
+       pcgen_extra / map_extra = override yamls loaded after the base (default: the empty override) -->
   <arg name="pose_topic" default="/bf_realbag/pose"/>
   <arg name="pcgen_extra" default="$(dirname)/../config/bf_extra_none.yaml"/>
   <arg name="map_extra" default="$(dirname)/../config/bf_extra_none.yaml"/>

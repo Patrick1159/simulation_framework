@@ -51,7 +51,7 @@ def mode_centers(obstacle_modes, t_msg, t_points, dt):
 
 def exclusion_radii(obstacle_radii, fallback, margin=0.1):
     """Per-obstacle exclusion radius [m] = r_i + margin (the margin covers voxel quantisation and centre error). An obstacle whose
-    own radius is unknown (r_i <= 0 or not finite: old publishers, ObstacleGMM.radius = 0) gets `fallback` (the old fixed
+    own radius is unknown (r_i <= 0 or not finite, ObstacleGMM.radius = 0) gets `fallback` (the
     planner obstacle_radius + margin). Returns an (m,) array."""
     r = np.asarray(list(obstacle_radii), dtype=float).reshape(-1)
     ok = np.isfinite(r) & (r > 0.0)

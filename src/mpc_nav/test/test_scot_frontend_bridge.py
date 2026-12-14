@@ -57,7 +57,7 @@ def test_empty_input_gives_empty_output():
 
 
 def test_late_message_is_forwarded_and_predicted_to_now():
-    """Latency 0.6 s (> the old hold_s 0.25 s): the tracks are not dropped, they are predicted to the output time."""
+    """Latency 0.6 s: the tracks are not dropped, they are predicted to the output time."""
     h = b.TrackHold(coast_s=1.0)
     assert h.on_details(10.0, [fields(t_stamp=10.0)], 10.6)
     out = h.heartbeat(10.6)                             # message arrives 0.6 s after its stamp
@@ -148,8 +148,8 @@ def test_output_sorted_by_id_and_input_not_mutated():
 
 
 def test_funnel_scenario_no_empty_heartbeat_while_tracks_exist():
-    """Calibration-funnel failure mode: details at 0.5 s latency, depth frames every 33 ms. Old rule: empty heartbeats for frames without a
-    message within 0.25 s. New rule: once a message was held, no output is empty until the coast limit."""
+    """Calibration-funnel failure mode: details at 0.5 s latency, depth frames every 33 ms. Once a message was held, no output is
+    empty until the coast limit."""
     h = b.TrackHold(coast_s=1.0)
     empties, t = 0, 0.0
     arrivals = {k: 0.5 + 0.2 * k for k in range(10)}     # message k describes stamp 0.2 k and arrives 0.5 s later
@@ -198,7 +198,7 @@ def test_newer_message_resets_t_recv():
     h.on_details(10.0, [fields(t_stamp=10.0)], 10.5)
     assert len(h.tracks_at(11.4)) == 1                  # held 0.9 s
     assert h.on_details(10.1, [fields(t_stamp=10.1)], 11.4)
-    assert len(h.tracks_at(12.3)) == 1                  # held 0.9 s from the new receipt (would be 1.8 s from the old one)
+    assert len(h.tracks_at(12.3)) == 1                  # held 0.9 s from the latest receipt
     assert h.tracks_at(12.5) == []
     # a rejected older message does not reset t_recv
     h3 = b.TrackHold(coast_s=1.0)

@@ -89,7 +89,6 @@ def analyse(path, foot=None):
     """-> result dict (see the module docstring); raises KeyError if a foot joint is missing."""
     text = open(path).read()
     nodes, anims, up = parse(text)
-    by_name = {v["name"]: k for k, v in nodes.items() if v["parent"] is not None or True}
     feet = foot or (["Foot.L", "Foot.R"] if re.search(r'name="Foot\.L"', text) else ["LeftFoot", "RightFoot"])
     ids = []
     for f in feet:

@@ -299,7 +299,7 @@ def test_topk_nearest_is_deterministic_on_ties():
 
 
 def test_risk_near_low_existence_mode_outranks_far_certain_pedestrians():
-    # The Part B key (q / p, q = min_k d_k / (v_max t_k + r_sum)) would have ranked the ghost
+    # A distance / probability key (q / p, q = min_k d_k / (v_max t_k + r_sum)) ranks the ghost
     # 0.21 / 0.1 = 2.1 behind the certain pedestrians at q = 0.84 -> 0.84.  The risk key must not.
     ghost = spec_at(2.0, 0, existence=0.1, tid=1)
     far_sure = [spec_at(8.0, 0.5 * i, existence=1.0, tid=10 + i) for i in range(3)]

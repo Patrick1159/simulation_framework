@@ -2,8 +2,7 @@
 
 A frame is a dict(t, gt_ids, gt_xy (G,2), trk_ids, trk_xy (T,2)). Matching: Euclidean distance
 with a hard threshold; previous correspondences that still hold are kept first (CLEAR-MOT), the
-rest are matched by Hungarian. One implementation (this module; every recorded run used it,
-`backend: own`, the image has no motmetrics); the per-frame correspondence is used downstream.
+rest are matched by Hungarian. One implementation (this module); the per-frame correspondence is used downstream.
 """
 from typing import List
 

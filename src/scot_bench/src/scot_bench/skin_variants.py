@@ -6,7 +6,7 @@ this is a complete appearance dose knob (mesh/skeleton/animation bytes stay unto
 numbers inside the matched <diffuse><color> elements are rewritten).
 
 Colour assumptions: COLLADA colour values are treated as sRGB in [0,1] (this is what Gazebo/OGRE
-renders without gamma conversion; verify on rendered frames). Channels outside [0,1] (the stock
+renders without gamma conversion). Channels outside [0,1] (the stock
 jeans material has 1.5) are clipped to [0,1] before computing delta E, assuming the renderer
 clamps; the table records whether the base colour was clipped. Delta E is CIE76 or CIEDE2000
 (default), D65 white. Parsing is regex-based on purpose (no XML entity expansion).
@@ -19,7 +19,7 @@ import csv
 import math
 import os
 import re
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence
 
 import numpy as np
 

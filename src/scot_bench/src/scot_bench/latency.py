@@ -56,7 +56,7 @@ def _det_hit(det, gt, pid, f, tol):
 
 def motion_onsets(gt, floor=MOVE_SPEED_FLOOR, half_window=0.1):
     """pid -> first GT time at which the speed from position differences (central, +-half_window s) exceeds ``floor``
-    (the velocity columns of old gt.csv files were the PLANNED velocity, also while the pedestrian stood still); None if it never moves.
+    (not the velocity columns: see io_csv); None if it never moves.
     A pedestrian already moving at the first GT sample has its first sample time as onset (the true onset lies before the recording)."""
     from .io_csv import gt_speed_from_positions
     out = {}

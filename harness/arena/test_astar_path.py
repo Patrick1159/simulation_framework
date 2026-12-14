@@ -1,5 +1,4 @@
 """ROS-free tests of arena_astar_path.py on a synthetic 10 x 6 m map (0.05 m): python3 -m pytest -q test_astar_path.py"""
-import math
 import os
 import sys
 

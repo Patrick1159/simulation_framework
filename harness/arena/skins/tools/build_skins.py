@@ -1,22 +1,23 @@
 #!/usr/bin/env python3
-"""build_skins.py: skins_src.yaml (+ the downloaded mesh sources) -> entity dirs, skin_table.yaml, LICENSES_ASSETS.md, and the OUTSIDE-GIT asset tree.
+"""build_skins.py: skins_src.yaml (+ the downloaded mesh sources) -> entity dirs, skin_table.yaml, LICENSES_ASSETS.md, and the asset tree outside git.
 
-  python3 -I tools/build_skins.py --incoming DIR_WITH_MESH_SOURCES --man DIR_WITH_SKIN_man_DAEs --assets-out OUT_DIR
+  python3 -I tools/build_skins.py --incoming DIR_WITH_MESH_SOURCES --man DIR_WITH_ACTOR_MESHES --assets-out OUT_DIR
 Writes (all deterministic, idempotent):
   <skins>/<entity>/sdf/<entity>.sdf, yaml/<entity>.yaml   git: small; actor + PedsimGazeboActorPlugin, skin = model://<entity>/meshes/<dae>
-  <skins>/skin_table.yaml                                  the table the study generator takes as input (id, base mesh, colour, licence, similar partners, gait)
+  <skins>/skin_table.yaml                                  per skin: id, base mesh, colour, licence, recolour partners, gait, rendered height (arena_prepare.py reads the height)
   <skins>/LICENSES_ASSETS.md                               per asset: source, licence, attribution
   <assets-out>/models/<entity>/{model.config,meshes/*}     not in git: the tree SKINS_DIR points to (see install_skins.sh)
+  <assets-out>/HC_TEXTURES.json                            record of the generated clothing textures and of the emissive level
   <assets-out>/MANIFEST.md5                                md5 of every file (checked by install_skins.sh --verify)
---hc: high-contrast clothing textures. The normal build runs first, then every pool skin's clothing texture is replaced in the asset tree
-(flat man_* / actor1: generated sweater + jeans PNG injected into the DAE; HuNav / Luca: atlas contrast-enhanced and overpatterned, tools/make_hc_textures.py). Meshes, skeletons, animations, SDFs
-and gait numbers are untouched. In --hc mode the git files of the live set (entity SDFs, LICENSES_ASSETS.md, skin_table.yaml) are NOT rewritten: the table goes to skin_table_hc.yaml, and the one new
-entity (scot_actor1hc, the textured copy of the Arena built-in actor1) is added. man_red / man_green_s5 / man_red_s5 are not part of the pool and stay flat (not updated).
---hc --brighten E: additionally gives every pedestrian material an emissive term E x base colour (brighten_dae; set_color_term inserts the <emission>/<ambient> element where
-an effect has none); table goes to skin_table_hc2.yaml, HC_TEXTURES.json records E. --heights-from / --heights-rig fill rendered_lit.height_m / foot_z_m of the table (flat probe values, or the rig's measured walk heights).
-Self-animated skins (Luca) are then pruned: joints that never move in the animation are merged into their nearest moving ancestor (tools/dae_prune.py, vertex change < 1 mm);
-Gazebo creates a link, a collision and visuals per joint when it loads an actor, so the scene loads faster.
-Gait parameters: animation_factor = 1/stance_u (tools/dae_gait.py); model_height from skins_src.yaml or computed; recolour partners by scot_bench.skin_variants.
+Steps for every skin of skins_src.yaml:
+  1. copy the mesh and its textures (Luca skins: root joint rotated, see P_ROOT); recolour partners get the hue-rotated sweater and jeans colours (scot_bench.skin_variants).
+  2. pool skins get high-contrast ("hc") clothing textures (tools/make_hc_textures.py): the flat-coloured man_* skins and actor1 a generated sweater + jeans PNG injected
+     into the DAE, the HuNav / Luca skins a contrast-enhanced and patterned atlas. The Arena built-in actor1 is not edited: its textured copy is the entity scot_actor1hc,
+     which takes actor1's place in the pool. The skins outside the pool (man_red, man_green_s5, man_red_s5) keep their flat colours.
+  3. every material of every skin DAE gets an emissive term of `emissive_level` (skins_src.yaml) x its base colour (brighten_dae).
+  4. self-animated skins (Luca) are pruned: joints that never move in the animation are merged into their nearest moving ancestor (tools/dae_prune.py, vertex change < 1 mm);
+     Gazebo creates a link, a collision and visuals per joint when it loads an actor, so the scene loads faster.
+Gait parameters: animation_factor = 1/stance_u (tools/dae_gait.py); model_height from skins_src.yaml or computed.
 """
 import argparse
 import hashlib
@@ -135,8 +136,8 @@ def set_ambient(text, effect_id, rgb):
 def brighten_dae(text, level):
     """pedestrian brightening: give every material of one skin DAE an EMISSIVE term of `level` x its base colour (base colour = the diffuse colour of a coloured effect, white for a
     textured one). In the Gazebo / Ogre fixed-function render the emissive colour enters the vertex light that the texture (or the colour) then multiplies, so it is a pure gain on the stock light
-    (probe: textured clothing renders with light factor ~0.28 = ambient 0.4 x default ambient 0.4 + diffuse 0.5 x sun; relative colour and texture contrast are kept, no pixel can exceed its
-    texel because the factor stays below 1). Ambient colours must stay <= 1: with an ambient > 1 the textured clothing rendered black (probe). Diffuse, specular, geometry and the world lighting are
+    (textured clothing renders with light factor ~0.28 = ambient 0.4 x default ambient 0.4 + diffuse 0.5 x sun; relative colour and texture contrast are kept, no pixel can exceed its
+    texel because the factor stays below 1). Ambient colours must stay <= 1: with an ambient > 1 the textured clothing renders black. Diffuse, specular, geometry and the world lighting are
     untouched. Returns (text, n_effects_changed)."""
     n = 0
     for eid in [m.group(1) for m in re.finditer(r'<effect\b[^>]*\bid="([^"]+)"', text)]:
@@ -224,18 +225,14 @@ def hc_atlas(sid, md, dae, tex, log):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--incoming", required=True)
-    ap.add_argument("--man", required=True)
+    ap.add_argument("--incoming", required=True, help="dir with the downloaded mesh sources (the `src` paths of skins_src.yaml)")
+    ap.add_argument("--man", required=True, help="dir with the gazebo_models actor meshes (`man:` sources) and the Gazebo media moonwalk.dae")
     ap.add_argument("--assets-out", required=True)
     ap.add_argument("--src", default=os.path.join(SKINS, "skins_src.yaml"))
-    ap.add_argument("--measured", default=None, help="probe_skins.json of tools/skin_probe.py: its rendered torso/legs colours, luma, z extent and pose error go into the table (rendered_lit)")
-    ap.add_argument("--brighten", type=float, default=None, help="with --hc: emissive level (fraction of the base colour) added to every pedestrian material (brighten_dae); the table goes to skin_table_hc2.yaml")
-    ap.add_argument("--heights-from", default=None, help="table (skin_table.yaml / skin_table_hc_live.yaml) whose rendered_lit height_m / foot_z_m are copied into the new table (actor1hc takes arena_actor1's)")
-    ap.add_argument("--heights-rig", default=None, help="rig.json of tools/corner_rig.py: measured walking height (median z_max of the silhouette) overrides the copied height_m")
-    ap.add_argument("--hc", action="store_true", help="high-contrast clothing textures (see docstring); writes skin_table_hc.yaml instead of skin_table.yaml and no other git files")
     a = ap.parse_args()
     hclog = {}
     src = yaml.safe_load(open(a.src))
+    level = float(src["emissive_level"])
     out = os.path.abspath(a.assets_out)
 
     def srcpath(s):
@@ -248,6 +245,15 @@ def main():
         open(os.path.join(d, "model.sdf"), "w").write('<?xml version="1.0"?>\n<sdf version="1.6"><model name="%s"/></sdf>\n' % name)
         return os.path.join(d, "meshes")
 
+    def entity_files(ent, sdf_text):
+        sd = os.path.join(SKINS, ent)
+        os.makedirs(os.path.join(sd, "sdf"), exist_ok=True); os.makedirs(os.path.join(sd, "yaml"), exist_ok=True)
+        open(os.path.join(sd, "sdf", ent + ".sdf"), "w").write(sdf_text)
+        open(os.path.join(sd, "yaml", ent + ".yaml"), "w").write(ACTOR_YAML)
+
+    def rendered(s):
+        return {"note": "measured on rendered images under the lit preset: height_m = top of the silhouette, foot_z_m = its lowest point", "height_m": s["rendered_height_m"], "foot_z_m": src["rendered_foot_z_m"]}
+
     # shared walking animations
     anim_stats = {}
     for key, c in src["common"].items():
@@ -257,24 +263,21 @@ def main():
         anim_stats[key] = dae_gait.analyse(os.path.join(md, c["name"]))
     table, byid = [], {}
     for s in src["skins"]:
-        row = {"skin_id": "arena_" + s["entity"] if not s.get("builtin") else "arena_" + s["entity"], "id": s["id"], "entity": s["entity"], "pool": bool(s["pool"]),
+        row = {"skin_id": "arena_" + s["entity"], "id": s["id"], "entity": s["entity"], "pool": bool(s["pool"]),
                "source": s["source"], "licence": s["licence"], "attribution": s.get("attribution", ""), "similar": []}
         if s.get("builtin"):
-            row.update({"base_mesh": s["base"], "recolour_of": None, "animation_factor": s["animation_factor"], "model_height": s["model_height"],
-                        "installed_by": "Arena checkout (entities/obstacles/dynamic/actor1)", "colour": {"note": "dark default Gazebo skin (crop luma 38-40 under lit, README)"}})
+            # the Arena entity itself (not in the pool) and its textured copy: same mesh (moonwalk.dae of the Gazebo media), same gait numbers, own entity
+            row.update({"pool": False, "base_mesh": s["base"], "recolour_of": None, "animation_factor": s["animation_factor"], "model_height": s["model_height"],
+                        "installed_by": "Arena checkout (entities/obstacles/dynamic/actor1)", "colour": {"note": "dark default Gazebo skin (crop luma 38-40 under the lit preset)"}})
             table.append(row); byid[s["id"]] = row
-            if a.hc:   # textured copy of the Arena built-in actor1: same mesh (moonwalk.dae of the Gazebo media), same gait numbers, own entity (the Arena entity dir is not touched)
-                ent = "scot_actor1hc"
-                md = mkmodel(ent, "actor1 (Gazebo moonwalk.dae) with high-contrast clothing textures (SCOT pedestrian skin)")
-                shutil.copyfile(os.path.join(a.man, "moonwalk.dae"), os.path.join(md, "moonwalk.dae"))
-                hc_flat("actor1", md, "moonwalk.dae", hclog)
-                sd = os.path.join(SKINS, ent)
-                os.makedirs(os.path.join(sd, "sdf"), exist_ok=True); os.makedirs(os.path.join(sd, "yaml"), exist_ok=True)
-                sdf_hc = SDF.format(entity=ent, skin="moonwalk.dae", animmodel="X", anim="Y", factor=s["animation_factor"], height=s["model_height"]).replace("model://X/meshes/Y", "walk.dae")
-                open(os.path.join(sd, "sdf", ent + ".sdf"), "w").write(sdf_hc)
-                open(os.path.join(sd, "yaml", ent + ".yaml"), "w").write(ACTOR_YAML)
-                row_hc = dict(row, skin_id="arena_" + ent, id="actor1_hc", entity=ent, installed_by="build_skins.py --hc", base_mesh="moonwalk.dae", hc_replaces="arena_actor1")
-                table.append(row_hc); byid["actor1_hc"] = row_hc
+            ent = "scot_actor1hc"
+            md = mkmodel(ent, "actor1 (Gazebo moonwalk.dae) with high-contrast clothing textures (SCOT pedestrian skin)")
+            shutil.copyfile(os.path.join(a.man, "moonwalk.dae"), os.path.join(md, "moonwalk.dae"))
+            hc_flat("actor1", md, "moonwalk.dae", hclog)
+            entity_files(ent, SDF.format(entity=ent, skin="moonwalk.dae", animmodel="X", anim="Y", factor=s["animation_factor"], height=s["model_height"]).replace("model://X/meshes/Y", "walk.dae"))
+            row_hc = dict(row, skin_id="arena_" + ent, id="actor1_hc", entity=ent, pool=bool(s["pool"]), installed_by="build_skins.py", base_mesh="moonwalk.dae", hc_replaces="arena_actor1")
+            row["rendered_lit"] = rendered(s); row_hc["rendered_lit"] = rendered(s)
+            table.append(row_hc); byid["actor1_hc"] = row_hc
             continue
         ent = s["entity"]
         if "recolour_of" in s:
@@ -290,18 +293,16 @@ def main():
                     tg = tg["sweater"] if "sweater" in m["name"] else tg["jeans"]
                 new = sv.find_variant(base_rgb, tg, "de2000", "auto")
                 new_text = sv.set_diffuse(new_text, m["effect_id"], new)
-                new_text = set_ambient(new_text, m["effect_id"], new)   # the stock DAEs carry ambient == diffuse; the renderer uses both (probe p3: diffuse-only recolour rendered at CIEDE2000 0.04-0.7)
+                new_text = set_ambient(new_text, m["effect_id"], new)   # the stock DAEs carry ambient == diffuse and the renderer uses both: a diffuse-only recolour is almost invisible
                 de = sv.delta_e2000(sv.srgb_to_lab(base_rgb), sv.srgb_to_lab(new))
                 cols[m["name"]] = {"hex": hexc(new), "base_hex": hexc(base_rgb), "dE2000_file": round(float(de), 3)}
             fname = os.path.basename(bs["src"]); fname = fname.replace(".dae", "_s5.dae")
-            md = mkmodel(ent, "recolour of %s (sweater and jeans, rendered CIEDE2000 ~%.1f)" % (bs["id"], s.get("rendered_target_dE", 5.0)))
+            md = mkmodel(ent, "recolour of %s (sweater and jeans, rendered CIEDE2000 ~%.1f)" % (bs["id"], s["rendered_target_dE"]))
             open(os.path.join(md, fname), "w").write(new_text)
             gait = dict(b["_gait"]); anim = bs["anim"]
-            row.update({"base_mesh": fname, "recolour_of": s["recolour_of"], "colour": cols, "target_dE2000": s.get("rendered_target_dE", s["target_dE"] if not isinstance(s["target_dE"], dict) else 5.0), "file_target_dE2000": s["target_dE"], "calibration": bool(s.get("cal"))})
-            if not s.get("cal"):
-              b["similar"].append({"id": s["id"], "skin_id": row["skin_id"], "target_dE2000_rendered": s.get("rendered_target_dE", s["target_dE"]), "dE2000_file_per_material": {k: v["dE2000_file"] for k, v in cols.items()}})
-            if not s.get("cal"):
-              row["similar"].append({"id": b["id"], "skin_id": b["skin_id"], "target_dE2000_rendered": s.get("rendered_target_dE", s["target_dE"])})
+            row.update({"base_mesh": fname, "recolour_of": s["recolour_of"], "colour": cols, "target_dE2000": s["rendered_target_dE"], "file_target_dE2000": s["target_dE"]})
+            b["similar"].append({"id": s["id"], "skin_id": row["skin_id"], "target_dE2000_rendered": s["rendered_target_dE"], "dE2000_file_per_material": {k: v["dE2000_file"] for k, v in cols.items()}})
+            row["similar"].append({"id": b["id"], "skin_id": b["skin_id"], "target_dE2000_rendered": s["rendered_target_dE"]})
             skin_file, animkey = fname, anim
         else:
             sp = srcpath(s["src"])
@@ -315,19 +316,15 @@ def main():
             for pn in png_names(text):
                 shutil.copyfile(os.path.join(os.path.dirname(sp), pn), os.path.join(md, pn))
             skin_file, animkey = fname, s["anim"]
-            if a.hc and s["pool"]:
+            if s["pool"]:
                 row["hc"] = True
                 if s["id"] in hc.FLAT:
                     hc_flat(s["id"], md, fname, hclog)
                 else:
                     hc_atlas(s["id"], md, fname, s["clothing_texture"], hclog)
-            if animkey == "self":
-                gait = dae_gait.analyse(sp)
-            else:
-                gait = dict(anim_stats[animkey])
-                # hips height of the skin's own rest pose is irrelevant: the walk animation defines the skeleton motion
+            gait = dae_gait.analyse(sp) if animkey == "self" else dict(anim_stats[animkey])
             row.update({"base_mesh": fname, "recolour_of": None})
-            if a.hc and s["id"] in hc.FLAT:
+            if s["pool"] and s["id"] in hc.FLAT:
                 row["colour"] = {"hc_texture": hclog[s["id"]]["textures"], "note": "generated high-contrast sweater + jeans texture (tools/make_hc_textures.py)"}
             elif "clothing_texture" in s:
                 row["colour"] = {"clothing_texture_mean": {"hex": hexc(mean_png(os.path.join(md, s["clothing_texture"]))), "note": "mean of the opaque pixels of %s (nominal, not rendered)" % s["clothing_texture"]}}
@@ -348,66 +345,33 @@ def main():
                              "ideal_animation_factor": round(gait["ideal_animation_factor"], 3)}})
         animmodel = ent if animkey == "self" else "scot_anim_" + animkey
         animfile = skin_file if animkey == "self" else src["common"][animkey]["name"]
-        sd = os.path.join(SKINS, ent)
-        if not a.hc:
-            os.makedirs(os.path.join(sd, "sdf"), exist_ok=True); os.makedirs(os.path.join(sd, "yaml"), exist_ok=True)
-        if not a.hc:   # --hc leaves the git files of the live set alone (they are identical: same meshes, same gait)
-            open(os.path.join(sd, "sdf", ent + ".sdf"), "w").write(SDF.format(entity=ent, skin=skin_file, animmodel=animmodel, anim=animfile, factor=factor, height=height))
-            open(os.path.join(sd, "yaml", ent + ".yaml"), "w").write(ACTOR_YAML)
+        entity_files(ent, SDF.format(entity=ent, skin=skin_file, animmodel=animmodel, anim=animfile, factor=factor, height=height))
+        row["rendered_lit"] = rendered(s)
         table.append(row); byid[s["id"]] = row
-    meas = json.load(open(a.measured)) if a.measured else {"skins": {}}
     for r in table:
         r.pop("_gait", None)
-        m = meas["skins"].get(r["id"])
-        if m and m.get("static"):
-            st, wk = m["static"], m.get("walk") or {}
-            r["rendered_lit"] = {"note": "map_empty, lighting lit, GPU-less xvfb render, camera 3.5 m, standing facing the camera; probe %s" % os.path.basename(os.path.dirname(os.path.abspath(a.measured))),
-                                 "torso_rgb": st.get("torso_rgb"), "legs_rgb": st.get("legs_rgb"), "luma_silhouette": round(st["luma_fg"], 1) if st.get("luma_fg") is not None else None,
-                                 "height_m": round(st["z_max_m"], 2) if st.get("z_max_m") is not None else None, "foot_z_m": round(st["z_min_m"], 3) if st.get("z_min_m") is not None else None,
-                                 "pose_err_rmse_m": round(m["pose_err_m"]["rmse"], 3) if m.get("pose_err_m") else None}
-    bright = None
-    if a.brighten is not None:
-        if not a.hc:
-            raise SystemExit("--brighten needs --hc")
-        bright = {"emissive_level": a.brighten, "dae": {}}
-        for root, _, files in sorted(os.walk(os.path.join(out, "models"))):
-            if os.path.basename(os.path.dirname(root)) == "models" or os.path.basename(root) != "meshes":
-                continue
-            ent_ = os.path.basename(os.path.dirname(root))
-            if ent_.startswith("scot_anim_"):
-                continue          # animation-only DAEs carry no rendered material
-            for f in sorted(files):
-                if f.endswith(".dae"):
-                    pth = os.path.join(root, f)
-                    t_, n_ = brighten_dae(open(pth).read(), a.brighten)
-                    open(pth, "w").write(t_)
-                    bright["dae"]["%s/%s" % (ent_, f)] = n_
+    bright = {"emissive_level": level, "dae": {}}
+    for root, _, files in sorted(os.walk(os.path.join(out, "models"))):
+        if os.path.basename(os.path.dirname(root)) == "models" or os.path.basename(root) != "meshes":
+            continue
+        ent_ = os.path.basename(os.path.dirname(root))
+        if ent_.startswith("scot_anim_"):
+            continue          # animation-only DAEs carry no rendered material
+        for f in sorted(files):
+            if f.endswith(".dae"):
+                pth = os.path.join(root, f)
+                t_, n_ = brighten_dae(open(pth).read(), level)
+                open(pth, "w").write(t_)
+                bright["dae"]["%s/%s" % (ent_, f)] = n_
     for s in src["skins"]:   # last mesh step: a self-animated skin loses the joints its animation never moves (dae_prune.py)
         if s.get("anim") == "self":
             pth = os.path.join(out, "models", s["entity"], "meshes", os.path.basename(s["src"]))
             if not dae_prune.run(pth, pth):
                 raise SystemExit("dae_prune: %s differs from the unpruned mesh by more than %g m" % (pth, dae_prune.MAX_DEV))
-    if a.heights_from or a.heights_rig:
-        src_t = {r["skin_id"]: r for r in yaml.safe_load(open(a.heights_from))["skins"]} if a.heights_from else {}
-        rig = json.load(open(a.heights_rig))["skins"] if a.heights_rig else {}
-        for r in table:
-            src_row = src_t.get("arena_actor1" if r["id"] == "actor1_hc" else r["skin_id"])
-            rl = dict((src_row or {}).get("rendered_lit") or {})
-            h, fz = rl.get("height_m"), rl.get("foot_z_m")
-            how = "copied from %s (%s), flat-asset standing probe" % (os.path.basename(a.heights_from), "arena_actor1" if r["id"] == "actor1_hc" else r["skin_id"]) if a.heights_from else ""
-            rm = rig.get("actor1_hc" if r["id"] == "actor1_hc" else r["skin_id"].replace("arena_scot_", "")) or rig.get(r["skin_id"]) or rig.get(r["id"])
-            if rm and rm.get("height_m_walk"):
-                h = round(rm["height_m_walk"]["median_zmax"], 2)
-                how = "measured, tools/corner_rig.py walking median z_max (%d frames); foot_z_m copied" % rm["height_m_walk"]["n"]
-            if h is not None:
-                r["rendered_lit"] = {"note": "height_m/foot_z_m: " + how + ". Colour fields not re-measured.", "height_m": h, "foot_z_m": fz}
-    if a.hc:
-        for r in table:                      # the textured copy replaces arena_actor1 in the pool (same slot, so the draw_skins permutation is unchanged)
-            if r["id"] == "actor1":
-                r["pool"] = False
-        json.dump({"generator": "tools/make_hc_textures.py", "generator_md5": md5(os.path.join(HERE, "make_hc_textures.py")), "skins": hclog,
-                   "not_updated": ["man_red", "man_green_s5", "man_red_s5"], "brighten": bright, "licence": "self-made (numpy / PIL generator); the HuNav / Luca atlases only contribute shading detail"},
-                  open(os.path.join(out, "HC_TEXTURES.json"), "w"), indent=1)
+    json.dump({"generator": "tools/make_hc_textures.py", "generator_md5": md5(os.path.join(HERE, "make_hc_textures.py")), "skins": hclog,
+               "not_updated": [r["id"] for r in table if not r["pool"] and r["id"] != "actor1"], "brighten": bright,
+               "licence": "self-made (numpy / PIL generator); the HuNav / Luca atlases only contribute shading detail"},
+              open(os.path.join(out, "HC_TEXTURES.json"), "w"), indent=1)
     # manifest of the asset tree
     lines = []
     for root, _, files in sorted(os.walk(out)):
@@ -417,25 +381,19 @@ def main():
             p = os.path.join(root, f)
             lines.append("%s  %s" % (md5(p), os.path.relpath(p, out)))
     open(os.path.join(out, "MANIFEST.md5"), "w").write("\n".join(lines) + "\n")
-    tbl = {"note": "generated by tools/build_skins.py from skins_src.yaml; skin_id is what a scene yaml pedestrian `skin:` holds; pool=true skins are the study pool; `similar` lists the recolour partners (same mesh, CIEDE2000 ~5 on sweater and jeans)",
+    tbl = {"note": "generated by tools/build_skins.py from skins_src.yaml; skin_id is what a scene yaml pedestrian `skin:` holds; pool=true skins are the study pool "
+                   "(hc: true = high-contrast clothing texture; arena_scot_actor1hc is the textured copy of arena_actor1); `similar` lists the recolour partners "
+                   "(same mesh, CIEDE2000 ~5 on sweater and jeans); every pedestrian material carries an emissive term of %g x its base colour" % level,
            "pool": [r["skin_id"] for r in table if r["pool"]], "similar_pairs": [[r["skin_id"], r["similar"][0]["skin_id"]] for r in table if r["recolour_of"] is None and r["similar"]],
            "skins": table}
-    if a.hc:
-        tbl["note"] = "HC variant: " + tbl["note"] + "; arena_actor1 is replaced in the pool by arena_scot_actor1hc"
-        tname = "skin_table_hc2.yaml" if bright else "skin_table_hc.yaml"
-        if bright:
-            tbl["note"] += "; hc2: emissive level %g x base colour on every pedestrian material (build_skins.py --hc --brighten)" % a.brighten
-        yaml.safe_dump(tbl, open(os.path.join(SKINS, tname), "w"), sort_keys=False, width=200)
-        print("built %d skins (hc%s); assets in %s; table %s; hc log %s" % (len(table), ", brighten %g" % a.brighten if bright else "", out, tname, sorted(hclog)))
-        return
     yaml.safe_dump(tbl, open(os.path.join(SKINS, "skin_table.yaml"), "w"), sort_keys=False, width=200)
     with open(os.path.join(SKINS, "LICENSES_ASSETS.md"), "w") as f:
-        f.write("# Pedestrian skin assets: source and licence (generated by tools/build_skins.py from skins_src.yaml)\n\nMesh data is not in git (it sits in SKINS_DIR of harness/scot.env, with MANIFEST.md5). This table travels with the released scene set.\n\n")
+        f.write("# Pedestrian skin assets: source and licence (generated by tools/build_skins.py from skins_src.yaml)\n\nMesh data is not in git (it sits in SKINS_DIR of harness/scot.env, with MANIFEST.md5). The archive that harness/fetch_assets.sh downloads carries its own LICENSES.md (skins/archive/).\n\n")
         f.write("| skin id | base mesh | source | licence | attribution |\n|---|---|---|---|---|\n")
         for r in table:
             f.write("| %s | %s | %s | %s | %s |\n" % (r["skin_id"], r["base_mesh"], r["source"], r["licence"], r["attribution"] or "-"))
-        f.write("\nCC-BY-4.0 rows (Luca) need the attribution line in the paper's acknowledgements or supplementary. MakeHuman provenance of the HuNavSim meshes: the repository PDF states they were exported from MakeHuman; the licence of such exports is NOT verified here (unverified: MakeHuman documents its exports with system assets as CC0).\n")
-    print("built %d skins; assets in %s; table %s" % (len(table), out, os.path.join(SKINS, "skin_table.yaml")))
+        f.write("\nCC-BY-4.0 rows (Luca): the attribution column is the credit line to give. HuNavSim rows: the licence is the repository's MIT licence; the repository's PDF states that the meshes were made with MakeHuman and Blender.\n")
+    print("built %d skins; assets in %s; table %s; textures %s" % (len(table), out, os.path.join(SKINS, "skin_table.yaml"), sorted(hclog)))
 
 
 if __name__ == "__main__":

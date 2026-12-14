@@ -58,7 +58,7 @@ import numpy as np
 from . import scene_stats as ss
 from . import study_primitives as sp
 from .trajectory import Trajectory
-from .validator import PED_GAP_MARGIN, ROBOT_START_KEEP_OUT, START_WINDOW, STAND_SPEED, standing_intervals
+from .validator import PED_GAP_MARGIN, ROBOT_START_KEEP_OUT, START_WINDOW, standing_intervals
 from .waypoint_graph import segment_min_clearance
 
 PARAM_SET = "sfm_hm95_v1"

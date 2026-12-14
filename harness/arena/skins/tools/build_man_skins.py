@@ -2,7 +2,7 @@
 """build_man_skins.py --man <gazebo_models/actor/meshes> --skins <skin tree>: rebuild the skin files derived from gazebo_models on the
 user's machine. gazebo_models asserts no licence, so these files are not in the published skin archive; every user has
 the originals in their own Arena checkout (simulation-setup/gazebo_models/actor/meshes). The steps are exactly those of
-build_skins.py --hc --brighten E for these entities (same functions), E read from <skins>/HC_TEXTURES.json:
+build_skins.py for these entities (same functions), with the emissive level E read from <skins>/HC_TEXTURES.json:
   scot_anim_walk_man/meshes/walk.dae                  copy of ANIMATION_walking.dae (animation only, not brightened)
   scot_man_blue|green/meshes/SKIN_man_*_shirt.dae      copy, inject the generated sweater / jeans textures (shipped PNGs), brighten
   scot_man_red/meshes/SKIN_man_red_shirt.dae          copy, brighten

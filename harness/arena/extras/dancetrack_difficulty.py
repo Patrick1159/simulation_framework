@@ -106,7 +106,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("run_dirs", nargs="+")
     ap.add_argument("--out", required=True)
-    ap.add_argument("--map-dir", default=None, help="static map dir override (runs without static_map/; P1/P3 share scot_m2_rackhall)")
+    ap.add_argument("--map-dir", default=None, help="static map dir override (for runs without static_map/)")
     ap.add_argument("--write-into-run", action="store_true")
     ap.add_argument("--oracle-check", action="store_true")
     ap.add_argument("--det-check", action="store_true")

@@ -56,7 +56,7 @@ def test_i7_size_override():
     b = C.bundle("scot_m2_rackhall", mx)
     rng = np.random.default_rng(0)
     cell = {"id": "M2_I7_low_S1", "map": "M2", "int": "I7", "dens": "low", "static": "S1"}
-    assert M.plan(cell, 2, mx, b, rng)[2]["size"] == 3                  # even seed, old rule
+    assert M.plan(cell, 2, mx, b, rng)[2]["size"] == 3                  # even seed
     assert M.plan(cell, 3, mx, b, rng)[2]["size"] == 2
     cell2 = dict(cell, i7_size=2)
     assert M.plan(cell2, 2, mx, b, rng)[2]["size"] == 2
@@ -70,7 +70,7 @@ def test_group_trigger_and_hold_follow_nominal():
     s1, tau1 = ss.group_trigger(6.0, 0.89, 0.0)
     assert tau1 == pytest.approx(0.0 + s1 / 0.89)
     nom = ss.Nominal([0, 0], [18, 0], 0.89, 0.0)
-    ok, _ = ss.onset_hold_ok([5.0, 8.0], 0.25, 0.5 / 0.89 + 0.01, nom, [])   # allowed earlier than the old t_lag + 0.5/vref = 1.17 s
+    ok, _ = ss.onset_hold_ok([5.0, 8.0], 0.25, 0.5 / 0.89 + 0.01, nom, [])   # allowed earlier than the global t_lag + 0.5/vref = 1.17 s
     assert ok
 
 

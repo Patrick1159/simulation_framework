@@ -12,8 +12,8 @@ float32 z                   # [m] low-pass centroid height in odom
 float32 height              # [m] low-pass height
 float64 last_update         # [s] sensor time of the last associated measurement
 ScotTrackMode[] modes
-# ambiguity signals (N1 3.2)
+# association-ambiguity fields (reserved: the adapter does not read them; the front ends write -1, 0, 0, 0)
 int32 episode_id            # -1 if not in an ambiguity episode
 float32 ambiguity_mass      # a_C = 1 - max_h w_h of this track's gating cluster (0 if unambiguous)
 int32 n_candidates          # detections inside this track's gate this frame
-float32 appearance_margin   # appearance log-likelihood-ratio margin; NaN if unknown
+float32 appearance_margin   # appearance log-likelihood-ratio margin

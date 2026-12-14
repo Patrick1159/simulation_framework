@@ -8,7 +8,7 @@ pedestrians are counted separately (same count as ``collision_events_ped``).
 Class of an event, decided at its first sample:
   * ``ped_induced``  : the robot is AT REST: |v_robot| < V_REST (both the odometry twist and the position difference over +-0.1 s) AND the commanded linear
                        velocity was zero (|cmd v| < CMD_ZERO) during the CMD_WINDOW s before the contact. This is the "passive safety" situation of Fraichard et al.
-                       (the robot is not moving at the contact, the pedestrian came to it). The reference must be verified before it goes into the paper.
+                       (the robot is not moving at the contact, the pedestrian came to it).
   * ``robot_moving`` : every other contact.
 V_REST is the measured odometry noise level: in the Arena runs the odometry is the Gazebo ground truth; over the stationary pre-GO segments of 8 runs
 (2136 samples, robot commanded zero) the twist |v| was <= 1.3e-4 m/s and the position-difference speed (distinct

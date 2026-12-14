@@ -262,7 +262,7 @@ if [[ $FRONTEND == scot ]]; then
 fi
 cp -r /scripts/robots/scot_disc "$RUN_DIR/robot_entity"   # the robot definition this run used (URDF, controller configuration)
 { echo "DISPLAY=${DISPLAY:-}"; echo "SCOT_RENDER=${SCOT_RENDER:-cpu}"; glxinfo -B 2>/dev/null | grep -i "OpenGL renderer\|OpenGL vendor\|direct rendering"; } > "$RUN_DIR/render.txt" 2>&1 &   # which GL stack rendered the cameras
-# ---- 8. the SCOT stack (scot_arena.launch: U-depth, front end / bridge, adapter, static channel, planner, safety gate), its throttles, the armed trigger, the recorder and
+# ---- 8. the SCOT stack (scot_arena.launch: U-depth detection, front end / bridge, adapter, static channel, planner, safety gate), its throttles, the armed trigger, the recorder and
 #      the GO gate, all at once as soon as the known static map and the reference path exist. The trigger (arena_trigger.py) publishes reference path + goal + pedestrian
 #      clock together at GO: started ARMED here, it waits for $RUN_DIR/go_fire.
 wait $MC_PID; MC=$?
@@ -344,7 +344,7 @@ log "GO (goal + scripted crossers started)"
 WALL_GO=$(date +%s.%N); mark go
 $PY $SD/arena_wait.py $DURATION $GX $GY $GOAL_TOL $GOAL_SETTLE | tee -a "$RUN_DIR/events.txt" >&2
 WALL_END=$(date +%s.%N); mark episode_end
-# ---- 7. stop (the video recorders and the SCOT nodes (stop_scot_nodes ~1.8 s: SIGINT, flush of the kf logs) are closed in parallel with the bag; all three are joined before the teardown)
+# ---- 10. stop (the video recorders and the SCOT nodes (stop_scot_nodes ~1.8 s: SIGINT, flush of the kf logs) are closed in parallel with the bag; all three are joined before the teardown)
 log "stopping recording"
 stop_videos & SV_PID=$!
 stop_scot_nodes & STOP_NODES_PID=$!
@@ -360,7 +360,7 @@ w = $WALL_END - $WALL_GO; s = float("${SIM_EL:-0}" or 0)
 json.dump({"wall_s": w, "sim_s": s, "rtf": (s / w) if w > 0 else None}, open("$RUN_DIR/rtf.json", "w"))
 PYEOF
 log "RTF $(cat "$RUN_DIR/rtf.json")"
-# ---- 8. metrics. The arena_metrics.py arguments go to metrics_args.txt, process_run.sh (inline here, or later by post_queue.sh after --no-process) runs them
+# ---- 11. metrics. The arena_metrics.py arguments go to metrics_args.txt, process_run.sh (inline here, or later by post_queue.sh after --no-process) runs them
 #      (arena_metrics.py also stamps map / world / lighting / rtf / frontend into planning_metrics.json)
 printf '%q ' --run-dir "$RUN_DIR" --scene "$SCENE" --goal-tol $GOAL_TOL --goal-settle $GOAL_SETTLE --map "$MAP" --robot-radius "$ROBOT_R" \
   --vref "$(head -1 "$RUN_DIR/vref.txt")" --vref-source "$(sed -n 2p "$RUN_DIR/vref.txt" | cut -d' ' -f1)" --frontend "$FRONTEND_NAME" $DIFFICULTY > "$RUN_DIR/metrics_args.txt"

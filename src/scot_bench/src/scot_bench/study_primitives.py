@@ -1,7 +1,7 @@
 """Scripted-pedestrian builders for the study scene matrix.
 
-One builder per interaction I1-I6, I9, I10. The motion library (``motion_library``) is NOT edited and mostly not used (it carries its pre-roll in
-``t0 < 0``, which a progress-trigger start cannot retime); the path / speed-program machinery of ``motion`` is reused.
+One builder per interaction I1-I6, I9, I10. The path / speed-program machinery of ``motion`` is used; the primitives of ``motion_library`` mostly are not (they carry
+their pre-roll in ``t0 < 0``, which a progress-trigger start cannot retime).
 
 Conventions (see also ``scene_stats``):
 * every agent is a ``timed`` trajectory on the grid t = 0, dt, ..., duration. It is HELD at its first sample (an invisible pose, checked along the route
@@ -11,7 +11,7 @@ Conventions (see also ``scene_stats``):
   interaction share one sync group. ``study.sync_groups`` lists them.
 * designed against the nominal robot (straight start -> goal, rest until t_lag = 0.75 s, then v_ref = 1.2 m/s). The camera sees 87 deg, axial depth 0.3-7 m.
 * static input: a :class:`Structure` (``structure.json``) plus clutter entries; polygons come from
-  ``scot_bench.static_layout`` when that module is importable, else from a local stub with the same contract.
+  ``scot_bench.static_layout``.
 
 Every builder returns a :class:`Built` (agents, pairs, events, info) or raises :class:`BuildFailed`. :func:`make_scene` retries a builder with fresh draws,
 assembles the scene dict and validates it (``validate_scenario(..., held_onset=True)`` plus the study checks).
@@ -27,16 +27,13 @@ from . import geometry as geo
 from . import motion as mo
 from . import scene_stats as ss
 from .motion_library import _min_dist_lines
-from .scenario import CAMERA_AHEAD, default_radius, scenario_from_dict
+from .scenario import default_radius, scenario_from_dict
 from .survivability import static_clearance_fn
 from .trajectory import Trajectory
-from .validator import PED_GAP_MARGIN, validate_scenario
-from .waypoint_graph import WaypointGraph, free_bounds, segment_min_clearance
+from .validator import PED_GAP_MARGIN
+from .waypoint_graph import WaypointGraph, free_bounds
 
-try:                                     # a local stub with the same contract is used when the module cannot be imported
-    from . import static_layout as _SL
-except Exception:                        # pragma: no cover
-    _SL = None
+from . import static_layout as _SL
 
 DT = ss.DT
 VREF, T_LAG = ss.VREF, ss.T_LAG
@@ -117,11 +114,10 @@ class Structure:
 
 def clutter_entries(clutter) -> List[dict]:
     """Normalised clutter dicts. The list form [cx, cy, sx, sy, h, yaw] is accepted."""
-    if _SL is not None and hasattr(_SL, "clutter_entries"):
-        try:
-            return _SL.clutter_entries({"clutter": list(clutter)})
-        except Exception:
-            pass
+    try:
+        return _SL.clutter_entries({"clutter": list(clutter)})
+    except Exception:      # entries static_layout does not accept are normalised below
+        pass
     out = []
     for k, c in enumerate(clutter):
         if isinstance(c, dict):

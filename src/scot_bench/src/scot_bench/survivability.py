@@ -41,13 +41,13 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from . import geometry as geo
-from .difficulty import SurvivabilityResult, first_hit_times
+from .difficulty import first_hit_times
 from .io_csv import GT
 
 # ----------------------------------------------------------------------------- parameters
 D_SAMPLE = 0.5      # [m] grid spacing; authors' code value. Paper: d_sample 12.5 -> 10 m changes SRCC 0.932 -> 0.941 (insensitive)
 T_MAX = 12.0        # [s] authors' code value (paper text gives none; Fig. 4c toy example uses 3 s)
-V_PED_MAX = 1.4     # [m/s] upper end of the scripted pedestrian speed range (sample_scenes.RANGES speed 1.0-1.4)
+V_PED_MAX = 1.4     # [m/s] upper end of the scripted pedestrian speed range (1.0-1.4 m/s)
 PLAN_HORIZON = 4.0  # [s] decision horizon (labeler.label_run plan_horizon = T-MPC horizon)
 
 

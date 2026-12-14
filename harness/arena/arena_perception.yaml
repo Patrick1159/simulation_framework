@@ -10,7 +10,7 @@ umap_node:
     py: 240.5
   # Range / metric detector settings. Also in simulation.yaml; stated here so the
   # Arena run is self-describing. Camera (fx 337) sees a 0.3 m body 14 px wide at 7 m: L(7 m) = max(4, 337*0.20/7 = 9.6 px).
-  min_height_m: 0.30     # slab count >= fy*0.30/z: 14 px at 7 m, 34 px at 3 m (fy 337). Counted ABOVE ground_z_max (0.10 m): an object needs its top >= ~0.40 m above the floor (params.h:16-19, umap_core.h:109-125)
+  min_height_m: 0.30     # slab count >= fy*0.30/z: 14 px at 7 m, 34 px at 3 m (fy 337). Counted ABOVE ground_z_max (0.10 m): an object needs its top >= ~0.40 m above the floor (scot_static: params.h, umap_core.h)
   min_thickness_m: 0.40  # depth extent = p10..p90 spread of the member pixels, floored at this body-depth prior
   min_width_m: 0.20
   min_length_floor_px: 4

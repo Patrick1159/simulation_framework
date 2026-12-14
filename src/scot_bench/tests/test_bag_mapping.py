@@ -7,7 +7,7 @@ import pytest
 from scot_bench.io_csv import (CAMERA_OPTICAL_HEADER, DET_HEADER, CameraTrack, DetFrame, load_camera_optical_csv,
                                load_detections_csv)
 from csv_writers import write_camera_optical_csv, write_detections_csv
-from scot_bench.ros_mapping import (appearance_result_to_rows, boxes3d_to_det_rows, camera_optical_row,
+from scot_bench.ros_mapping import (boxes3d_to_det_rows, camera_optical_row,
                                     quat_to_matrix, transform_to_rt)
 
 
@@ -103,14 +103,6 @@ def test_csv_loaders_reject_a_file_without_their_header(tmp_path):
     assert load_detections_csv(str(ok)) == []
 
 
-def test_appearance_result_rows():
-    emb = [types.SimpleNamespace(data=[0.6, 0.8]), types.SimpleNamespace(data=[])]
-    msg = types.SimpleNamespace(header=types.SimpleNamespace(stamp=stamp(3.0)), det_ids=[4, 5], valid=[True, False],
-                                embeddings=emb)
-    assert appearance_result_to_rows(msg) == [[3.0, 4, 1, 0.6, 0.8], [3.0, 5, 0]]
-
-
-# ------------------------------------------------------------ image-box columns
 def _forward_box(u_x, u_w, y_up, y_down, d_near, d_far, fx=337.2, fy=337.2, px=320.5, py=240.5):
     """umap::boxGeometryFromUVBox (box_geometry.h) in Python: the published (cx,cy,cz,w,h,t)."""
     uc, vc = u_x + u_w / 2.0, (y_up + y_down) / 2.0

@@ -5,9 +5,9 @@
 # For every <SCRIPTS>/worlds/scot_m*/ it creates a REAL directory <ARENA_WORLDS>/<name>/ holding
 #   map/    a REAL, writable directory holding one symlink per file of <SCRIPTS>/worlds/<name>/map (map.yaml, map.png: task generator, map_check.py,
 #           metrics). Arena's map_distance_node writes map/distance_map.png into the directory it reads the map from, and <SCRIPTS> is mounted read-only,
-#           so a symlink to the whole directory made Arena die with "Read-only file system". Only files are linked; Arena's own
+#           so a symlink to the whole directory makes Arena fail with "Read-only file system". Only files are linked; Arena's own
 #           output (distance_map.png) lives in the real directory. A distance_map.png older than map.png is deleted (Arena reuses an existing one
-#           without checking that the map is the same). An install whose map is a symlink to the directory is converted.
+#           without checking that the map is the same).
 #   worlds  -> <SCRIPTS>/worlds/<name>/worlds    (<name>.world: Gazebo, make_world_variant.py)
 #   models  -> ../../gazebo_models               (make_world_variant.py links models/ from the source world; Arena sets GAZEBO_MODEL_PATH to it)
 #   scenarios/                                   a REAL, writable directory: arena_scot_run.sh writes the per-run scenario json there, while /scripts is read-only
@@ -21,7 +21,6 @@ ARENA_WORLDS=${ARENA_WORLDS:-/ws/src/arena/simulation-setup/worlds}
 [ -d "$ARENA_WORLDS" ] || { echo "install_worlds: $ARENA_WORLDS missing (Arena workspace not mounted?)" >&2; exit 1; }
 link_dir_files() {   # link_dir_files <source dir> <real destination dir>: destination = real dir with a symlink to each source file
   local sd="$1" dd="$2" f b
-  if [ -L "$dd" ]; then rm -f "$dd" || return 1; fi          # a destination that is itself a symlink is replaced by a real dir
   mkdir -p "$dd" || return 1
   [ -w "$dd" ] || { echo "install_worlds: $dd is not writable" >&2; return 1; }
   for f in "$sd"/*; do

@@ -1,5 +1,4 @@
-# Values of the same episodes in the paper's closed-loop batch (one run each; GT and SCOT 2026-11-30, baselines with the frozen parameters 2026-12-01).
-# Baseline rows filled from the completed batch (frozen-parameter runs, ids ending -20261201).
+# Values of the same episodes in the paper's closed-loop batch (one run each); batch_run = the run id in that batch.
 scene,fe,success,coll_ped,min_clear_m,ttg_s,idf1,coverage,batch_run
 mid,gt,1,0,0.088,18.58,0.936,0.984,fb-base-M2I10boxlowS1-s3-gt-20261130
 mid,scot,0,1,-0.264,25.78,0.662,0.561,fb-base-M2I10boxlowS1-s3-scot-20261130

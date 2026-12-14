@@ -7,7 +7,7 @@ import pytest
 from scot_bench import geometry as geo
 from scot_bench.scenario import (Occluder, ScenarioError, load_scenario, make_crossing_scenario, mirror_pair,
                                  scenario_from_dict)
-from scot_bench.trajectory import Trajectory, build_trajectories, crossing_geometry, waypoint_trajectory
+from scot_bench.trajectory import Trajectory, build_trajectories, waypoint_trajectory
 from scot_bench.validator import (PreRollInfeasible, pre_go_visibility, required_pre_rolls, validate_scenario,
                                   with_pre_rolls)
 
@@ -87,7 +87,7 @@ def test_crossing_pair_valid_and_mirrored(offset, rel_angle, speed):
 
 def test_lateral_offset_makes_variants_distinguishable():
     """With matched kinematics and zero offset the occupied positions are the same set in A and B
-    (only identity differs); with an offset they differ (n1_method_design 4.3 requires it)."""
+    (only identity differs); with an offset they differ."""
     def occupancy_gap(offset):
         a, b = mirror_pair(make_crossing_scenario(lateral_offset=offset, match_kinematics=True))
         ta, tb = build_trajectories(a), build_trajectories(b)

@@ -3,7 +3,7 @@
 
 Why. costmap_2d's ObstacleLayer keeps a mark until a later ray-trace clears it, and a ray-trace only reaches cells inside the camera's view.
 A mark left beside or behind the robot (e.g. body points of a pedestrian that the exclusion filter did not remove, or a pedestrian that
-passed too close to be exported) is therefore never cleared and blocks the planner for good (Arena smoke37 M2_I1: robot stopped 20 s beside two such cells).
+passed too close to be exported) is therefore never cleared and blocks the planner for good.
 Standard answer: time-based decay of cells that are not re-observed, the voxel decay of the spatio-temporal voxel layer (Macenski, Tsai, Feinberg,
 "Spatio-temporal voxel layer: a view on robot perception for the dynamic 3D world", SoftwareX 12, 2020). The ROS1 costmap_2d in the image has no such
 layer, so it is applied here as a gate on the grid costmap_2d publishes:

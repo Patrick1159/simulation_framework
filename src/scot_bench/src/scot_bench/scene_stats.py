@@ -17,8 +17,7 @@ All pedestrian scripts are designed against this robot (design time = script tim
   validator's gap (``PED_GAP_MARGIN``).
 """
 import math
-from dataclasses import dataclass
-from typing import Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Dict, Iterable, List, Optional, Tuple
 
 import numpy as np
 

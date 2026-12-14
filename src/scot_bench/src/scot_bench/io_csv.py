@@ -1,8 +1,8 @@
 """CSV conventions.
 
-gt.csv        t,id,x,y[,vx,vy,radius]      (`timestamp` is accepted instead of `t`)
+gt.csv        t,id,x,y[,vx,vy,radius]
               vx,vy: for the Arena scene node the ACTUAL velocity of the scripted pose (0 while the
-              pedestrian is held, slope of the trajectory otherwise); before that the PLANNED velocity, also while held.
+              pedestrian is held, slope of the trajectory otherwise).
               ANY analysis that needs a pedestrian's speed should use position differences (`gt_speed_from_positions`)
               and can run `gt_velocity_check` to see whether the columns agree.
 camera.csv    t,x,y,yaw                    camera (or robot) pose in the same frame as gt
@@ -23,15 +23,15 @@ TRACKER_HEADER = (["t", "track_id", "mode_idx", "weight"] + ["x%d" % i for i in 
 
 
 def _tcol(row: dict) -> float:
-    return float(row["t"] if "t" in row else row["timestamp"])
+    return float(row["t"])
 
 
 def _rows(f, cols):
-    """csv.DictReader over f, after checking that the header holds every column in cols and a time column (t or timestamp).
+    """csv.DictReader over f, after checking that the header holds every column in cols and the time column t.
     Every writer of these files writes the header, also with zero rows, so a missing column means a corrupt or foreign file: raise, never read it as empty."""
     r = csv.DictReader(f)
     have = set(r.fieldnames or [])
-    miss = [c for c in cols if c not in have] + ([] if have & {"t", "timestamp"} else ["t"])
+    miss = [c for c in cols if c not in have] + ([] if "t" in have else ["t"])
     if miss:
         raise ValueError("%s: header lacks column(s) %s (header: %s)" % (getattr(f, "name", "csv"), ",".join(miss), ",".join(r.fieldnames or [])[:200]))
     return r

@@ -103,7 +103,7 @@ def test_fapp_realbag_equals_live_defaults():
     live = launch_defaults('fapp_live.launch')
     m = y(os.path.join(H, 'config', 'fapp_map.yaml'))
     assert m == {'detection': {'thresh_dist': float(live['thresh_dist']), 'thresh_var': 3.0}}
-    assert y(os.path.join(BF, 'config', 'fapp_mapping_arena.yaml'))['detection']['thresh_var'] == 3.0   # f2 restates the base value
+    assert y(os.path.join(BF, 'config', 'fapp_mapping_arena.yaml'))['detection']['thresh_var'] == 3.0   # the Arena config restates the base value
     p, base = y(os.path.join(H, 'config', 'fapp_pcgen.yaml')), y(os.path.join(BF, 'config', 'pcgen_realbag.yaml'))
     assert p['camera']['eud_range'] == float(live['eud_range']) and p['camera']['eud_min_points_num'] == int(live['eud_min_points'])
     assert p['pointcloud_generate']['static_ground_z_max'] == 0.0 + float(live['ground_offset'])   # mocap floor z = 0
@@ -186,11 +186,11 @@ def test_sha_file_lists_every_gt_file():
 def test_scot_converter(tmp_path):
     os.makedirs(tmp_path / 'kf_log')
     with gzip.open(tmp_path / 'kf_log' / 'fine_tracks.csv.gz', 'wt') as f:
-        f.write('stamp,track_id,x,y,z,vx,vy,vz,published\n1.5,3,1,2,3,4,5,6,1\n1.6,3,1,2,3,4,5,6,0\n')
+        f.write('stamp,track_id,x,y,z,vx,vy,vz\n1.5,3,1,2,3,4,5,6\n')
     subprocess.run([sys.executable, os.path.join(H, 'scot_realbag_to_scorer.py'), str(tmp_path)], check=True, capture_output=True)
     rows = list(csv.reader(open(tmp_path / 'scorer' / 'scot.csv')))
     assert rows == [['time', 'tracker_id', 'pos_x', 'pos_y', 'pos_z', 'vel_x', 'vel_y', 'vel_z'],
-                    ['1.5', '3', '3.0', '-1.0', '-2.0', '6.0', '-4.0', '-5.0']]   # camera = (z, -x, -y), published rows only
+                    ['1.5', '3', '3.0', '-1.0', '-2.0', '6.0', '-4.0', '-5.0']]   # camera = (z, -x, -y)
 
 
 def test_bf_converter(tmp_path):

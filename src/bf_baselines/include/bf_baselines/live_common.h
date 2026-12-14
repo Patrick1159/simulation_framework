@@ -1,8 +1,8 @@
 // live_common.h -- ScotTrackArray builder shared by the live DODT / FAPP front ends.
 //   one array per processed sensor frame (also empty), header.stamp = sensor time the states refer to, frame_id = param (odom);
 //   per track: id = the front end's own id, CONFIRMED, mover, existence 1, radius = LiveTrack::radius (default 0.3; DODT / FAPP fill the enclosing circle of their own box / cluster), last_update = header stamp, episode_id -1,
-//   exactly one mode with weight 1, state (x, y, vx, vy) and an all-zero covariance.  Unused fields: ambiguity_mass 0, n_candidates 0,
-//   appearance_margin 0 (the msg says NaN = unknown; 0 is used so that no consumer ever sees a NaN).
+//   exactly one mode with weight 1, state (x, y, vx, vy) and an all-zero covariance.  Reserved fields: episode_id -1, ambiguity_mass 0, n_candidates 0,
+//   appearance_margin 0.
 #pragma once
 #include <ros/ros.h>
 #include <frontend_msgs/ScotTrackArray.h>

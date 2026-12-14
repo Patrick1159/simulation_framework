@@ -67,14 +67,14 @@ def test_latency_compensation_moves_footprint_back():
     modes = [((4.0, 2.2), (4.0, 2.4))]    # poses at now+0.2 and now+0.4 -> now position y = 2.0, v = 1 m/s
     c = ss.mode_centers(modes, t_msg=10.0, t_points=9.7, dt=0.2)
     assert np.allclose(c, [[4.0, 1.7]])
-    # a point at the old position is removed, one at the now position (0.3 m away < r) is also removed at r = 0.4
+    # a point at the position of the cloud stamp is removed, one at the now position (0.3 m away < r) is also removed at r = 0.4
     c = ss.mode_centers(modes, t_msg=10.0, t_points=9.7, dt=0.2)
     assert ss.inside_footprints(np.array([[4.0, 1.7], [4.0, 2.3]]), c, 0.4).tolist() == [True, False]
     # a single-pose mode is a stationary footprint
     assert np.allclose(ss.mode_centers([((1.0, 1.0), None)], 10.0, 9.0, 0.2), [[1.0, 1.0]])
 
 
-# ---- per-obstacle exclusion radius (r_i + 0.1; r_i <= 0 -> the old fixed 0.3 + 0.1) --------
+# ---- per-obstacle exclusion radius (r_i + 0.1; r_i <= 0 -> the fallback 0.3 + 0.1) --------
 
 def test_exclusion_radii_own_radius_plus_margin_and_fallback():
     r = ss.exclusion_radii([0.25, 0.51, 0.0, -1.0, float("nan")], fallback=0.4, margin=0.1)

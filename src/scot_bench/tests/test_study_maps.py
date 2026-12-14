@@ -271,14 +271,6 @@ def test_install_worlds_idempotent(tmp_path):
     assert subprocess.run(["bash", os.path.join(SCOT, "install_worlds.sh")], env=env, capture_output=True).returncode == 0 and dm.is_file()
     os.utime(dm, (1, 1))                                                 # distance map older than map.png (a regenerated map): deleted
     assert subprocess.run(["bash", os.path.join(SCOT, "install_worlds.sh")], env=env, capture_output=True).returncode == 0 and not dm.exists()
-    # a map dir that is a symlink to the read-only dir is replaced by a real dir
-    old = arena / NAMES[0] / "map"
-    for f in list(old.iterdir()):
-        f.unlink()
-    old.rmdir()
-    os.symlink(os.path.join(ARENA, "worlds", NAMES[0], "map"), old)
-    assert subprocess.run(["bash", os.path.join(SCOT, "install_worlds.sh")], env=env, capture_output=True).returncode == 0
-    assert old.is_dir() and not old.is_symlink() and (old / "map.yaml").is_file()
     # the source dir read-only (the container's /scripts): installing and the write into the installed dir still work
     ro = tmp_path / "ro_scripts"
     shutil.copytree(ARENA, ro, symlinks=True, ignore=shutil.ignore_patterns("__pycache__", "scenes", "scenarios", "analysis", "taskA", "frontends", "maps"))

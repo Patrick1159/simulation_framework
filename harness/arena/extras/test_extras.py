@@ -7,7 +7,6 @@ import subprocess
 import sys
 import textwrap
 
-import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ARENA = os.path.dirname(HERE)

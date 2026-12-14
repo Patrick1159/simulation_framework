@@ -10,7 +10,7 @@ retry_rule() {
   local rl=$1 ec=$2
   [ "$ec" = 0 ] && return 1
   grep -aq "GO (goal + scripted crossers started)" "$rl" 2>/dev/null && return 1
-  grep -aqE "map_check failed|unknown (arg|map)|need --scene|run dir exists|only --method|must be topk" "$rl" 2>/dev/null && ! spawn_failed "$rl" && return 1
+  grep -aqE "map_check failed|unknown (arg|map)|need --scene|run dir exists" "$rl" 2>/dev/null && ! spawn_failed "$rl" && return 1
   spawn_failed "$rl" && return 0
   grep -aqiE "transport error|ServiceException|service call failed|unable to communicate with master" "$rl" 2>/dev/null && return 0
   return 1

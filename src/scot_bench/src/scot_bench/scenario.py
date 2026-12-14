@@ -1,7 +1,7 @@
 """Scenario schema (YAML) and loader.
 
 A scenario fixes: world id, robot start/goal, static occluders (polygons), pedestrians
-(id, skin id, trajectory spec) and a seed. Two trajectory specs exist:
+(id, skin id, trajectory spec) and a seed. Three trajectory specs exist:
 
   {type: waypoints, points: [[x, y], ...], speed: 1.2, t_start: 0.0, dwell: false}
   {type: crossing, crossing: <name>, role: 0|1, pre_roll: 0.0}
@@ -76,7 +76,7 @@ class RobotSpec:
 
 @dataclass
 class CameraSpec:
-    # Defaults are placeholders; override from the sim camera config.
+    # Defaults; a scene file overrides them.
     # min_depth / max_depth: sensing range as AXIAL depth z (distance along the optical axis), as the
     # depth camera clips and as the detector's max_dist limits (NOT a Euclidean range). The scene yaml
     # keys min_range / max_range are aliases (same values); both are read, both written.

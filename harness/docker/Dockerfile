@@ -61,7 +61,7 @@ RUN groupadd -g $GID user && useradd -m -u $UID -g $GID -s /bin/bash user \
     && git clone https://github.com/CASIA-IVA-Lab/FastSAM.git /home/user/FastSAM && git -C /home/user/FastSAM checkout b4ed20c2fed75eadc5aa7d8b09fedd137b873b52 \
     && mkdir -p /home/user/.cache/clip /ws && chown -R user:user /home/user /ws $ACADOS_SOURCE_DIR
 
-# Late additions go here so earlier heavy layers stay cached.
+# requests: pinned version for the perception environment
 RUN $SCOT_PY -m pip install --no-cache-dir --retries 10 --timeout 120 requests==2.32.5
 
 ENV SCOT_PERCEPTION_PY=/opt/conda/envs/scot/bin/python SCOT_FASTSAM_DIR=/home/user/FastSAM

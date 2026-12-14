@@ -18,7 +18,7 @@ CONVENTIONS (marginal parameters without a published standard; no tuning):
   * dwell durations are chosen by the primitives (motion_library), not here.
 """
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional, Tuple
 
 import numpy as np

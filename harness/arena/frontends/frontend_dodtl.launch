@@ -13,7 +13,6 @@
      depth camera_info identical, K fx=fy=337.22 cx=320.5 cy=240.5, 640x480) with
      color_intrinsics / body_to_camera_color (= the depth values in detector_param_arena.yaml). It subscribes to
      yolo_detector/detected_bounding_boxes through the global NodeHandle; both nodes are in the root namespace.
-     Self-contained in the scripts dir (no new launch file in bf_baselines) so it runs against the existing DODT overlay binaries.
      floor_z is REQUIRED (same meaning as frontend_dodt.launch). -->
 <launch>
   <arg name="floor_z"/>

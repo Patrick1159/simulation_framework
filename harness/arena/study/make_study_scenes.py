@@ -43,7 +43,7 @@ def _alarm(sig, frm):
 
 def design_index(seed):
     """Index 1..10 into the I2 design grid. Study seeds 1-10 map to themselves; development seeds (1001-1003, 1011-1013) map to 1-3 / 4-6
-    (block = tens digit, j = unit digit), so a dev seed set covers different (delta, theta) designs and the test seeds 1-10 stay as they were."""
+    (block = tens digit, j = unit digit), so a development seed set covers different (delta, theta) designs."""
     if seed <= 10:
         return seed
     return ((seed % 100) // 10 * 3 + seed % 10 - 1) % 9 + 1
@@ -244,7 +244,7 @@ BUILD_SKINS = ("arena_actor1", "arena_actor2")      # build-time placeholder ski
 def assign_skins(raw, skins, seed, cell_id):
     """Skins after the build (stream crc32('skins')): persons without replacement from the pool (cycling when exhausted); the I2 core pair as designed
     (similar: skin + its similar partner; distinct: two different skins). With a final skin table the I2 persons outside the core pair draw from the pool
-    without the pair's skins, so skins stay pairwise distinct while N <= pool (a placeholder table keeps the old draw: its 2-skin pool has nothing left)."""
+    without the pair's skins, so skins stay pairwise distinct while N <= pool (the 2-skin build table has nothing left then and draws from its whole pool)."""
     rng = np.random.default_rng([zlib.crc32(b"skins"), zlib.crc32(cell_id.encode()), int(seed)])
     pool = list(skins["pool"])
     sim = skins.get("similar", {})

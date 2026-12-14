@@ -1,2 +1,2 @@
-# placeholder override file (no change); dev-bag sweeps pass their own override yaml instead
+# empty override file: the default of the *_extra launch arguments (no change to the base configuration)
 bf_extra_none: true

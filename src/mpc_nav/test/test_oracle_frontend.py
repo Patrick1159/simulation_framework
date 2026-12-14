@@ -47,9 +47,9 @@ def test_centre_inside_fov_is_visible():
 
 
 def test_centre_outside_but_body_inside_fov_is_visible():
-    # centre 45 deg (> 43.5 half FOV) at 3 m: the disc subtends +-4.8 deg, so its edge reaches 40.2 deg. The old centre gate dropped it.
+    # centre 45 deg (> 43.5 half FOV) at 3 m: the disc subtends +-4.8 deg, so its edge reaches 40.2 deg.
     p = at_bearing(45.0, 3.0)
-    assert not gt.in_view(gt.to_camera([p[0], p[1], 0.0], *yaw_R_cw(0.0, (0, 0))), FX, W)       # old rule: not in view
+    assert not gt.in_view(gt.to_camera([p[0], p[1], 0.0], *yaw_R_cw(0.0, (0, 0))), FX, W)       # the centre alone is not in view
     v, reason, _, _ = vis(p)
     assert v and reason == "visible"
 

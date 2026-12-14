@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<!-- Closed loop on top of a running Arena (Gazebo + scot_disc + RGB-D): U-depth detection (scot_static/umap_extract, every front end) ->
+<!-- Closed loop on top of a running Arena (Gazebo + scot_disc + RGB-D): detection on the U-depth map (depth histogram per image column; scot_static/umap_extract, every front end) ->
      perception FRONT END -> scot_to_tmpc -> T-MPC -> safety_gate -> /scot_disc/cmd_vel. Started by arena_scot_run.sh after Arena is up.
      frontend:=gt|dodt|dodtl|fapp|scot (required) selects frontends/frontend_<frontend>.launch (/scripts/frontends/ = harness/arena/frontends/):
        gt    gt_frontend.py (simulator pedestrian states, FOV/depth gate)

@@ -204,7 +204,7 @@ def denim(S, tpm, rng, base, fade=0.5, stitch=C("#d8b060"), n_seams=14):
 
 # ----------------------------------------------------------------------------------------------------------------------------------------------------------- flat family
 # man_blue / man_green / man_red / actor1 (moonwalk.dae) share one mesh and UV map: material names "sweater-*" and "jeans-*".
-# tpm: the sweater / jeans UV maps have a median 0.93 / 0.82 uv per metre (tools/uvstat, measured), 1024 px textures -> about 950 / 840 texels per metre.
+# tpm: the sweater / jeans UV maps have a median 0.93 / 0.82 uv per metre, 1024 px textures -> about 950 / 840 texels per metre.
 TPM_SWEATER, TPM_JEANS, S_FLAT = 950.0, 840.0, 1024
 
 

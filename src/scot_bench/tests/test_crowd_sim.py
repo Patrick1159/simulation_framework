@@ -1,17 +1,14 @@
 """crowd_sim: offline social-force crowd background replayed open loop."""
 import numpy as np
-import pytest
 import yaml
 
 from scot_bench import crowd_sim as cs
-from scot_bench import scene_stats as ss
 from scot_bench import study_checks as sc
 from scot_bench import study_primitives as sp
 from scot_bench.scenario import scenario_from_dict
 from scot_bench.survivability import load_map
-from scot_bench.trajectory import Trajectory
-from scot_bench.validator import standing_intervals, validate_scenario
-from test_study_primitives import MAP_EMPTY, _ctx, empty_clutter, synthetic_corridor, pillars   # noqa: F401
+from scot_bench.validator import validate_scenario
+from test_study_primitives import MAP_EMPTY, _ctx, empty_clutter   # noqa: F401
 
 
 def _empty_ctx(seed=5, n=8):

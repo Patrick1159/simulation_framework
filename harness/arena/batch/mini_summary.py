@@ -6,7 +6,7 @@ success = planning_metrics.json `success` (goal reached with zero pedestrian col
 pedestrian is in the camera's view (87 deg, <= 7 m) and a planner obstacle lies within 1 m of it (coverage.py); IDF1 over all published
 tracks against the scripted ground truth. One episode per scene and front end is a single sample: a re-run of the same scene can
 flip success when the robot passes a pedestrian at a small margin, so a single differing row is not a failed reproduction."""
-import csv, glob, json, os, re, sys
+import csv, json, os, re, sys
 
 runs, exp_csv, ids = sys.argv[1], sys.argv[2], sys.argv[3:]
 exp = {}

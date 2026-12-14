@@ -81,7 +81,7 @@ READ_BAG_TOPICS = ["/scot_disc/odom", "/scot_arena/goal", TRACKS_TOPIC, "/umap/3
                    "/scot/safety_stop", "/mpc/cmd_vel_raw", "/scot_disc/cmd_vel", "/scot/tracker_ms", "/scot_arena/model_states_20hz", "/scot/export_dropped",
                    "/scot/static_filter_stats", "/mpc/decomp_stats", "/mpc/costmap_stats"]
 BAG_TOPICS = READ_BAG_TOPICS + ["/tf", "/tf_static", "/umap/2D_bounding_boxes", "/scot_disc/rgbd/depth/camera_info", "/pedsim_simulator/simulated_agents",
-                                "/scot/tracks_debug", "/scot/freespace_stats", "/scot_arena/static_costmap_3hz"]   # + what bag_to_csv.py and export_run_logs.py read
+                                "/scot_arena/static_costmap_3hz"]   # + what bag_to_csv.py and export_run_logs.py read
 
 
 def load_bag(bag_path, topics=BAG_TOPICS):
