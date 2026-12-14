@@ -9,9 +9,10 @@ It runs in the framework workspace (frontend_msgs) with the SCOT front end `umap
 * One ScotTrack per TrackerDetail. id = tracker_id. status = CONFIRMED if confidence >= 1.0 (the track is dynamic), else
   TENTATIVE (0.5 = not yet dynamic, a re-match candidate). The adapter exports both (existence = 1). mover = true, existence = 1, last_update = last_update_time.
 * Geometry. position and velocity are in the frame of the array header (odom: the launch sets REMATCH_OUTPUT_FRAME odom; any other frame is
-  refused). box_dimensions is (width, height, thickness) = the extents along the OPTICAL axes x, y, z of the detection (umap:
-  `msg.width = optical x-extent, height = optical y-extent, thickness = optical z-extent`). For a level camera y is vertical, so the horizontal
-  footprint is (x, z): radius = 0.5 * hypot(dim.x, dim.z), the circle that encloses it (the rule of the DODT and FAPP front ends), height = dim.y.
+  refused). box_dimensions is (width, height, thickness) along the OPTICAL axes x, y, z of the detection. The front end
+  measures width and height and publishes thickness = width (umap `segtrack.box_size`). For a level camera y is vertical, so the horizontal
+  footprint is (x, z): radius = 0.5 * hypot(dim.x, dim.z), the circle that encloses it (the rule of the DODT and FAPP front ends; for a box as
+  deep as wide 0.5 * sqrt(2) * width), height = dim.y.
   z = position.z (odom).
 * Mode: one, weight 1, x = [px, py, vx, vy] at the header stamp (the KF state is propagated to the message stamp = the depth frame's sensor
   stamp), P = diag(sigma2_xx, sigma2_yy, sigma2_vxvx, sigma2_vyvy) (the adapter's deterministic export does not use P).
