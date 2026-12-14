@@ -1,4 +1,0 @@
-segfirst_node:
-  v_min: 2
-  n_init: 5
-  sigma_floor: 0.05

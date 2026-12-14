@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Global reference path of the pilot: A* on the KNOWN static map, computed ONCE per episode before GO (`arena_scot_run.sh --ref-path astar`, the default).
+"""Global reference path: A* on the KNOWN static map, computed ONCE per episode before GO (`arena_scot_run.sh --ref-path astar`, the default).
 
 Known static map = the Arena occupancy map of the building (walls, racks; every cell that is not free in the ROS map_server sense, as map_check.OccMap) plus the footprints of the
 episode's spawned static clutter (scene yaml `arena.clutter`, world = local + arena.offset). No pedestrian, no perceived layer, no replanning: the path is a pure function of

@@ -10,7 +10,7 @@ import csv, os, sys
 
 out = sys.argv[1].rstrip("/")
 os.makedirs(out + "/scorer", exist_ok=True)
-for s in ("dodt", "dodtl", "fapp"):   # dodtl = DODT-L (2026-11-30), same format as dodt
+for s in ("dodt", "dodtl", "fapp"):   # dodtl = DODT-L, same format as dodt
     src = "%s/%s_native.csv" % (out, s)
     if not os.path.exists(src):
         print("skip", src); continue

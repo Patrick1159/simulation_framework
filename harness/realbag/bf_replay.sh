@@ -3,17 +3,14 @@
 # overlay at $BF_OVERLAY with the built dodt_logger / fapp_live / pointcloud_generator processor). Replays one REAL-ROBOT bag (D435 aligned
 # depth + colour, mocap /camera/current_pose) through the NATIVE DODT and FAPP loggers with launch/{dodt,fapp}_realbag.launch of
 # $SF/src/bf_baselines (by path).
-# 2026-12-03: copy of the archived harness/arena/scot/analysis/baseline_failrate/bf_realbag_replay.sh (= omen dl_ws / rb2_ws copy used by
-#   rbbl3_run.sh / rbdl3_run.sh); only the tree lines changed (TREE = $SF instead of 5 directories above this script). The frozen
-#   override yamls (BF_*_EXTRA) are chosen by realbag_run.sh (config/), not here; unset = bf_extra_none.yaml as before.
-# One roscore + one bag pass per system (as bf_replay.sh). Writes <out_dir>/{dodt,fapp}_native.csv (+ logger side files),
-# config_dump/, versions.txt, bag_info.txt. Refuses an existing non-empty out_dir.
-# env: BF_RATE (rosbag play rate, default 0.25 = the 30 Hz sensor at 7.5 Hz wall), BF_PASSES ("dodt fapp"), BF_OVERLAY (/scot_ws)
-# 2026-11-30: both systems read the static camera pose of scripts/pose_fix.py (q_static, t_static of this bag from
-#   config/realbag_floor_calib.yaml, written by realbag_floor_calib.py; BF_NOFIX=1 -> raw mocap pose); override yamls for dev-bag tuning:
-#   BF_DODT_EXTRA, BF_PCGEN_EXTRA, BF_MAP_EXTRA (paths, loaded after the base configs; default none).
-# 2026-11-30: pass "dodtl" = DODT-L (dodt_realbag.launch yolo:=true: DODT + its official YOLO learning module on /d400/color/image_raw;
-#   same DODT params incl. BF_DODT_EXTRA), outputs dodtl_*; e.g. BF_PASSES=dodtl. BF_YOLO_CONF: YOLO ~conf_thresh (default 0.65; params patch).
+# The override yamls (BF_*_EXTRA) are chosen by realbag_run.sh (config/), not here; unset = bf_extra_none.yaml.
+# One roscore + one bag pass per system. Writes <out_dir>/{dodt,dodtl,fapp}_native.csv (+ logger side files), config_dump/, versions.txt,
+# bag_info.txt. Refuses an existing non-empty out_dir.
+# env: BF_RATE (rosbag play rate, default 0.25 = the 30 Hz sensor at 7.5 Hz wall), BF_PASSES ("dodt fapp"), BF_OVERLAY (/scot_ws),
+#   BF_NOFIX=1 (raw mocap pose instead of the static camera pose of scripts/pose_fix.py: q_static, t_static of this bag from
+#   config/realbag_floor_calib.yaml), BF_DODT_EXTRA, BF_PCGEN_EXTRA, BF_MAP_EXTRA (override yamls, loaded after the base configs),
+#   BF_YOLO_CONF (YOLO ~conf_thresh, default 0.65). Pass "dodtl" = DODT-L (dodt_realbag.launch yolo:=true: DODT with its official YOLO
+#   module on /d400/color/image_raw; same DODT params incl. BF_DODT_EXTRA).
 set -uo pipefail
 BAG=${1:?usage: bf_realbag_replay.sh <bag> <out_dir>}; OUT=${2:?out_dir}
 PASSES=${BF_PASSES:-"dodt fapp"}; RATE=${BF_RATE:-0.25}; BF_OVERLAY=${BF_OVERLAY:-/scot_ws}

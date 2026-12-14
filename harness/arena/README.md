@@ -10,8 +10,7 @@ depth -> scot_static/umap_extract non-ground / ground clouds -> static_points_fi
 ```
 
 The reference for every flag and output is the header of the script named below; this file says how the pieces fit together.
-Building the image, the Arena workspace and the overlays: `harness/REPRODUCE.md`. The history of this harness is in git (the README up to
-commit 866384e was a dated log of every change since 2026-11-06).
+Building the image, the Arena workspace and the overlays: `harness/REPRODUCE.md`.
 
 ## Running
 
@@ -26,7 +25,6 @@ with `cmd.txt` (exact command, tree shas, dirty state) and `run.log` in its run 
 | metrics later / again | `post_queue.sh --once <run-id>`; `FORCE=1` recomputes | `post_queue.sh`, `process_run.sh` |
 | a command in the container | `arena_launch.sh job|xjob <run-id> <command>` | `arena_launch.sh` |
 | mini batch (5 front ends, compared with the paper's values) | `batch/mini_batch.sh` | `REPRODUCE.md` section 7 |
-| interactive debugging (GUI, RViz) | `../debug/scot_debug.sh` | `../debug/COMMANDS.md` |
 
 A queue line is `<run-suffix> <arena_scot_run.sh args>`; the run id becomes `q-<tag>-<suffix>`. The run arguments of a scene of the
 paper's set come from `study/make_scenes.py --args --cell <key>`, e.g.
@@ -42,8 +40,7 @@ the commit of `harness/trees.lock`), whose packages (`umap` = front end, `scot_s
 next to the framework's. The SCOT parameters are the launch defaults of `umap/launch/arena.launch` at that commit; the harness adds
 only the arm's config yaml (and `crop_mode:=maskfill_letterbox` for `scot`), and a `--scot-arg K:=V` overrides one (ablation rows;
 row 1 = `segfirst_tracker:=box`). `scot_config.txt` and `scot_params.yaml` (`roslaunch --dump-params`) record what the SCOT nodes got. `--inject` (only with `gt`) adds controlled position / velocity / dropout errors
-(`perturb_tracks.py`). Removed flags (`--start-mode time`, pre-roll, the planner tuning flags) exit 2; `--export-level det` and
-`--ref-path astar` are still accepted because old queue files carry them.
+(`perturb_tracks.py`). `--export-level det` and `--ref-path astar` name the only export level and reference path; the queue generator writes them.
 
 ### Queue generator (`study/make_queue.py`)
 
@@ -55,22 +52,20 @@ defaults of the SCOT tree), `dodt`, `dodtl`, `fapp`. `--date` is the end of ever
 `<prefix>-<cell>-s<seed>-<tag>-scot-<date>`): `--ablation box` = row 1 (`--scot-arg segfirst_tracker:=box --scot-arg segfirst_box_vel:=kf`, more
 switches with `--scot-arg K:=V`), `--ablation norematch` = row 3 (`--frontend scot_norematch`, the arm without the re-match block). The first token is the run suffix:
 `run_queue_arena_par.sh <tag> <queue-file>` turns it into the run id `q-<tag>-<suffix>`.
-`pytest study/test_make_queue.py` checks the output against the 2026-11-30 full-batch queue (1548 lines), the DODT-L baseline queue and both
-ablation queues, each with the old `--scot-arg` list removed.
+`pytest study/test_make_queue.py` checks the output against the stored queues of the paper's batch (`study/tests_data/`: the 1548-line main queue,
+the DODT-L baseline queue and both ablation queues).
 
 ### Per-episode extras (`extras/`, run by `process_run.sh`)
 
-Beside the metrics (as soon as `csv/` is written; for a GT run after them), `process_run.sh` writes `<run-dir>/extras/` for full-batch runs: `coverage.json` (`fb_cov.py`: `cov_n`, `mov_n`, `fp_slots`,
+Beside the metrics (as soon as `csv/` is written; for a GT run after them), `process_run.sh` writes `<run-dir>/extras/` for full-batch runs: `coverage.json` (`batch/coverage.py`: `cov_n`, `mov_n`, `fp_slots`,
 `slot_msgs`, `vis_movers`; every run), and for GT-front-end runs `dancetrack.json` (`dancetrack_difficulty.py`: A2 adjacent IoU, A3 relative-position
 switches, A4 occlusion) and `a1.json` (`a1_appearance.py`: A1, DINOv2 ViT-S/14 appearance similarity; needs the run recorded with `--rec-rgb`, the
-appearance venv `APPFEAT_VENV` mounted at `/venvs`, and a GPU or CPU torch). The scripts are the omen ones (`scratch/fb/fb_cov.py`,
-`dt_ws/.../dancetrack_difficulty.py`, `scratch/pl29/a1/a1_appearance.py`; A1 definition and provenance in the planning record
-`2026-12-02-harness-review/a1_provenance.md`), with `image_difficulty.py` (from branch `dtmetrics`) next to `dancetrack_difficulty.py`. Switch: `EXTRAS=auto`
+appearance venv `APPFEAT_VENV` mounted at `/venvs`, and a GPU or CPU torch). Switch: `EXTRAS=auto`
 (default: on when the scene is under `scenes/fb`), `EXTRAS=1` (every run), `EXTRAS=0`; the container does not inherit host env, so write
 `EXTRAS=1 bash /scripts/process_run.sh /runs/<id>` as the job command to force it. A run whose metrics already exist still gets its missing extras
 (`FORCE=1` recomputes them). A failed step leaves its file missing and prints `WARNING: extras/<file> missing ... keep the bag`; extras need `raw.bag`
 and `csv/`, so they come before `CLEAN_RUN=1` deletes the bag (the cleanup does not check the extras: check the warning first).
-`pytest extras/test_extras.py` covers the shell wiring and `fb_cov.py`.
+`pytest extras/test_extras.py` covers the shell wiring and `batch/coverage.py`.
 
 Parallel runs: several containers run side by side (`SLOTS=N`, own ROS / Gazebo masters per container). N-up is not equivalent to 1-up
 (MPC solve time rises), so paper numbers run with `FORMAL=1` (1-up) and every run dir records `slots.txt`. `RENDER=gpu` renders the cameras
@@ -124,8 +119,6 @@ are still written. `harness/docker/check_runs.py` prints the verdict of a run (V
 major version, so the base cells (profile v1) are built with numpy 2 and the crowd cells (profile v2) inside the image (numpy 1); cells of the
 other numpy are skipped with exit 3. A scene yaml gives the map, start and goal, the scripted agents (person or other kinds, skins, sync
 groups with trigger points) and the static clutter; its coordinates are local, world = local + `arena.offset`.
-`study_v1` and `pilot_v1` are the older sets the batch was built from (source records); `library_g1`, `lowobs_probe` and `i10_test` are
-test fixtures of `src/scot_bench/tests`.
 
 Maps and worlds: `worlds/scot_m1_corridor`, `scot_m2_rackhall`, `scot_m3_office`, `scot_m4_tjunction` (Gazebo world + occupancy map; the
 static occluders are part of the world). Lighting presets (`--lighting`): `arena_default`, `dark`, `lit`, `lit_shadows`; each is a copy of

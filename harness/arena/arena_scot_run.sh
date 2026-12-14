@@ -36,7 +36,7 @@
 # --floor-z Z (required): z of the floor in odom for the dodt / fapp ground removal (launch arg floor_z).
 # --vref V: planner reference velocity (private param ~reference_velocity of the planner node); default: weights.reference_velocity of settings.yaml.
 #   Written to vref.txt and planning_metrics.json.
-# --start-mode progress (default and only value; the `time` mode was retired 2026-12-02): each sync group of the scripted agents starts when the robot's route
+# --start-mode progress (default and only value): each sync group of the scripted agents starts when the robot's route
 #   progress reaches the group's trigger point.
 # --inject SPEC (error-injection study; only with --frontend gt): "passthrough" | "p=SIGMA_P,v=SIGMA_V,c=VISIBLE_FRACTION" (missing keys 0 / 0 / 1):
 #   perturb_tracks.py sits between the oracle (remapped to /frontend/tracks_raw, env GT_OUTPUT_TOPIC) and /frontend/tracks: per-track OU position /
@@ -55,9 +55,9 @@
 # Planner settings: planner_params.py reads robot_radius, obstacle_radius, risk, max_obstacles, integrator_step (settings.yaml), v_max (T-MPC solver
 # model), the largest scripted pedestrian speed (scene generator) and the scene's smallest pedestrian radius, and derives the adapter's margin delta;
 # it fails when a value cannot be found. They are passed to scot_arena.launch, which has no defaults for them.
-# Static channel (every front end): scot_static/umap_extract (SCOT tree; verbatim port of the v2 node) non-ground/ground clouds -> costmap_2d -> DecompUtil half-spaces in the planner. Robot:
+# Static channel (every front end): scot_static/umap_extract (SCOT tree) non-ground/ground clouds -> costmap_2d -> DecompUtil half-spaces in the planner. Robot:
 # `scot_disc` (disc R 0.25 m, RGB-D at x 0.18 m / z 0.55 m).
-# Start-up (2026-12-06): Arena-Rosnav supplies assets only (maps and worlds, actor skins and their plugin, the odometry script); its bring-up (start_arena.launch, task
+# Start-up: Arena-Rosnav supplies assets only (maps and worlds, actor skins and their plugin, the odometry script); its bring-up (start_arena.launch, task
 # generator, pedsim, map server, move_base_flex) is not started. Gazebo loads the run's world file, which already holds the scripted scene (arena_prepare.py), the robot is
 # spawned at the scene's start (scot_world.launch), and master, SCOT nodes, world, scene node, stack, recorder and the GO gate (arena_pre_go.py) start in parallel. Teardown: close the bag (SIGINT, wait), then SIGKILL the process tree.
 # Timing: phase_times.json (epoch seconds per phase) and metrics_args.txt (the arena_metrics.py arguments, for process_run.sh / post_queue.sh).
@@ -74,7 +74,7 @@ READY_TIMEOUT=180             # [s wall] /scot/perception_ok (+ the appearance n
 while [[ $# -gt 0 ]]; do case "$1" in
   --scene) SCENE="$2"; shift 2;; --frontend) FRONTEND="$2"; shift 2;; --map) MAP="$2"; shift 2;; --floor-z) FLOOR_Z="$2"; shift 2;; --lighting) LIGHTING="$2"; shift 2;;
   --duration) DURATION="$2"; shift 2;; --seed) SEED="$2"; shift 2;; --vref) VREF="$2"; shift 2;;
-  --start-mode) [[ "$2" == progress ]] || { echo "--start-mode must be progress (the time mode was retired; got $2)" >&2; exit 2; }; shift 2;;
+  --start-mode) [[ "$2" == progress ]] || { echo "--start-mode must be progress (got $2)" >&2; exit 2; }; shift 2;;
   --export-level) [[ "$2" == det ]] || { echo "--export-level must be det (got $2)" >&2; exit 2; }; shift 2;;
   --ref-path) [[ "$2" == astar ]] || { echo "--ref-path must be astar (got $2)" >&2; exit 2; }; shift 2;;
   --scot-arg) SCOT_USER_ARGS="$SCOT_USER_ARGS $2"; shift 2;; --inject) INJECT="$2"; shift 2;; --videos) VIDEOS=1; shift;; --rec-depth) REC_DEPTH=1; shift;; --rec-rgb) REC_RGB=1; shift;;
@@ -114,7 +114,7 @@ if [[ $DRY_RUN == 0 ]]; then
   # the master alone (roscore adds the roslaunch layer and the rosout node and is up 0.3 s later), started with the one path it needs while the setup files are sourced (0.16 s)
   ( exec env PYTHONPATH=/opt/ros/noetic/lib/python3/dist-packages /opt/ros/noetic/bin/rosmaster --core ) > /tmp/rosmaster.log 2>&1 &
   # one run id for every roslaunch of the run (roscore would have set /run_id): without it each roslaunch makes its own, and two that start within the same
-  # ~0.5 s both find /run_id unset, so the later one exits with "run_id on parameter server does not match declared run_id" (seen 2026-12-07, GT runs)
+  # ~0.5 s both find /run_id unset, so the later one exits with "run_id on parameter server does not match declared run_id"
   RID=$(cat /proc/sys/kernel/random/uuid)
   source /opt/ros/noetic/setup.bash; source /scot_ws/devel/setup.bash
   SCOT_TREE=${SCOT_TREE:?SCOT_TREE not set (start via arena_launch.sh)}

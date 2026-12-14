@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<!-- scot_disc: TurtleBot3-Burger-type cylindrical differential-drive robot scaled to OUR real robot (user spec 2026-11-07):
+<!-- scot_disc: TurtleBot3-Burger-type cylindrical differential-drive robot scaled to our real robot:
        body = cylinder R = 0.25 m, height 0.50 m; max speed 1.5 m/s; RGB-D camera on the front of the top disc.
      Based on Arena's `burger` entity (two driven wheels + passive casters, no laser/IMU/GPS here), with the control stack of Arena's
      `jackal` entity (ros_control diff_drive_controller, odometry from the Gazebo model state: ground truth) so that velocity/acceleration limits are

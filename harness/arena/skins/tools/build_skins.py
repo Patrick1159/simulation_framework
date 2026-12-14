@@ -8,11 +8,11 @@ Writes (all deterministic, idempotent):
   <skins>/LICENSES_ASSETS.md                               per asset: source, licence, attribution
   <assets-out>/models/<entity>/{model.config,meshes/*}     NOT in git: rsync to omen ~/SCOT/assets/skins/ (see install_skins.sh)
   <assets-out>/MANIFEST.md5                                md5 of every file (checked by install_skins.sh --verify)
---hc (2026-11-25, spec .planning/2026-11-25-hc-skins/spec.md): high-contrast clothing textures. The normal build runs first, then every pool skin's clothing texture is replaced in the asset tree
+--hc (spec .planning/2026-11-25-hc-skins/spec.md): high-contrast clothing textures. The normal build runs first, then every pool skin's clothing texture is replaced in the asset tree
 (flat man_* / actor1: generated sweater + jeans PNG injected into the DAE; HuNav / Luca: atlas contrast-enhanced and overpatterned, tools/make_hc_textures.py). Meshes, skeletons, animations, SDFs
 and gait numbers are untouched. In --hc mode the git files of the live set (entity SDFs, LICENSES_ASSETS.md, skin_table.yaml) are NOT rewritten: the table goes to skin_table_hc.yaml, and the one new
 entity (scot_actor1hc, the textured copy of the Arena built-in actor1) is added. man_red / man_green_s5 / man_red_s5 are not part of the pool and stay flat (not updated).
---hc --brighten E (2026-11-25, spec_brighten.md): additionally gives every pedestrian material an emissive term E x base colour (brighten_dae; set_color_term inserts the <emission>/<ambient> element where
+--hc --brighten E (spec_brighten.md): additionally gives every pedestrian material an emissive term E x base colour (brighten_dae; set_color_term inserts the <emission>/<ambient> element where
 an effect has none); table goes to skin_table_hc2.yaml, HC_TEXTURES.json records E. --heights-from / --heights-rig fill rendered_lit.height_m / foot_z_m of the table (flat probe values, or the rig's measured walk heights).
 Self-animated skins (Luca) are then pruned: joints that never move in the animation are merged into their nearest moving ancestor (tools/dae_prune.py, vertex change < 1 mm);
 Gazebo creates a link, a collision and visuals per joint when it loads an actor, so the scene loads faster.
@@ -135,7 +135,7 @@ def set_ambient(text, effect_id, rgb):
 def brighten_dae(text, level):
     """pedestrian brightening (spec_brighten.md): give every material of one skin DAE an EMISSIVE term of `level` x its base colour (base colour = the diffuse colour of a coloured effect, white for a
     textured one). In the Gazebo / Ogre fixed-function render the emissive colour enters the vertex light that the texture (or the colour) then multiplies, so it is a pure gain on the stock light
-    (probe 2026-11-25: textured clothing renders with light factor ~0.28 = ambient 0.4 x default ambient 0.4 + diffuse 0.5 x sun; relative colour and texture contrast are kept, no pixel can exceed its
+    (probe: textured clothing renders with light factor ~0.28 = ambient 0.4 x default ambient 0.4 + diffuse 0.5 x sun; relative colour and texture contrast are kept, no pixel can exceed its
     texel because the factor stays below 1). Ambient colours must stay <= 1: with an ambient > 1 the textured clothing rendered black (probe). Diffuse, specular, geometry and the world lighting are
     untouched. Returns (text, n_effects_changed)."""
     n = 0

@@ -13,7 +13,7 @@ Writes into the run dir R (made by arena_scot_run.sh, named after ID = the yaml'
   world/<model>/        model.sdf + model.config of every included model (the sdf arena_scene_node builds: clutter_sdf / actor_sdf / agent_model_sdf)
   skins.csv             per pedestrian: kind, the scene's skin, the sdf used, radius, rendered height (skins/skin_table.yaml), skin mode, variant
 and prints shell assignments (eval'd by arena_scot_run.sh): MAP WORLD_FILE MODEL_PATH SX SY SYAW GX GY and the planner_params keys.
-The pose of an included model is the pose /gazebo/spawn_sdf_model gave it until 2026-12-06: (x, y, z, yaw) applied to the pose of the sdf's top element
+The pose of an included model is the pose /gazebo/spawn_sdf_model gives it: (x, y, z, yaw) applied to the pose of the sdf's top element
 (gazebo_ros_api_plugin: initial pose * model pose), so an actor keeps its 0.75 m offset.
 Exit 2: bad arguments / unknown map / scene not usable; exit 4: a skin of the scene is not installed (events.txt EXIT_REASON=skin_missing)."""
 import argparse
@@ -76,7 +76,7 @@ def scene_world(raw, scn, base_world, out_dir, entities, skin_table, skins_csv):
     models = []   # (name, sdf xml, x, y, z, yaw)
     for e in clutter_entries(arena):
         if e["form"] != "dict":
-            die("list-form clutter entries were retired (2026-12-02): use the dict form")
+            die("list-form clutter entries are not supported: use the dict form")
         nm, xml, z = clutter_sdf(e)
         models.append((nm, xml, e["x"] + off[0], e["y"] + off[1], z, e["yaw"]))
     trajs = build_trajectories(scn, with_pre_roll=True)

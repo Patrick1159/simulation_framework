@@ -99,7 +99,7 @@ def variant(world, lighting, root="/ws/src/arena/simulation-setup/worlds", map_n
     in_root = os.path.dirname(os.path.dirname(os.path.dirname(src))) == os.path.abspath(root)
     # arena_rooms1 ships `models/models -> ../../gazebo_models`, a DANGLING link (it resolves to worlds/gazebo_models, the shared dir is
     # simulation-setup/gazebo_models): GAZEBO_MODEL_PATH=<world>/models then lacks model://arena_rooms1 and Gazebo renders an EMPTY world
-    # (black frames, found 2026-11-07). The copy points `models` at the shared gazebo_models dir.
+    # (black frames). The copy points `models` at the shared gazebo_models dir.
     nested = False
     inner = os.path.join(models, "models")
     shared = os.path.join(os.path.dirname(os.path.abspath(root)), "gazebo_models")

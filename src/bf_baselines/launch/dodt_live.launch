@@ -9,7 +9,7 @@
   <arg name="frame_id" default="odom"/>
   <arg name="tracks_topic" default="/frontend/tracks"/>
   <arg name="csv_prefix" default=""/>
-  <!-- Frozen DODT params (default since 2026-12-01): config/dodt_tuned.yaml on top of the Arena/upstream file, ground cut 0.30 m above
+  <!-- Tuned DODT params (default): config/dodt_tuned.yaml on top of the Arena/upstream file, ground cut 0.30 m above
        the floor. Old (upstream) behaviour: dodt_overrides:=$(find bf_baselines)/config/bf_extra_none.yaml ground_offset:=0.2 -->
   <arg name="dodt_overrides" default="$(find bf_baselines)/config/dodt_tuned.yaml"/>
   <arg name="ground_offset" default="0.30"/>

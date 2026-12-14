@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Record an image topic to an H.264 mp4 at a fixed 10 Hz of SIM time, straight from the ROS topic (no frames on disk: the omen root disk has little free space).
+"""Record an image topic to an H.264 mp4 at a fixed 10 Hz of SIM time, straight from the ROS topic (no frames on disk).
 Args (private params): ~topic (sensor_msgs/Image), ~out (mp4 path; <out>.csv gets frame index, sim time, time since GO), ~fps 10, ~size "640x480", ~label (burned into the corner).
 Frames are taken on a fixed grid of 1/fps sim seconds (the first image at or after each grid time). Time since GO = sim time minus the stamp at which the latched /scot_arena/go arrived
 (shown as `t_go`; negative before GO). The file is finalised on SIGINT / shutdown: stop the node with SIGINT BEFORE a hard kill (arena_scot_run.sh stop_videos does).

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # realbag_launch.sh <run-id> <realbag_run.sh args...>   -- the host entry of a real-bag run: one bag through one arm, scored.
-#   e.g. realbag_launch.sh rb-scot-dev-20261204 --arm scot --bag multi_3_occlusion
-#        realbag_launch.sh rb-dodt-dev-20261204 --arm dodt --bag multi_3_occlusion
+#   e.g. realbag_launch.sh rb-scot-dev-<date> --arm scot --bag multi_3_occlusion
+#        realbag_launch.sh rb-dodt-dev-<date> --arm dodt --bag multi_3_occlusion
 # Starts `arena_launch.sh job <run-id> bash $SF/harness/realbag/realbag_run.sh <args>` (tmux window in $TMUX_SESSION, $RUNS_DIR/<run-id>/
 # with cmd.txt + run.log, like every run; FG=1 = foreground, as realbag_sweep.sh uses it). The framework tree is mounted read-only
 # (SF_MODE=ro unless set). The run waits for the 1-up lock $RUNS_DIR/.gazebo_1up.lock inside its container (realbag_run.sh).

@@ -4,7 +4,7 @@
   bag_to_csv.py run.bag --out-dir out/ [--tracks-topic /scot/tracks]
       [--gt-topic /pedsim_simulator/simulated_agents] [--world-frame odom] [--camera-frame base_link]
 
-gt.csv      t,id,x,y,vx,vy        from AgentStates (Arena scene node: vx,vy = actual velocity of the scripted pose since 2026-11-08, planned velocity before; a
+gt.csv      t,id,x,y,vx,vy        from AgentStates (Arena scene node: vx,vy = actual velocity of the scripted pose; a
             gt_velocity_check (>0.2 m/s vs position differences) is stored in meta.json and warned on stderr)
 tracker.csv t,track_id,mode_idx,weight,x0..x3,P0..P15,existence   t = sensor stamp; empty frames
             get one sentinel row (track_id=-1)

@@ -9,15 +9,15 @@ fixed adapter turns into the obstacles of the T-MPC planner.
 
 Everything runs in Docker. Step by step: [`harness/REPRODUCE.md`](harness/REPRODUCE.md) (images, Arena workspace, the two overlays,
 model weights, and a mini batch that reruns episodes of the paper's batch with all five front ends in about ten minutes). Host paths:
-`harness/scot.env.example`. Images: [`harness/docker/IMAGES.md`](harness/docker/IMAGES.md). How a run works, its flags and outputs:
+`harness/scot.env.example`. How a run works, its flags and outputs:
 [`harness/arena/README.md`](harness/arena/README.md).
 
 ## Layout
 
 | Path | Contents |
 |---|---|
-| `harness/` | run harness: episode and queue scripts, metrics, scenes and their generator, Docker files, debug launcher |
-| `src/mpc_nav` | ground-truth front end, SCOT bridge, adapter to T-MPC, safety gate, static channel; real-robot launch |
+| `harness/` | run harness: episode and queue scripts, metrics, scenes and their generator, real-recording replay, Docker files |
+| `src/mpc_nav` | ground-truth front end, SCOT bridge, adapter to T-MPC, safety gate, static channel |
 | `src/scot_bench` | metrics, labeller, difficulty measures, scene library (ROS-free Python) |
 | `src/bf_baselines` | DODT / DODT-L / FAPP baselines (live front ends and real-bag runs) |
 | `src/mpc_planner`, `src/guidance_planner`, `src/roadmap`, `src/ros_tools`, `src/DecompUtil` | T-MPC planner and its dependencies |
@@ -26,6 +26,3 @@ model weights, and a mini batch that reruns episodes of the paper's batch with a
 
 Third-party repositories that are not vendored (onboard_detector, FAPP, pedestrian simulator, ...) are fetched by
 `harness/docker/fetch_third_party.sh`; their commits and local patches are in `third_party_state/`.
-
-The pre-Arena code (CasADi MPC, the TurtleBot scenes of `my_tb3_description`, the `exp` experiment package, the old adapters) was
-removed in December 2026 and is in git history (commit 866384e and earlier).

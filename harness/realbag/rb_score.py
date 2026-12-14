@@ -2,9 +2,7 @@
 """rb_score.py <bag> <tracker.csv> <frame world|legacy> [--manual] [--gt-dir D] [--calib F]: world-frame IDF1 / CLEAR-MOT of one
 tracker on one real bag. One scorer for every arm (SCOT: frame legacy; DODT, DODT-L, FAPP: frame world). Prints one json line.
 
-Moved from the laptop analysis script rb_score2.py (real-bag fix round, 2026-11-30, corrected protocol) on 2026-12-03; the scoring
-code is unchanged, only where it reads its inputs changed (the GT directory and the calibration file are arguments, the GT files are
-checked against gt.sha256 next to this script). Protocol, as written by its author:
+Protocol:
   - frames = every depth image (record time); GT person = mocap /human_pose_k in WORLD (no camera-frame GT, whose per-frame mocap
     camera orientation jitters 1-2 deg and glitches up to 36 deg), nearest sample within 0.1 s;
   - visibility = the person's mocap position projects into the 640 px colour image (0.25 m edge margin) at depth 0.2-5 m under the

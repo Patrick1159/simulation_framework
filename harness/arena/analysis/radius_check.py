@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Per-obstacle radius check (report.md 3b): the radius a front end exports for tracks that are matched to a GT agent, per GT kind.
+"""Per-obstacle radius check: the radius a front end exports for tracks that are matched to a GT agent, per GT kind.
 
 usage (container with rosbag; the core below is ROS-free and unit tested in test_radius_check.py):
     radius_check.py RUN_DIR [RUN_DIR ...] [--source obstacles|tracks|both] [--json out.json]
@@ -12,7 +12,7 @@ Sources (both read from raw.bag, only messages at/after the first /scot_arena/go
              mode-0 (x, y). Includes tentative tracks that the adapter may not export.
 GT: /pedsim_simulator/simulated_agents (ped<N> -> id N), positions linearly interpolated to the sample time; kind from scene.yaml
 (pedestrians[].kind, default person). A sample is matched to the GT agent nearest to it if that distance is <= --match-dist (0.5 m).
-Output per (front end, source, kind): n samples, n distinct track ids, median, p5, p95 of the radius. Alarm (stated in report.md 3b before
+Output per (front end, source, kind): n samples, n distinct track ids, median, p5, p95 of the radius. Alarm (stated before
 the runs): for kind person, median outside [0.20, 0.40] m or p95 > 0.60 m prints ALARM (nothing is tuned because of it).
 """
 import argparse
@@ -61,7 +61,7 @@ def summarize(matched):
 
 
 def alarm_line(frontend, source, stats):
-    """The report.md 3b alarm check on the person radius of one front end / source. Returns a one-line string."""
+    """The alarm check on the person radius of one front end / source. Returns a one-line string."""
     p = stats.get("person")
     if not p or p["n"] == 0:
         return "%-5s %-9s person: no matched samples (check not possible)" % (frontend, source)

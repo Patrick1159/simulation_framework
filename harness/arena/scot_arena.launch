@@ -8,7 +8,7 @@
              (umap/arena.launch of the SCOT tree, namespace /scot_frontend) are started by arena_scot_run.sh in their own roslaunch.
      Every front end publishes frontend_msgs/ScotTrackArray on /frontend/tracks; the adapter exports each track deterministically (constant velocity, no uncertainty). Contract of every
      frontend_<name>.launch: declares the arg floor_z (z of the floor in odom; arena_scot_run.sh takes it from the odom z at the start).
-     Common part (all front ends): umap_extract of the SCOT tree's package scot_static (verbatim port of the v2 node: detector + static cloud), adapter,
+     Common part (all front ends): umap_extract of the SCOT tree's package scot_static (detector + static cloud), adapter,
      static channel, safety gate, planner.
      The planner settings the adapter mirrors (risk ... v_ped_max) have NO defaults: arena_scot_run.sh passes them from planner_params.py
      (settings.yaml, solver model, scene generator, scene), and roslaunch fails when one is missing. -->
@@ -78,7 +78,7 @@
         <rosparam command="load" file="/scripts/arena_static_costmap.yaml" ns="costmap"/>
       </node>
     </group>
-    <!-- time decay of cells nobody re-observes (agent K) + the KNOWN static map (walls, racks, spawned clutter; uninflated) merged in: /static_costmap/planner_costmap is what T-MPC reads -->
+    <!-- time decay of cells nobody re-observes + the KNOWN static map (walls, racks, spawned clutter; uninflated) merged in: /static_costmap/planner_costmap is what T-MPC reads -->
     <include file="/scripts/scot_static_decay.launch"><arg name="r_robot" value="$(arg r_robot)"/><arg name="static_map_dir" value="$(arg static_map_dir)"/><arg name="clutter_csv" value="$(arg clutter_csv)"/></include>
   <node pkg="mpc_nav" type="safety_gate.py" name="safety_gate" output="screen">
     <param name="input_topic" value="/mpc/cmd_vel_raw"/>

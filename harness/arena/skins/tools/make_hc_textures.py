@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""make_hc_textures.py: generator of the high-contrast clothing textures of the SCOT pedestrian skins (2026-11-25, spec .planning/2026-11-25-hc-skins/spec.md).
+"""make_hc_textures.py: generator of the high-contrast clothing textures of the SCOT pedestrian skins (spec .planning/2026-11-25-hc-skins/spec.md).
 
 Why: SCOT tracks image points (Shi-Tomasi + KLT) inside the person mask. The stock Arena pedestrians are flat-coloured or low-contrast, far less textured than real clothing
 (.planning/2026-11-23-arena-difficulty/sim_texture_check.md). Every texture here is generated from numpy / PIL only (no third-party image enters the result except the

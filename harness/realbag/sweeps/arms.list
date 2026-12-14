@@ -1,0 +1,6 @@
+# One replay of the development bag per arm, each with its default configuration.
+# Run one at a time: realbag_sweep.sh <tag> sweeps/arms.list
+scot   --arm scot  --bag multi_3_occlusion
+dodt   --arm dodt  --bag multi_3_occlusion
+dodtl  --arm dodtl --bag multi_3_occlusion
+fapp   --arm fapp  --bag multi_3_occlusion

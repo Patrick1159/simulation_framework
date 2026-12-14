@@ -12,11 +12,6 @@ Arena closed loop (`harness/arena/scot_arena.launch`):
 | `safety_gate.py` | forwards the planner's `cmd_vel` only while `/scot/perception_ok` is fresh |
 | `scot_static.py`, `static_decay_gate.py`, `static_points_filter.py` | static channel (non-ground depth points to the planner's static obstacles) |
 
-Real robot (kept, not part of the Arena path): `launch/real_world_tmpc.launch` with `scripts/doa_to_tmpc.py` (UMAP tracker details to
-T-MPC obstacles) and `launch/rviz/mpc.rviz`; see `docs/real_world_handbook.md`.
-
 `msg/MPCStatus.msg`: per-solve status published by the T-MPC node on `/mpc/status` (read by `arena_metrics.py`).
 
-Tests: `pytest src/mpc_nav/test` (ROS-free except `test_doa_to_tmpc.py`, which needs `rospy` and `umap`).
-The CasADi MPC, `exp_tui`, the old bridges (`doa_to_obstacles`, `dodt_to_tmpc`, `fapp_to_tmpc`), their launches and the messages `Obstacle`, `ObstacleArray`
-were removed on 2026-12-02; they are in git history (commit 866384e and earlier).
+Tests: `pytest src/mpc_nav/test` (ROS-free).

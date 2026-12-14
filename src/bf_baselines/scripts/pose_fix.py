@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Static camera pose for the real-robot bags (2026-11-30). The camera is fixed on a table; its mocap orientation jitters 1-2 deg
-and glitches by up to 36 deg (measured), which makes every static point of the baselines' world cloud jump. On every incoming
+"""Static camera pose for the real-robot bags. The camera is fixed on a table; its mocap orientation jitters 1-2 deg
+and glitches by up to 36 deg, which makes every static point of the baselines' world cloud jump. On every incoming
 /camera/current_pose message (kept only as the clock/rate source) this node publishes the constant per-bag extrinsic
 (~q_static [x,y,z,w], ~t_static [x,y,z] from realbag_floor_calib.py, config/realbag_floor_calib.yaml: robust mean mocap pose,
 levelled on the floor plane, floor at z = 0) with the message's header, on /bf_realbag/pose (PoseStamped) and /bf_realbag/odom

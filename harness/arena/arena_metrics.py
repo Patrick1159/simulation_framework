@@ -7,7 +7,7 @@ Reads RUN/raw.bag once (load_bag) for the three readers: scot_bench bag_to_csv (
 camera_extrinsic.json) and read_bag (below), and writes
   planning_metrics.json  path length, goal, clearance/collisions vs GT pedestrians, static boxes and the static map, perception and planner
                          message counts, MPC solve time, `valid` + `invalid_reasons`, `success` (goal reached and no pedestrian collision).
-                         Goal rule (2026-11-07): success = min distance to the goal <= goal_tol at ANY time (`min_goal_distance_m`,
+                         Goal rule: success = min distance to the goal <= goal_tol at ANY time (`min_goal_distance_m`,
                          `t_goal_reached_s` after go); the run ends goal_settle s after the first entry (arena_wait.py), `t_after_goal_s`
                          records what was actually left. Per kind (scene `pedestrians[].kind`; "ped" = every scripted agent): `agent_kind`,
                          `collision_events_by_kind`, `min_clearance_by_kind_m`. Also `encounter_happened` / `encounter_detail` (below) and
@@ -20,12 +20,12 @@ camera_extrinsic.json) and read_bag (below), and writes
   encounter.json         `encounter_happened` + `detail` per agent (from the GT frames: some agent with min centre distance < 2.0 m and in the
                          camera view >= 1.0 s of the 5.0 s before it; per agent min_dist_m, t_closest_*, in_view_s_pre, flags); csv/view_count.csv
                          (persons in the view wedge per frame); events.json (`t_go_sim`).
-  difficulty.json        only with --difficulty (off by default since 2026-12-07: the paper has no difficulty axis, and the block costs about 2 s a run):
+  difficulty.json        only with --difficulty (off by default: the block costs about 2 s a run):
                          dynamic-scene difficulty (survivability + association measures) from the GT, with the pre-run script value.
   scene_check.json       validator report of the scenario + realised crossings (offset, time) from the recorded GT + Gazebo actor poses vs GT.
   csv/                   gt.csv tracker.csv camera.csv detections.csv ... (bag_to_csv); mpc_status.csv (this script: one row per /mpc/status
                          message: t_rel_go, success, solve_ms, exit_flag, exit_text and the T-MPC columns).
-Errors (policy (a), SCOT-exp 2026-12-02): the tracking, latency, encounter and difficulty blocks are all-or-nothing. A block that raises writes none
+Errors: the tracking, latency, encounter and difficulty blocks are all-or-nothing. A block that raises writes none
 of its keys, appends `metrics_error:<block>: <exception>` to `invalid_reasons` (so `valid` is false), and the other blocks are still written.
 All times are sim times. t_go = stamp of /scot_arena/goal (start of robot goal AND pedestrian script).
 """
@@ -139,8 +139,8 @@ def read_bag(read):
             for o in m.obstacles:
                 d["obs_rows"].append((m.header.stamp.to_sec(), int(o.id), o.pose.position.x, o.pose.position.y))
         elif topic == "/mpc/status":
-            # exit_flag / exit_text: solver exit code of the solve (mpc_nav/MPCStatus since 2026-11-24; bags before have none: None)
-            # T-MPC diagnostics (mpc_nav/MPCStatus since 2026-11-24, second extension): guidance classes found, selected solver / class, per-solver
+            # exit_flag / exit_text: solver exit code of the solve (None when the bag has none)
+            # T-MPC diagnostics (mpc_nav/MPCStatus): guidance classes found, selected solver / class, per-solver
             # exit code / class / objective (None / empty for bags of an older planner binary)
             d["status"].append((ts, bool(m.success), float(m.solve_time_ms), getattr(m, "exit_flag", None), getattr(m, "exit_text", None),
                                 getattr(m, "n_guidance", None), getattr(m, "best_solver", None), getattr(m, "best_class", None),
@@ -173,7 +173,7 @@ def read_bag(read):
 
 def occluding_ids(scn):
     """Ids of the scripted agents that may hide another agent from the level camera (labeler `occluding_ids`); None = all of them (every scene
-    without a low non-human agent: identical to the behaviour before 2026-11-21)."""
+    without a low non-human agent: the person rule only)."""
     ids = set(p.id for p in scn.pedestrians if p.occludes)
     return None if len(ids) == len(scn.pedestrians) else ids
 
@@ -239,9 +239,8 @@ def view_count_series(gt, person_ids, cam_t, cam_xy, cam_yaw, occ_polys, t0, t1,
     return tt, n
 
 
-# ---- encounter flag from the GT frame values (2026-11-24, user decision): no scene metadata, no front end involved.
-ENC_DIST_M = 2.0         # minimum horizontal robot-pedestrian CENTRE distance below which the episode counts as an encounter [m]. Provenance: approved pilot spec
-                         # (.planning/2026-11-23-arena-difficulty/pilot_spec.md H3, coordinator 2026-11-24); replaces the first draft 1.2 m + r_robot + r_ped.
+# ---- encounter flag from the GT frame values: no scene metadata, no front end involved.
+ENC_DIST_M = 2.0         # minimum horizontal robot-pedestrian CENTRE distance below which the episode counts as an encounter [m].
 ENC_WINDOW_S = 5.0       # the pedestrian must have been in view in the window before its closest approach
 ENC_MIN_VIEW_S = 1.0     # ... for at least this long
 ENC_DEFINITION = ("True iff a GT agent has min horizontal centre distance to the robot over the episode < 2.0 m and was in the "
@@ -415,7 +414,7 @@ def main():
     pm["min_goal_distance_m"] = float(dg.min())
     pm["goal_success"] = int(len(reached) > 0)
     pm["t_goal_reached_s"] = float(ot[reached[0]] - t_go) if len(reached) else None
-    pm["time_to_goal_s"] = pm["t_goal_reached_s"]      # legacy name (v1 metrics / vref_table)
+    pm["time_to_goal_s"] = pm["t_goal_reached_s"]      # alias
     pm["t_after_goal_s"] = float(ot[-1] - ot[reached[0]]) if len(reached) else None   # recorded settle (>= goal_settle if the run was not cut short)
     pm["mean_speed_mps"] = float(pm["path_length_m"] / max(ot[-1] - ot[0], 1e-6))
     pm["max_speed_mps"] = float(np.abs(odom[:, 4]).max())
@@ -456,7 +455,7 @@ def main():
     pm["collision_events_by_kind"] = {k: sum(episodes_below(ot, clear[i], 0.0) for i in clear if kind_of[i] == k) for k in sorted(set(kind_of.values()))}
     pm["min_clearance_by_kind_m"] = {k: (float(min(clear[i].min() for i in clear if kind_of[i] == k)) if any(kind_of[i] == k for i in clear) else None)
                                      for k in sorted(set(kind_of.values()))}
-    # attribution (2026-11-08, scot_bench.collision_attribution): robot at rest at the contact (|v| < measured odometry noise, commanded zero) =
+    # attribution (scot_bench.collision_attribution): robot at rest at the contact (|v| < measured odometry noise, commanded zero) =
     # pedestrian-induced, every other contact = robot-moving; total = collision_events_ped; static collisions are counted below, unchanged
     from scot_bench.collision_attribution import attribute_collisions
     att = attribute_collisions(ot, oxy, gt, ped_r, robot_r, ov=odom[:, 4], cmd=np.array(d["cmd"]).reshape(-1, 3) if d["cmd"] else None)
@@ -586,7 +585,7 @@ def main():
 
     def block_error(name):
         """A metrics block raised: the run becomes invalid (reason names the block and the exception), the block's keys stay absent, the other blocks
-        are still written (SCOT-exp decision 2026-12-02). Traceback to stderr (metrics.log)."""
+        are still written. Traceback to stderr (metrics.log)."""
         import traceback
         traceback.print_exc()
         e = sys.exc_info()[1]

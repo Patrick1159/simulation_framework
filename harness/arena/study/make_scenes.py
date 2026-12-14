@@ -5,7 +5,7 @@
   $SCOT_PY make_scenes.py --cell A4-M1I7c,base-M1I1lowS1 --out DIR [--seeds 5,6] [--check]
   $SCOT_PY make_scenes.py --args [--cell KEY] [--scene-root /scripts/scenes/fb]     # per-scene arena_scot_run.sh arguments, no build
 
-The bytes of a scene depend on the numpy major version (measured 2026-12-02: 12 of the 118 v1 scenes and 19 of the 22 B scenes change between numpy 1.x
+The bytes of a scene depend on the numpy major version (measured: 12 of the 118 v1 scenes and 19 of the 22 B scenes change between numpy 1.x
 and 2.x). The set was built in two environments, so each profile names its numpy major (fb_cells.yaml `numpy_major`): v2 cells (A, B, C) are built
 inside the scot-arena:noetic image ($SCOT_PY, numpy 1.x), v1 cells (base) in a python with numpy 2.x (the build env: python 3.12, numpy 2.5.4,
 scipy 1.18.1). Cells whose profile needs the other numpy are skipped with a SKIPPED line (exit 3), so the full set takes one run in each environment;

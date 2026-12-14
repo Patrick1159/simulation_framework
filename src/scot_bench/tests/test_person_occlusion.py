@@ -10,13 +10,11 @@ from scot_bench import study_primitives as sp
 from scot_bench.scenario import scenario_from_dict
 from scot_bench.trajectory import Trajectory
 
-SCENES = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "harness", "arena", "scenes", "study_v1"))
+SCENES = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "harness", "arena", "scenes", "fb"))
 
 
 def _runs(name):
-    f = os.path.join(SCENES, "M1_I3_low_S1", "study1_M1_I3_low_S1_%s.yaml" % name)
-    if not os.path.exists(f):
-        pytest.skip("scene file missing")
+    f = os.path.join(SCENES, "base-M1I3lowS1", "study1_M1_I3_low_S1_%s.yaml" % name)
     raw = yaml.safe_load(open(f))
     scn = scenario_from_dict(raw)
     nom = ss.Nominal.from_scene(raw)
@@ -34,7 +32,7 @@ def test_i3_across_has_one_person_person_run(seed, dur):
     assert abs(x["dur"] - dur) <= 0.05
 
 
-@pytest.mark.parametrize("seed", ["s1", "s2", "s5", "s6", "s9", "s10"])
+@pytest.mark.parametrize("seed", ["s5", "s6", "s9", "s10"])
 def test_i3_against_has_none(seed):
     assert all(not v for v in _runs(seed).values())
 

@@ -86,7 +86,7 @@ execute_process(COMMAND ${PATCH_EXE} -d ${FAPP_RATE_SRC} -p3 -i ${FAPP_EXTENT_PA
 if(NOT PATCH2_RC EQUAL 0)
   message(FATAL_ERROR "applying ${FAPP_EXTENT_PATCH} failed (rc ${PATCH2_RC}): ${PATCH2_OUT} ${PATCH2_ERR}")
 endif()
-# third patch (2026-11-30, user decision: fix FAPP's per-detection tracker ageing; param ~age_fix, default false = native)
+# third patch (user decision: fix FAPP's per-detection tracker ageing; param ~age_fix, default false = native)
 set(FAPP_AGE_PATCH ${TPS_DIR}/FAPP_age.patch)
 if(NOT EXISTS ${FAPP_AGE_PATCH})
   message(FATAL_ERROR "FAPP age patch not found at ${FAPP_AGE_PATCH}")

@@ -8,12 +8,12 @@ The scene's objects are part of the run's Gazebo world (arena_prepare.py writes 
 This node validates the scenario, waits until Gazebo reports every object (the clutter within 0.02 m of its scene pose, fatal otherwise), and
   3. publishes the pedestrians on /pedsim_simulator/simulated_agents (pedsim_msgs/AgentStates, string ids
      ``ped<id>``) at ~rate Hz of SIM time: pose AND twist of the scripted trajectory (the twist is the ACTUAL velocity: 0 while a
-     pedestrian is held, the derivative of the trajectory otherwise; before 2026-11-08 it was the planned velocity, also while held).
+     pedestrian is held, the derivative of the trajectory otherwise).
      Pedestrians never wait in view: a pedestrian is held at its pre-go pose, which the validator guarantees to be invisible from the robot
      start pose (FOV / depth / occlusion), until its sync group is released (start clocks below). The start clocks start at GO
-     (/scot_arena/go, std_msgs/Empty; GO = the robot's start). There is no pre-roll (retired 2026-12-02): a scene with `pre_roll` is rejected.
+     (/scot_arena/go, std_msgs/Empty; GO = the robot's start). There is no pre-roll: a scene with `pre_roll` is rejected.
      After the end of the scripted trajectory a pedestrian keeps walking with its last velocity (it does not stop in view).
-Non-human scripted agents (2026-11-21, scene type I10; PedSpec.kind != person: robot / cart / box / ...): same trajectory, clock and AgentState
+Non-human scripted agents (scene type I10; PedSpec.kind != person: robot / cart / box / ...): same trajectory, clock and AgentState
      as a pedestrian, name ``ped<id>`` (every consumer that filters ``ped*`` keeps working), AgentState.type = kind (the actor plugin only reacts to
      actor names). Spawned as a NON-static model with gravity off and NO collision element (visual only, like the pedestrians: collisions are
      evaluated from GT): ``model: prim`` (default) = one box ``size`` at z = h/2, or ``model: <path.sdf>`` (a dropped-in model: its root <model name>
@@ -22,18 +22,18 @@ Non-human scripted agents (2026-11-21, scene type I10; PedSpec.kind != person: r
 Arena's own pedsim keeps publishing its (here: no) background agents on the same topic; ids do not clash
 (PedsimGazeboActorPlugin only reacts to its own id).
 Static occluders: the scene yaml must have `arena.occluders_by: world` (the occluder polygons are part of the Gazebo world, own map): the node neither
-spawns nor verifies them. Any other value is rejected (the `arena` mode and the box fallback were retired 2026-12-02; every scene of scenes/fb is `world`).
+spawns nor verifies them. Any other value is rejected (every scene of scenes/fb is `world`).
 Pedestrian skin: PedSpec.skin `arena_<name>` -> Arena dynamic entity `<name>/sdf/<name>.sdf` (~skin_dir); unknown skin -> ~actor_sdf / actor1.
 Parameter: ~scenario (the scene yaml path); everything else is constant (rate 50 Hz, frame odom, scenario `arena.offset`, Arena's actor1 / skin sdf).
 Static layer (scot_bench.static_layout): `arena.clutter` entries in dict form {id, shape: box|cyl, x, y, yaw, sx, sy | r, h, cls, occludes, color, role}: boxes and
      cylinders spawned as static models ``clutter_<id>``, verified in /gazebo/model_states (pose within 0.02 m, fatal otherwise). The list form
-     [cx, cy, sx, sy, h, yaw] was retired 2026-12-02 (no scene of scenes/fb has it) and is rejected.
-Start clocks (plan 4.4). Every agent has a local clock tau (its trajectory is `timed`: samples at tau0 + k*dt, onset tau_on, held at the first
+     [cx, cy, sx, sy, h, yaw] is rejected (no scene of scenes/fb has it).
+Start clocks. Every agent has a local clock tau (its trajectory is `timed`: samples at tau0 + k*dt, onset tau_on, held at the first
      sample before). Scene yaml per pedestrian: `start: {sync_group: g, s_trigger_m: s*, tau_trigger_s: tau*}`. tau(g) = tau* + (t_sim - T_f(g)) from the
      moment T_f(g) the robot's progress s(t) first reaches s*; before T_f the agent is held at its first sample (invisible by the study design).
      s(t) = running maximum of the projection of /scot_disc/odom onto the start -> goal segment; T_f is the linear interpolation between the odom samples
      around the crossing. A trigger that is never reached stays held: there is DELIBERATELY NO time-out fallback (a fallback start would change what the
-     episode means). Requires a start block on every agent and tau_on >= tau* (checked at start-up). The `time` start mode was retired 2026-12-02.
+     episode means). Requires a start block on every agent and tau_on >= tau* (checked at start-up).
      The latched /scot_arena/triggers (std_msgs/String, JSON, republished at every fire; recorded in the bag) carries t_go and per group {s_trigger_m,
      tau_trigger_s, agents, fired, T_f, s_fire} (sim seconds).
 `study.held_onset: true` (scene yaml) is passed to the validator as ``held_onset=True`` (an onset after GO is accepted when the held pose is invisible).
@@ -215,7 +215,7 @@ def agent_groups(raw, trajs):
 
 
 def check_progress_scene(scene_agents, of, groups, trajs, tol=1e-6):
-    """Progress-mode requirements (plan 4.4 constraint 1); returns a list of problems (empty = ok): a start block on every agent, tau_on >= tau* - tol
+    """Progress-mode requirements; returns a list of problems (empty = ok): a start block on every agent, tau_on >= tau* - tol
     (the node passes tol = the scene's dt: the onset of a sampled trajectory is quantised to its grid)."""
     bad = []
     for pid in scene_agents:
@@ -240,11 +240,11 @@ def main():
     study = raw.get("study", {}) or {}
     for p in scn.pedestrians:
         if float((p.trajectory or {}).get("pre_roll", 0.0) or 0.0) != 0.0:
-            rospy.logfatal("pedestrian %d has pre_roll: the pre-roll protocol was retired (2026-12-02)", p.id)
+            rospy.logfatal("pedestrian %d has pre_roll: pre-roll is not supported", p.id)
             sys.exit(2)
     arena = raw.get("arena", {}) or {}
     if arena.get("occluders_by") != "world":
-        rospy.logfatal("arena.occluders_by must be 'world' (got %r): the `arena` mode and the box fallback were retired (2026-12-02)", arena.get("occluders_by"))
+        rospy.logfatal("arena.occluders_by must be 'world' (got %r)", arena.get("occluders_by"))
         sys.exit(2)
     trajs = build_trajectories(scn, with_pre_roll=True)      # one grid from -max(pre_roll) (= from the first sample: no scene has a pre_roll); a pedestrian is held at its first sample until its onset
     vkw = {"held_onset": True} if study.get("held_onset") else {}

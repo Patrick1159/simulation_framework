@@ -5,8 +5,8 @@
 # records stamped into planning_metrics.json), and records `metrics_done` in phase_times.{tsv,json}.
 # A run dir that already has planning_metrics.json is skipped (FORCE=1 recomputes; delete csv/ yourself for a fresh bag_to_csv).
 # No ROS master is needed (bag_to_csv.py reads /tf into a tf2 buffer without the debug service).
-# Per-episode extras of the full batch (extras/, moved from omen scratch/fb/fb_episode.sh), beside the metrics (as soon as csv/ is written), into <run-dir>/extras/:
-#   coverage.json (fb_cov.py; every run), and for GT-front-end runs dancetrack.json (dancetrack_difficulty.py, A2/A3/A4) and a1.json (a1_appearance.py, A1; needs the
+# Per-episode extras of the full batch (extras/), beside the metrics (as soon as csv/ is written), into <run-dir>/extras/:
+#   coverage.json (coverage.py; every run), and for GT-front-end runs dancetrack.json (dancetrack_difficulty.py, A2/A3/A4) and a1.json (a1_appearance.py, A1; needs the
 #   run recorded with --rec-rgb and the appearance venv at /venvs). EXTRAS=auto (default): on when the run's scene is a scenes/fb scene; EXTRAS=1 on for every
 #   run; EXTRAS=0 off. A step that fails leaves its file missing (WARNING, exit status 1); existing outputs are skipped unless FORCE=1. They need raw.bag (a1)
 #   and csv/ (all), so they run before CLEAN_RUN deletes the bag. arena_launch.sh does not forward env into the container: only the default applies there.
@@ -23,7 +23,7 @@ done
 [[ ${#DIRS[@]} -gt 0 ]] || { echo "no run dir with raw.bag under: $*" >&2; exit 2; }
 # study maps scot_m1..m4: arena_metrics.py loads the map through map_check.load (worlds/<map>/map); a metrics container that never ran arena_scot_run.sh needs the links too
 SCRIPTS=$SD bash $SD/install_worlds.sh >&2 || log "WARNING: install_worlds.sh failed"
-# ---- extras (verbatim scripts of fb_episode.sh; run dir instead of /r/$rel, a per-run temp dir instead of /tmp/dt and /tmp/crops.npz)
+# ---- extras (a per-run temp dir holds the intermediate files)
 SCOT_PY=${SCOT_PY:-/opt/conda/envs/scot/bin/python}; EXTRAS=${EXTRAS:-auto}
 extras_wanted() {   # extras_wanted <run-dir>
   case "$EXTRAS" in 1) return 0;; 0) return 1;; esac
@@ -35,7 +35,7 @@ run_extras() {      # run_extras <run-dir>; returns 1 when an expected output is
   [[ "$(cat "$R/frontend_variant.txt" 2>/dev/null)" == gt ]] && GT=1
   log "extras $R (GT=$GT)"
   if [[ ! -s $E/coverage.json || "${FORCE:-0}" == 1 ]]; then
-    $SCOT_PY $SD/extras/fb_cov.py "$R" "$E/coverage.json" >> "$E/extras.log" 2>&1 || log "WARNING: fb_cov.py failed ($R)"
+    $SCOT_PY $SD/batch/coverage.py "$R" "$E/coverage.json" >> "$E/extras.log" 2>&1 || log "WARNING: coverage.py failed ($R)"
   fi
   if [[ $GT == 1 ]]; then
     if [[ ! -s $E/dancetrack.json || "${FORCE:-0}" == 1 ]]; then

@@ -153,17 +153,6 @@ def test_held_onset_is_opt_in():
     assert "starts_after_go" not in validate_scenario(scn, held_onset=True).kinds()
 
 
-def test_library_g1_validates_unchanged():
-    files = sorted(glob.glob(os.path.join(ROOT, "harness", "arena", "scenes", "library_g1", "*.yaml")))[:6]
-    if not files:
-        pytest.skip("no library_g1 scenes")
-    for f in files:
-        scn = load_scenario(f)
-        a, b = validate_scenario(scn), validate_scenario(scn, held_onset=False)
-        assert str(a) == str(b)
-        assert a.ok, "%s: %s" % (os.path.basename(f), a)
-
-
 # ------------------------------------------------------------------------------------------------ occlusion bands
 def test_bands_from_coast_times():
     b = ss.occlusion_bands()

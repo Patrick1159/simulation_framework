@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Dump the depth images of a run's raw.bag for the offline tracker replay (DOA umap/test/track_replay.cpp --evidence).
+"""Dump the depth images of a run's raw.bag for offline replays.
 
 usage: extract_depth.py RUN_DIR/raw.bag OUT_DIR [--topic /scot_disc/rgbd/depth/image_raw] [--stride 2]
 

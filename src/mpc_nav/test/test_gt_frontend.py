@@ -103,13 +103,3 @@ def test_agent_radii_non_person_is_the_enclosing_circle_of_the_footprint():
 def test_agent_radii_non_person_without_size_falls_back_to_radius():
     assert gt.agent_radii({"pedestrians": [{"id": 4, "kind": "cart", "radius": 0.4}]}) == {4: 0.4}
     assert gt.agent_radii({}) == {} and gt.agent_radii(None) == {}
-
-
-def test_agent_radii_on_the_i10_scene_yaml():
-    import yaml
-    p = os.path.join(os.path.dirname(__file__), "..", "..", "..", "harness", "arena", "scenes", "i10_test",
-                     "arena_i10_test_map_empty.yaml")
-    if not os.path.exists(p):
-        pytest.skip("scene yaml not in this tree")
-    r = gt.agent_radii(yaml.safe_load(open(p)))
-    assert r[1] == 0.25 and r[2] == pytest.approx(0.2828, abs=1e-3)

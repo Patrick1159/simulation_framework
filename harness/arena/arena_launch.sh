@@ -55,7 +55,7 @@ echo "cpuset=${CPUSET:-all}" > "$L/cpuset.txt"
 GITOPTS=""; for g in $SF $SCOT_TREE; do if [ -f "$g/.git" ]; then c=$(git -C $g rev-parse --git-common-dir 2>/dev/null || true); [ -n "$c" ] && [ -d "$c" ] && GITOPTS="$GITOPTS -v $c:$c:ro"; fi; done
 # the SCOT tree (target of the overlay's umap / scot_static links) read-only at its host path; its git dir is in GITOPTS above
 SCOTOPT="-v $SCOT_TREE:$SCOT_TREE:ro -e SCOT_TREE=$SCOT_TREE"
-# SCOT front end (masktrack_node): FastSAM-s weights (the image's /home/patrick/FastSAM -> /home/user/FastSAM has no weights), the appearance venv (dinov2 repo / weights, resnet50).
+# SCOT front end: FastSAM-s weights (the image's /home/user/FastSAM has the code, no weights) and the appearance venv (dinov2 repo and weights).
 # Mounted only when the host dir exists (docker -v would create it as root).
 FW=${FASTSAM_WEIGHTS:?FASTSAM_WEIGHTS (scot.env)}; [ -d "$FW" ] && SCOTOPT="$SCOTOPT -v $FW:/home/user/FastSAM/weights:ro"
 AV=${APPFEAT_VENV:?APPFEAT_VENV (scot.env)}; [ -d "$AV" ] && SCOTOPT="$SCOTOPT -v $AV:/venvs:ro"
@@ -76,7 +76,7 @@ fi
 VIDOPT=""
 if [ "$MODE" = scot ] && [[ " $* " == *" --videos "* ]]; then VIDEOS_ROOT=${VIDEOS_ROOT:?VIDEOS_ROOT (scot.env)}; mkdir -p "$VIDEOS_ROOT" && VIDOPT="-v $VIDEOS_ROOT:/videos" || { echo "cannot create $VIDEOS_ROOT" >&2; exit 1; }; fi
 DOCKER="docker run --rm --init --name $R $CPUOPT $GITOPTS --gpus all --ipc=host -e NVIDIA_DRIVER_CAPABILITIES=all -e RUN_DIR=/runs/$R \
- -v $ARENA_WS:/ws -v $OVERLAY:/scot_ws -v $SF:$SF:$SFM -e SF=$SF -e VIDEOS_HOST_ROOT=${VIDEOS_ROOT:-} -v $RUNS_DIR:/runs -v $SCRIPTS:/scripts:ro -v $SF/harness/docker:/docker:ro -v ${CLIP_CACHE:?CLIP_CACHE (scot.env)}:/home/user/.cache/clip:ro $ASSETOPT $SCOTOPT $VIDOPT $TMPOPT -w /ws $XOPTS $IMG"
+ -v $ARENA_WS:/ws -v $OVERLAY:/scot_ws -v $SF:$SF:$SFM -e SF=$SF -e VIDEOS_HOST_ROOT=${VIDEOS_ROOT:-} -v $RUNS_DIR:/runs -v $SCRIPTS:/scripts:ro -v $SF/harness/docker:/docker:ro $ASSETOPT $SCOTOPT $VIDOPT $TMPOPT -w /ws $XOPTS $IMG"
 case $MODE in
   host) printf '#!/usr/bin/env bash\ncd %s\nbash -c %q\n' "$SCRIPTS" "$*" > "$L/cmd.sh" ;;
   job)  printf '#!/usr/bin/env bash\n%s bash -c %q\n' "$DOCKER" "$*" > "$L/cmd.sh" ;;

@@ -1,9 +1,7 @@
 # harness/realbag: real-robot bag replay and scoring
 
 One entry for every real-bag run: one bag through one arm (SCOT, DODT, DODT-L or FAPP), its tracks converted to one tracker format and
-scored by one scorer (world-frame IDF1 / CLEAR-MOT against the mocap GT). Replaces, as of 2026-12-03, the omen-only flows
-`scratch/tune_scot/{run,run2,inner,replay,sweep*}.sh` (SCOT tuning), `rbbl2/rbbl3/rbdl3_run.sh` with `scratch/rb30/**/driver*.sh` (baseline
-runs and their tuning) and the laptop scorer `rb_score2.py` with its wrappers. The script headers are the reference for every option.
+scored by one scorer (world-frame IDF1 / CLEAR-MOT against the mocap GT). The script headers are the reference for every option.
 
 ## Run
 
@@ -27,19 +25,13 @@ It writes `$RUNS_DIR/realbag-<tag>.summary` (one line per run with EXIT and the 
 | arm | replay | defaults | tune with |
 |---|---|---|---|
 | `scot` | `scot_replay.sh`: roscore, `rosparam load` of each `--params` file, then the SCOT tree's `src/umap/launch/realbag.launch` (+ `realbag.yaml`), rate 0.04 | the SCOT tree's launch and module defaults (one parameter source; nothing SCOT-specific lives here) | `--params` (node private params, e.g. `segfirst_node: {v_min: 2}`), `--scot-arg K:=V` (launch args) |
-| `dodt` | `bf_replay.sh` pass dodt: `src/bf_baselines/launch/dodt_realbag.launch`, rate 0.25 | `config/dodt.yaml` (frozen c1) | `--extra` (replaces the default) |
-| `dodtl` | pass dodtl: the same launch with `yolo:=true` | `config/dodtl.yaml` (frozen m4), YOLO conf 0.65, cpu | `--extra`, `--yolo-conf`, `--yolo-device` |
-| `fapp` | pass fapp: `fapp_realbag.launch` (pointcloud_generator + `fapp_live`) | `config/fapp_map.yaml` (f2) + `config/fapp_pcgen.yaml` (p11) | `--extra` (mot_mapping), `--pcgen-extra` |
+| `dodt` | `bf_replay.sh` pass dodt: `src/bf_baselines/launch/dodt_realbag.launch`, rate 0.25 | `config/dodt.yaml` | `--extra` (replaces the default) |
+| `dodtl` | pass dodtl: the same launch with `yolo:=true` | `config/dodtl.yaml`, YOLO conf 0.65, cpu | `--extra`, `--yolo-conf`, `--yolo-device` |
+| `fapp` | pass fapp: `fapp_realbag.launch` (pointcloud_generator + `fapp_live`) | `config/fapp_map.yaml` + `config/fapp_pcgen.yaml` | `--extra` (mot_mapping), `--pcgen-extra` |
 
-The baseline configs are the frozen dev-bag choices of the three 2026-11-30/12-01 tuning rounds, copied verbatim with their provenance
-in the header; `test_realbag.py` checks they equal the Arena frozen values (`src/bf_baselines/config/dodt*_tuned.yaml`, the
-`fapp_live.launch` defaults) up to the floor height. `--extra none` is the untuned base (`bf_extra_none.yaml`). An `--extra` file replaces
-the default, as the old `BF_*_EXTRA` did, so the old sweep yamls (complete overrides) rerun unchanged.
-
-`config/scot_tune_20261202/` holds the omen SCOT tuning configs of 2026-12-02/03 (verbatim). They ran with V_MIN 3 as the module default;
-the SCOT tree now has V_MIN 2, so to rerun one as it ran, load `config/scot_vmin3_omen.yaml` first:
-`--params config/scot_vmin3_omen.yaml --params config/scot_tune_20261202/lp16.yaml`. w02/w05 had no yaml, only `velocity_window:=0.2/0.5`
-(`--scot-arg`).
+The baseline configs are the values tuned on the development bag; `test_realbag.py` checks that they equal the Arena values
+(`src/bf_baselines/config/dodt*_tuned.yaml`, the `fapp_live.launch` defaults) up to the floor height. `--extra none` is the untuned base
+(`bf_extra_none.yaml`). An `--extra` file replaces the default.
 
 ## Bags and GT
 
@@ -71,10 +63,10 @@ Re-scoring an existing run on any host: `python3 harness/realbag/rb_score.py <ba
 | `realbag_launch.sh` | host entry (one run) |
 | `realbag_sweep.sh` | host, a list of runs one at a time |
 | `realbag_run.sh` | container: options, defaults, lock, replay, convert, score (`--dry-run` prints the resolved settings) |
-| `scot_replay.sh` | container: SCOT replay (from omen `inner.sh` + `replay.sh`) |
-| `bf_replay.sh` | container: baseline replay (the archived `bf_realbag_replay.sh`, tree path only changed) |
-| `scot_realbag_to_scorer.py`, `bf_realbag_to_scorer.py` | track converters (verbatim) |
-| `rb_score.py`, `gt.sha256` | the scorer (from `rb_score2.py`, scoring code unchanged) and its GT manifest |
-| `config/` | frozen baseline overrides, SCOT tuning configs |
-| `sweeps/` | list files (`bv_proofs.list`: the reproduction runs against omen) |
+| `scot_replay.sh` | container: SCOT replay |
+| `bf_replay.sh` | container: baseline replay |
+| `scot_realbag_to_scorer.py`, `bf_realbag_to_scorer.py` | track converters |
+| `rb_score.py`, `gt.sha256` | the scorer and its GT manifest |
+| `config/` | the baselines' tuned overrides |
+| `sweeps/` | list files (`arms.list`: one replay of the development bag per arm) |
 | `test_realbag.py` | pytest: argument flow, config consistency, scorer, converters |

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static world of one run as small files (work package H7, Part D reads them without the repo): the occupancy map and the scene's static clutter.
+"""Static world of one run as small files (readable without this repository): the occupancy map and the scene's static clutter.
   export_static_map.py --map NAME --scene scene.yaml --out-dir RUN_DIR [--maps-root DIR]
 Writes RUN_DIR/static_map/{map.yaml, map.png} (copies of the Arena map used), RUN_DIR/static_map.json (resolution, origin, size, image row convention, frame, free/occupied thresholds,
 md5 of the png) and RUN_DIR/clutter.csv: one row per spawned static object, world frame (= scene local + arena.offset):

@@ -7,7 +7,7 @@
 # `WS=$SF BUILD=0 select_planner.sh tmpc` BEFORE this build. Writes /scot_ws/BUILT_FROM.txt: sf / scot sha, dirty state of both, planner, the link
 # target of every package (`link <pkg> <target>`), and `stamp:` = overlay_stamp.sh of the overlay (hash of the build-input files only, see there;
 # arena_launch.sh recomputes it before every scot run and refuses to start on a mismatch); the sha and dirty lines are informational.
-# A package whose link target changed since the last build (e.g. `umap` was the v2 package of src/DOA until 2026-12-03) is `catkin clean`ed first,
+# A package whose link target changed since the last build is `catkin clean`ed first,
 # so no build products of the other source survive.
 set -eo pipefail
 source /opt/ros/noetic/setup.bash
@@ -29,8 +29,8 @@ if [[ -f BUILT_FROM.txt ]]; then   # same package name, other source (link targe
       [[ -L src/$k && -d build/$k ]] || continue; new=$(readlink src/$k)
       [[ "$new" == "$old" ]] || { echo "link target of $k changed ($old -> $new): catkin clean $k"; catkin clean -y "$k"; }
     done < <(grep '^link ' BUILT_FROM.txt)
-  else   # overlay built before 2026-12-03 (no link lines): umap was the v2 package, pointcloud_generator its copy in src/DOA
-    for k in umap pointcloud_generator; do [[ -d build/$k ]] && { echo "overlay built from the old layout: catkin clean $k"; catkin clean -y "$k"; }; done
+  else   # overlay without link lines in BUILT_FROM.txt: its umap and pointcloud_generator may come from another source
+    for k in umap pointcloud_generator; do [[ -d build/$k ]] && { echo "overlay without link records: catkin clean $k"; catkin clean -y "$k"; }; done
   fi
 fi
 catkin build --no-status --summarize "$@"

@@ -127,7 +127,7 @@ def plan(cell, seed, mx, b, rng):
     if I == "I9":
         return "I9", sp.build_i9, dict(level=cell["level"], bands=bands)
     if I == "I10":
-        kw = dict(kind=cell["kind"], mode="cross" if (seed % 2 and cell["kind"] != "cart") else "headon")      # a cart only ever goes head-on (decision 2026-11-21/22)
+        kw = dict(kind=cell["kind"], mode="cross" if (seed % 2 and cell["kind"] != "cart") else "headon")      # a cart only ever goes head-on
         if kw["mode"] == "cross" and anch:
             a = anch[int(rng.integers(len(anch)))]
             kw.update(s_y=a["s"], side=a["side"], exit_along=cell["map"] in mx["exit_along_maps"])

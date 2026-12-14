@@ -1,4 +1,4 @@
-"""ROS-free tests of perturb_tracks.py (spec 2026-12-02): python3 -m pytest -q test_perturb_tracks.py
+"""ROS-free tests of perturb_tracks.py: python3 -m pytest -q test_perturb_tracks.py
 Stationary sigma and autocorrelation of the OU processes, visible fraction and mean gap of the coverage chain within 5 % over >= 1e5 steps,
 bit-identical passthrough, common random numbers across levels."""
 import math

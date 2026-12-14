@@ -2,7 +2,7 @@
 
 For every GT pedestrian the chain starts at its FIRST VISIBLE frame (FOV, range, not occluded; the
 caller supplies ``visible_at``) at or after ``max(t_min, motion onset)`` and lists when each stage first reacted to it
-(2026-11-08: a pedestrian that stands still in view cannot be a mover yet; the latency of the mover chain is measured from
+(a pedestrian that stands still in view cannot be a mover yet; the latency of the mover chain is measured from
 the moment it is both visible and moving. ``t_onset[pid]`` = first GT time at which its speed from POSITION differences
 exceeds a small floor, see :func:`motion_onsets`; without ``t_onset`` the chain starts at the first visible frame as before.
 ``rec["t_fov_entry"]`` keeps the plain first visible frame, ``rec["n_det_before_onset"]`` /

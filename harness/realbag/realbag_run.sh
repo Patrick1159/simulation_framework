@@ -18,7 +18,7 @@
 # General:
 #   --out <dir>           output dir (default $RUN_DIR/out); must not hold results
 #   --dry-run             print the resolved settings and the commands, run nothing (no lock, no ROS)
-# Relative yaml paths are relative to this directory (harness/realbag/), e.g. config/scot_tune_20261202/v2.yaml.
+# Relative yaml paths are relative to this directory (harness/realbag/).
 # Env: RB_BAGS (default /bags), RB_GT (default $RB_BAGS/gt), RB_LOCK (default /runs/.gazebo_1up.lock = $RUNS_DIR/.gazebo_1up.lock on the
 #   host, the 1-up lock of the Arena batches; empty = no lock), SF / SCOT_TREE (set by arena_launch.sh; SF defaults to this tree).
 # Writes $RUN_DIR/realbag.txt (resolved settings), <out>/ (replay outputs, scorer/<arm>.csv), $RUN_DIR/score.json (all frames) and

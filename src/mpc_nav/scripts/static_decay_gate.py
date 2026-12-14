@@ -25,7 +25,7 @@ costmap and the map keep the static world, and the reference path is re-planned 
 Output /static_costmap/decayed_costmap (same grid, cells forgotten set to 0) = the perceived grid after decay; /scot/static_decay_stats =
 [stamp, n_lethal_in, n_dropped, T_decay, n_known_added].
 
-Known static map (2026-11-24, pilot decision): what T-MPC reads is /static_costmap/planner_costmap = max(decayed perceived grid, the KNOWN static map rasterised into the same
+Known static map (pilot decision): what T-MPC reads is /static_costmap/planner_costmap = max(decayed perceived grid, the KNOWN static map rasterised into the same
 rolling window). Known = walls and racks of the Arena map plus the footprints of the episode's spawned static clutter (known_static.py; the same set the A* reference path
 is planned on). It is NOT inflated: this grid goes to the planner's DecompUtil module, which shifts every half-space by robot radius + margin + half a cell itself (decomp_constraints.cpp;
 arena_static_costmap.yaml "no inflation"), so inflating here would count the robot radius twice. Reason: the time decay above forgets real static cells beside or behind a stopped

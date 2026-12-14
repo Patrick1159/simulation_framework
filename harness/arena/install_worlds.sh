@@ -5,15 +5,15 @@
 # For every <SCRIPTS>/worlds/scot_m*/ it creates a REAL directory <ARENA_WORLDS>/<name>/ holding
 #   map/    a REAL, writable directory holding one symlink per file of <SCRIPTS>/worlds/<name>/map (map.yaml, map.png: task generator, map_check.py,
 #           metrics). Arena's map_distance_node writes map/distance_map.png into the directory it reads the map from, and <SCRIPTS> is mounted read-only,
-#           so a symlink to the whole directory made Arena die with "Read-only file system" (M3/M4, 2026-11-21). Only files are linked; Arena's own
+#           so a symlink to the whole directory made Arena die with "Read-only file system". Only files are linked; Arena's own
 #           output (distance_map.png) lives in the real directory. A distance_map.png older than map.png is deleted (Arena reuses an existing one
-#           without checking that the map is the same). Pre-2026-11-22 installs (map = symlink to the directory) are converted.
+#           without checking that the map is the same). An install whose map is a symlink to the directory is converted.
 #   worlds  -> <SCRIPTS>/worlds/<name>/worlds    (<name>.world: Gazebo, make_world_variant.py)
 #   models  -> ../../gazebo_models               (make_world_variant.py links models/ from the source world; Arena sets GAZEBO_MODEL_PATH to it)
 #   scenarios/                                   a REAL, writable directory: arena_scot_run.sh writes the per-run scenario json there, while /scripts is read-only
-# (structure.json is not linked: only the laptop-side generator tools read it.) Links are replaced atomically (temp link + mv -T) and only when they
+# (structure.json is not linked: only the generator tools read it.) Links are replaced atomically (temp link + mv -T) and only when they
 # differ, so a container that is running does not see a link disappear. Existing Arena worlds are never touched.
-# Environment overrides (laptop tests): SCRIPTS (default /scripts), ARENA_WORLDS (default /ws/src/arena/simulation-setup/worlds).
+# Environment overrides (tests): SCRIPTS (default /scripts), ARENA_WORLDS (default /ws/src/arena/simulation-setup/worlds).
 set -u
 SCRIPTS=${SCRIPTS:-/scripts}
 ARENA_WORLDS=${ARENA_WORLDS:-/ws/src/arena/simulation-setup/worlds}

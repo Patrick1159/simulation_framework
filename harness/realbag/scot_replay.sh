@@ -1,16 +1,10 @@
 #!/usr/bin/env bash
 # scot_replay.sh <bag> <out_dir> [params.yaml ...]  -- runs INSIDE scot-arena:noetic (started by realbag_run.sh --arm scot): SCOT on one
-# real-robot bag. = omen ~/SCOT/scratch/tune_scot/inner.sh (roscore first, then `rosparam load` of each params file, so a node's private
-# params can be overridden before the launch) + replay.sh (copy of the archived scot_realbag_replay.sh), 2026-12-03:
-#   - one SCOT tree ($SCOT_TREE, mounted read-only by arena_launch.sh): launch src/umap/launch/realbag.launch and
-#     config/realbag.yaml by path, nodes from the ONE overlay /scot_ws (its umap links into the same tree). Before: launch from
-#     rb_ws/src/DOA, nodes from the overlay /v11_ws of rm_ws/src/DOA.
-#   - no launch-argument list: the 12 arguments the replay used to pass (LARGS: frontend segfirst, dyntest_confirm 1/1, legacy_dyntest,
-#     dinov2_vits14, legacy_udepth_thresh false, umap_visualize false, masktrack_diag_dump false, legacy_velmeas true,
-#     udepth_ground_z_offset -0.73, masktrack_shed true, use_appearance true) are the launch defaults of the SCOT tree (its
-#     docs/params_before_after.md). EXTRA_LARGS (env, from realbag_run.sh --scot-arg K:=V) is appended as before.
-#   - params files: any number, loaded in order (before: one cfg/<cfg>.yaml); override_applied.txt = `rosparam get /<ns>` for every
-#     top-level key of every file (before: /segfirst_node only).
+# real-robot bag. roscore first, then `rosparam load` of each params file (so a node's private params can be overridden before the
+# launch), then the SCOT tree's launch ($SCOT_TREE, mounted read-only by arena_launch.sh): src/umap/launch/realbag.launch with
+# config/realbag.yaml by path, nodes from the overlay /scot_ws (its umap links into the same tree). The SCOT parameters are the launch
+# defaults of that tree; EXTRA_LARGS (env, from realbag_run.sh --scot-arg K:=V) is appended. Params files: any number, loaded in order;
+# override_applied.txt = `rosparam get /<ns>` for every top-level key of every file.
 # rosbag play --clock at RATE (env, default 0.04: zero sheds on the dev bag). Writes <out>/kf_log/*.csv.gz (fine_tracks = the published
 # tracks), perc.log, rosparam_dump.yaml, rosnode_list.txt, bagplay.log, versions.txt, roscore.log, override_applied.txt, params_<n>_<file>.
 set -uo pipefail

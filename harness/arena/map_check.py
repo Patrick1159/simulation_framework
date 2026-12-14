@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Occupancy-map helpers for the Arena harness: free-space checks (robot start, goal, straight route, crossing lines) and a
 straight-corridor survey. Works on an Arena `worlds/<map>/map/map.yaml` (ROS map_server format; world frame = map frame).
-Needs numpy, scipy, PIL, yaml (laptop python or /opt/arena_venv in the container).
+Needs numpy, scipy, PIL, yaml (any Python with them, or /opt/arena_venv in the container).
 
   map_check.py check  --map MAP [--maps-root DIR] --scene SCENE.yaml [--robot-radius 0.25] [--out JSON]
       scene start/goal/occluders/crossing lines are LOCAL coordinates, world = local + scene arena.offset (as arena_scot_run.sh);
@@ -119,7 +119,7 @@ def check_scene(m, scene, r_robot, start_world=None):
             cl = np.array([m.clearance(x, y) for x, y in pts])
             ped[str(pid)] = {"min_clearance": float(cl.min()), "min_at": [float(v) for v in pts[cl.argmin()]],
                              "start": [float(v) for v in pts[0]], "end": [float(v) for v in pts[-1]]}
-    except Exception as e:  # scot_bench not importable (laptop without PYTHONPATH)
+    except Exception as e:  # scot_bench not importable (no PYTHONPATH)
         ped["_error"] = repr(e)
     res["pedestrians"] = ped
     occ = {}

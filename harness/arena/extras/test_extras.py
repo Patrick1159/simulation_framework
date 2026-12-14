@@ -1,6 +1,6 @@
-"""pytest for the per-episode extras wiring in process_run.sh and for fb_cov.py on a tiny synthetic run. The shell block between the markers
+"""pytest for the per-episode extras wiring in process_run.sh and for batch/coverage.py on a tiny synthetic run. The shell block between the markers
 '# ---- extras' and 'RC=0' of process_run.sh is sourced on its own (the rest needs ROS and a container); python = the interpreter running pytest
-(numpy, pandas). dancetrack_difficulty.py / a1_appearance.py need a real Arena run (bag, csv/, static map): proof 3 of phase B runs them on a kept run."""
+(numpy, pandas). dancetrack_difficulty.py / a1_appearance.py need a real Arena run (bag, csv/, static map)."""
 import json
 import os
 import subprocess
@@ -46,12 +46,12 @@ def run_block(R, extras="auto", force="0"):
 
 
 def test_scripts_compile():
-    for f in ("fb_cov.py", "a1_appearance.py", "dancetrack_difficulty.py", "image_difficulty.py"):
+    for f in ("../batch/coverage.py", "a1_appearance.py", "dancetrack_difficulty.py", "image_difficulty.py"):
         subprocess.run([sys.executable, "-m", "py_compile", os.path.join(HERE, f)], check=True)
 
 
 def test_extras_wanted(tmp_path):
-    R = make_run(tmp_path, scene="/scripts/scenes/pilot_v1/x.yaml")
+    R = make_run(tmp_path, scene="/scripts/scenes/other/x.yaml")
     assert "NOT_WANTED" in run_block(R).stdout
     assert "NOT_WANTED" in run_block(R, extras="0").stdout
     assert "RC=" in run_block(R, extras="1").stdout

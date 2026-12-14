@@ -110,7 +110,7 @@ def test_appearance_result_rows():
     assert appearance_result_to_rows(msg) == [[3.0, 4, 1, 0.6, 0.8], [3.0, 5, 0]]
 
 
-# ------------------------------------------------------------ image-box columns (2026-11-07)
+# ------------------------------------------------------------ image-box columns
 def _forward_box(u_x, u_w, y_up, y_down, d_near, d_far, fx=337.2, fy=337.2, px=320.5, py=240.5):
     """umap::boxGeometryFromUVBox (box_geometry.h) in Python: the published (cx,cy,cz,w,h,t)."""
     uc, vc = u_x + u_w / 2.0, (y_up + y_down) / 2.0

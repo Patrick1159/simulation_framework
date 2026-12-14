@@ -7,7 +7,7 @@ A scenario fixes: world id, robot start/goal, static occluders (polygons), pedes
   {type: crossing, crossing: <name>, role: 0|1, pre_roll: 0.0}
   {type: timed, t0: -3.0, dt: 0.05, xy: [[x, y], ...], meta: {...}}
 
-``timed`` (2026-11-08, motion library, :mod:`scot_bench.motion_library`) is a complete time-stamped trajectory: sample k is the pedestrian
+``timed`` (motion library, :mod:`scot_bench.motion_library`) is a complete time-stamped trajectory: sample k is the pedestrian
 position at script time ``t0 + k*dt`` (t0 <= 0 = the pre-roll: the pedestrian is held at xy[0] until t0, walks from there before GO, and
 the last sample is at ``duration``). The scene node replays it exactly (linear interpolation, like every other trajectory); ``meta`` is
 descriptive only (primitive tags, route, turns, dwell intervals ``dwells: [[t0, t1, kind], ...]``, designed encounters) and read by the
@@ -15,14 +15,14 @@ validator (``dwells`` are the only intervals in which a pedestrian may stand sti
 ``{type: follow|group|cross, ids: [a, b], ...}``) designates pedestrian pairs that are allowed closer than ``PED_GAP_MARGIN`` and are checked
 against their design value (validator). Scenes without ``timed`` pedestrians and without ``pairs`` are unchanged (and serialise identically).
 
-Pedestrians never wait in view (2026-11-08): the script clock t = 0 is the robot's GO; a pedestrian whose pose at t = 0
+Pedestrians never wait in view: the script clock t = 0 is the robot's GO; a pedestrian whose pose at t = 0
 would be visible from the robot start pose (FOV, axial depth, occlusion: labeler.ped_visibility) gets a ``pre_roll``
 [s] (crossing only): it is held at the invisible point ``P(-pre_roll)`` of its own path (the path extended backwards at its
 constant speed), walks from there before GO and is at ``P(0)`` exactly at GO, so every crossing time/geometry stays as
 designed. ``dwell`` (waypoints): False (default) = the pedestrian keeps walking along its last heading after the final
 waypoint instead of stopping there; True = brake to rest at the last waypoint (an explicit dwell).
 
-Non-human agents (2026-11-21, scene type I10): a ``pedestrians[]`` entry may carry ``kind`` (``person`` default | ``robot`` | ``cart`` | ``box`` | any
+Non-human agents (scene type I10): a ``pedestrians[]`` entry may carry ``kind`` (``person`` default | ``robot`` | ``cart`` | ``box`` | any
 string without whitespace), and for a non-person ``size: [sx, sy, h]`` (required, metres), ``model`` (``prim`` = one box of ``size``, default; or the path
 of an SDF file), ``color`` (rgba, prim only). Its trajectory (waypoints / crossing / timed), clock, validator rules and GT export are those of a
 pedestrian; its ``radius`` defaults to half the footprint diagonal (:func:`default_radius`) instead of 0.25 m and ``size[2]`` is its height for the

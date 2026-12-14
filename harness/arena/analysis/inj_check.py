@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""inj_check.py <run dir with raw.bag> [out.json]: measured error injection of one --inject run (spec 2026-12-02).
+"""inj_check.py <run dir with raw.bag> [out.json]: measured error injection of one --inject run.
 
 Pairs /frontend/tracks_raw (oracle) with /frontend/tracks (perturb_tracks.py output) by header stamp and track id and reports
   n_frames_raw / n_frames_out, track observations, visible fraction (kept / raw), mean hidden run (s) per track,

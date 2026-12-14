@@ -1,7 +1,7 @@
 """CSV conventions.
 
 gt.csv        t,id,x,y[,vx,vy,radius]      (v1 files use `timestamp` instead of `t`; both accepted)
-              vx,vy: for the Arena scene node (since 2026-11-08) the ACTUAL velocity of the scripted pose (0 while the
+              vx,vy: for the Arena scene node the ACTUAL velocity of the scripted pose (0 while the
               pedestrian is held, slope of the trajectory otherwise); before that the PLANNED velocity, also while held.
               ANY analysis that needs a pedestrian's speed should use position differences (`gt_speed_from_positions`)
               and can run `gt_velocity_check` to see whether the columns agree.

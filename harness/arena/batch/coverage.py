@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""coverage.py <run_dir> <out.json>: per-episode planner coverage and static false positives (rule of the paper's batch, 2026-11-27):
+"""coverage.py <run_dir> <out.json>: per-episode planner coverage and static false positives (rule of the paper's batch):
 GT mover frames (speed > 0.3 m/s) inside the camera's 87 deg HFOV and <= 7 m, covered if a planner slot lies within 1 m at the nearest
 slot stamp within 0.1 s; static FP = slots farther than 1 m from every GT agent; vis_movers = such mover frames per GT frame."""
 import json, sys
@@ -27,4 +27,4 @@ for t in st:
     p = gby[gts[np.clip(np.searchsorted(gts, t), 0, len(gts) - 1)]]
     nfp += int(sum(np.min(np.hypot(p[:, 0] - sx, p[:, 1] - sy)) > DMATCH for sx, sy in by_t[t]))
 json.dump(dict(cov_n=int(cov), mov_n=int(len(g)), fp_slots=int(nfp), slot_msgs=int(len(st)), vis_movers=float(vis.sum() / max(gall.t.nunique(), 1)),
-               rule="pilot_ana coverage(): v>0.3, HFOV 87, r<=7, 1 m, 0.1 s"), open(out, "w"), indent=1)
+               rule="v>0.3, HFOV 87, r<=7, 1 m, 0.1 s"), open(out, "w"), indent=1)

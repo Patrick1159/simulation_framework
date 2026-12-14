@@ -1,5 +1,5 @@
 <launch>
-  <!-- NATIVE DODT on the REAL-ROBOT test bags (2026-11-29). Same graph as dodt_live.launch (without track publishing); config/detector_param_realbag.yaml
+  <!-- NATIVE DODT on the REAL-ROBOT test bags. Same graph as dodt_live.launch (without track publishing); config/detector_param_realbag.yaml
        (pose mode on the mocap /camera/current_pose, aligned depth, colour K). Loaded by path ($(dirname)) so it can run against the
        binaries of an existing overlay without rebuilding. out_prefix: <out_dir>/dodt -->
   <arg name="out_prefix" default="/tmp/bf_dodt"/>
@@ -22,7 +22,7 @@
   <arg name="rgb_topic" default="/d400/color/image_raw"/>
   <!-- yolo_conf: ~conf_thresh of the YOLO node (needs onboard_detector_params.patch; 0.65 = the hard-coded value) -->
   <arg name="yolo_conf" default="0.65"/>
-  <!-- yolo_device: ~device of the YOLO node (2026-12-01, same patch; upstream hard-codes "cpu"; "cuda" = same weights on the GPU,
+  <!-- yolo_device: ~device of the YOLO node (same patch; upstream hard-codes "cpu"; "cuda" = same weights on the GPU,
        needs the container started with GPU access) -->
   <arg name="yolo_device" default="cpu"/>
   <node if="$(arg yolo)" pkg="onboard_detector" type="yolo_detector_node.py" name="yolo_detector_node" output="screen" cwd="node"

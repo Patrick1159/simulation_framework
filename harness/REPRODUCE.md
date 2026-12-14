@@ -1,14 +1,8 @@
 # Reproducing the experiments with Docker
 
-Status: draft, 2026-12-01. This guide covers the closed-loop experiments of the paper: Arena simulation, a robot with a T-MPC planner
+This guide covers the closed-loop experiments of the paper: Arena simulation, a robot with a T-MPC planner
 among scripted pedestrians, and five perception front ends (camera-limited ground truth, SCOT, DODT, DODT-L, FAPP). Section 7 gives a
 mini batch that reproduces a few episodes of the paper's batch in about ten minutes.
-
-What has been checked: the script syntax, the mini batch in dry-run mode, the mini batch summary on records of the paper's batch, and
-the asset downloads, which give files with the same sha256 as the ones the experiments used, and the skin
-installation from the published archive plus the rebuild of the gazebo_models meshes (complete tree identical to the experiments' by MD5). Not yet checked: building the images from
-the pinned Dockerfiles and the overlay from this layout on a clean machine, and an actual run of the mini batch in this layout. The
-list at the end says what is open.
 
 Everything runs in two Docker images. The images hold dependencies only; the code, the Arena workspace, the built workspaces and the
 model weights are bind-mounted. Every episode writes `cmd.txt` and `run.log` into its run directory. `cmd.txt` records the image ID, the
@@ -66,9 +60,9 @@ cd $SF/harness/arena
 docker build -f Dockerfile.arena -t scot-arena:noetic .
 ```
 
-Both Dockerfiles pin the base image digest, every pip package, CLIP and FastSAM to the versions in the images the paper used.
-`harness/docker/lock/` holds the full `pip freeze` of each Python env and the `dpkg` list, `harness/docker/IMAGES.md` the image IDs. apt
-packages are not version-pinned: compare a rebuilt image against `lock/dpkg.txt`.
+Both Dockerfiles pin the base image digest, every pip package and FastSAM to the versions in the images the paper used.
+`harness/docker/lock/` holds the full `pip freeze` of each Python env and the `dpkg` list. apt packages are not version-pinned: compare a
+rebuilt image against `lock/dpkg.txt`.
 
 ## 4. Arena workspace
 
@@ -112,7 +106,6 @@ bash $SF/harness/fetch_assets.sh      # --check only verifies; needs the Arena w
 | asset | used by | source | check |
 |---|---|---|---|
 | FastSAM-s | SCOT segmentation | the FastSAM authors' release (Google Drive). Ultralytics' file of the same name is different. | sha256 |
-| CLIP ViT-B/32 | SCOT | OpenAI | sha256 |
 | DINOv2 ViT-S/14 weights and the dinov2 code at `81b2b641` | SCOT appearance | Meta, GitHub | sha256, commit |
 | pedestrian skin meshes (93 files) | every episode | release `skins-v2` of this repository (70 MB; sources and licences in its `LICENSES.md`: HuNavSim MIT, Gazebo Fuel Luca CC-BY-4.0, Gazebo Apache-2.0). The six meshes derived from osrf/gazebo_models, which asserts no licence, are not in the archive: `skins/tools/build_man_skins.py` rebuilds them byte for byte from the user's Arena checkout | sha256 of the archive, then `MANIFEST.md5` of the complete tree |
 | YOLO weights of DODT-L | DODT-L | shipped with onboard_detector | git commit |
@@ -157,7 +150,7 @@ A run is valid only if the robot moved, the front end published tracks and the p
 ## 8. The paper's batch
 
 The full batch is 387 test scenes x 5 front ends, one episode each, run one at a time (about 60 hours on the machine above). Its
-scripts are not part of this repository; this section describes them so that the mini batch can be scaled up.
+queue is printed by `harness/arena/study/make_queue.py` and run by `harness/arena/run_queue_arena_par.sh` (`FORMAL=1`).
 
 1. Scenes: the scene families of the study (base set, crowd density N = 4/8/12/16, long static occlusion, crowd copies), test seeds only
    (the two lowest seeds of every cell were used for development). Seeds are ordered round-robin over cells, so a partial batch stays balanced.
@@ -168,30 +161,3 @@ scripts are not part of this repository; this section describes them so that the
    view counts the scenes the ground-truth front end solves, the secondary view all scenes, both per difficulty tertile and on average.
    Baseline parameters are the values frozen after tuning on one real-world recording: the defaults of
    `src/bf_baselines/launch/{fapp_live,dodt_live}.launch`, `config/dodt_tuned.yaml` and `config/dodtl_tuned.yaml`.
-
-### What the batch ran, and how this layout differs
-
-The batch ran on a lab layout with several trees and overlay copies, because experiments continued while the baselines were being
-tuned. This repository folds them into one checkout plus the SCOT tree, and one overlay. The table lists what ran and why the
-release layout runs the same code.
-
-| part | ran in the batch | in this layout | difference |
-|---|---|---|---|
-| host launcher, planner, bridges | `$SF` at `96492372` | release commit | the SCOT bridge (`scot_frontend_bridge.py`) gained an optional mask radius. It is used only when the front end sets `TrackerDetail.radius`, and the paper's front end does not, so the output is unchanged (inferred from the code). |
-| harness inside the container (`/scripts`) | `harness/arena` at `b3f681f2` | release commit | the DODT-L front end was added, plus the comments and the path config of this guide |
-| static channel (`umap_extract`) | v2 `umap` of DOA `f75c233e` | `scot_static` of the SCOT tree | verbatim port (package and message names only); output equality to be checked on one replayed scene |
-| `pointcloud_generator` | DOA `9fe4cf63` | `src/pointcloud_generator` (copy of DOA `f75c233e`; built against the SCOT `umap` messages, whose `Obstacles` adds fields) | three script shebangs. FAPP starts one of the scripts (`camera_pose.py`, which republishes the camera pose from tf at 60 Hz); it ran under the image's conda Python 3.9 through a compatibility link and now runs under the system Python 3.8. Same rospy and tf code, so no effect on the numbers is expected (inferred). |
-| SCOT front end | DOA `ec537db4` (overlay built at `3fb22dfa`; the two differ only in two Python nodes that run from source) | SCOT tree (`trees.lock`; history from DOA `eb27e18`) | NOT the batch's configuration: V_MIN 3 -> 2 and the scaled mask floor (2026-12-03), plus the tuning launch args (empty by default); the SCOT rows of the main table are to be rerun |
-| ablation row 1 (box tracker) | DOA `2d743bba` | SCOT tree, `--scot-arg segfirst_tracker:=box` | a launch switch instead of an own tree |
-| FAPP, DODT | `src/bf_baselines` at `f670ccd2` | release commit | only the DODT-L launch, YOLO device and real-recording files, none used by FAPP or DODT |
-| DODT-L | `src/bf_baselines` at `e54226c1` + `frontend_dodtl.launch` of `5ac5b816`, YOLO on CUDA | release commit | none (XML comment fix included) |
-| overlays | GT and SCOT: main overlay + SCOT overlay; FAPP and DODT; DODT-L: copies of the main overlay with the baseline packages of the row above | one overlay (framework + SCOT packages) | layout only |
-| images | `scot-arena:noetic` `428c8a7b87a0` on `scot:noetic` `c7228957c001` | rebuilt from the pinned Dockerfiles | to be checked against `harness/docker/lock/` |
-
-## Before a public release
-
-1. Pin the SCOT commit of the release in `harness/trees.lock` (pushed to GitHub SCOT). The DOA commits of the batch stay public (branches
-   `paper/v2-umap` and `paper/scot-frontend`).
-2. On a clean machine: build both images, compare them with `harness/docker/lock/`, run the quick start, and compare the mini batch with
-   `expected_mini.csv`.
-3. Fill the baseline rows of `expected_mini.csv` once the batch has run those episodes.

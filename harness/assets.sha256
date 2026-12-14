@@ -1,7 +1,6 @@
 # Model weights used by the paper's runs, with the sha256 of the files on the experiment machine (2026-12-01; download sources checked
 # to give the same bytes). fetch_assets.sh reads: <sha256> <dest var>/<file> <url>. Note: Ultralytics' FastSAM-s.pt is a different file.
 e9034d7478a8e9d1bfb57b51592e521a253287c7cdcf79258f61ea6d68584a0d  FASTSAM_WEIGHTS/FastSAM-s.pt  gdrive:10XmSj6mmpmRb8NhXbtiuO9cTTBwR_9SV
-40d365715913c9da98579312b702a82c18be219cc2a73407c4526f58eba950af  CLIP_CACHE/ViT-B-32.pt  https://openaipublic.azureedge.net/clip/models/40d365715913c9da98579312b702a82c18be219cc2a73407c4526f58eba950af/ViT-B-32.pt
 b938bf1bc15cd2ec0feacfe3a1bb553fe8ea9ca46a7e1d8d00217f29aef60cd9  APPFEAT_VENV/models/dinov2_vits14_pretrain.pth  https://dl.fbaipublicfiles.com/dinov2/dinov2_vits14/dinov2_vits14_pretrain.pth
 # git checkouts: <commit> <dest var>/<dir> <repo>
 81b2b6419385a321287de91e00282ef7cbd26f94  APPFEAT_VENV/dinov2  git:https://github.com/facebookresearch/dinov2.git

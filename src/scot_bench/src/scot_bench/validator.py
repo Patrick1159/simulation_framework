@@ -184,7 +184,7 @@ def standing_intervals(tr: Trajectory, min_dur: float = 0.2, v_eps: float = STAN
 
 
 def _motion_checks(scn: Scenario, trajs: Dict[int, Trajectory], rep: "ValidationReport", clearance_fn=None, held_onset: bool = False) -> None:
-    """Motion-library rules (2026-11-08): onset <= GO, designed standing only, free space, robot keep-out, pair gaps, GT velocity."""
+    """Motion-library rules: onset <= GO, designed standing only, free space, robot keep-out, pair gaps, GT velocity."""
     rad = {p.id: p.radius for p in scn.pedestrians}
     spec = {p.id: p.trajectory for p in scn.pedestrians}
     for pid, tr in trajs.items():
@@ -259,18 +259,18 @@ def validate_scenario(scn: Scenario, tol_offset: float = 0.05, tol_time: float =
     The designed event time is ``t_cross`` for A_continue and ``t_cross + speed/(2 decel_limit)``
     for B_turn_back (the pedestrians stop at the turning point).
 
-    Motion-library rules (2026-11-08, :func:`_motion_checks`): ``starts_after_go`` (onset <= GO for every pedestrian: nobody waits while the robot drives),
+    Motion-library rules (:func:`_motion_checks`): ``starts_after_go`` (onset <= GO for every pedestrian: nobody waits while the robot drives),
     ``stands_still`` (``timed`` pedestrians stand only inside their designed ``meta.dwells`` and move at the end of the scene), ``gt_velocity`` (the published
     velocity ``Trajectory.vel`` agrees with the position difference over +-0.25 s), ``off_free_space`` (``clearance_fn(points)`` >= radius + 0.05 m;
     optional: the scene node has no map), ``robot_start_conflict`` (nobody within r_ped + r_robot + 0.5 m of the waiting robot until 1 s after GO; timed pedestrians only),
     ``ped_proximity`` (undesignated pedestrian pairs keep a gap >= PED_GAP_MARGIN between the DISC BOUNDARIES; the near-miss gap of a designated
     pair is gap = centre distance - r_a - r_b, so a near miss never overlaps: ``ped_overlap`` stays absolute) and ``pair_gap`` (designed ped-ped cross).
 
-    Pre-go visibility (2026-11-08): no pedestrian may be visible from the robot start pose at the pose where it
+    Pre-go visibility: no pedestrian may be visible from the robot start pose at the pose where it
     waits until GO / its pre-roll starts (:func:`pre_go_visibility`, kind ``visible_before_motion``), so no pedestrian
     is ever seen standing still. ``trajs`` must then be built with ``with_pre_roll=True`` (the default when omitted).
 
-    ``held_onset`` (2026-11-21, opt-in, study scenes of the scene matrix): a pedestrian may start to move after GO (``starts_after_go`` is not raised) because it
+    ``held_onset`` (opt-in, study scenes of the scene matrix): a pedestrian may start to move after GO (``starts_after_go`` is not raised) because it
     is HELD at its first sample until its onset. That is safe only while the held pose is invisible: ``visible_before_motion`` checks it from the robot start
     pose, ``scene_stats.onset_hold_ok`` / ``study_checks`` along the whole route prefix. Default False: every existing scene validates exactly as before."""
     rep = ValidationReport()

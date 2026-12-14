@@ -24,7 +24,7 @@ def y(p):
     return yaml.safe_load(open(p))
 
 
-# ---------------- argument flow (omen env / file -> realbag_run.sh -> replay env) ----------------
+# ---------------- argument flow (options -> realbag_run.sh -> replay env) ----------------
 
 def test_scot_defaults():
     d = dry('--arm', 'scot', '--bag', 'multi_3_occlusion')
@@ -35,11 +35,13 @@ def test_scot_defaults():
     assert 'scot_legacy.csv legacy' in d['score']
 
 
-def test_scot_params_and_args_in_order():
-    d = dry('--arm', 'scot', '--bag', 'multi_3_occlusion', '--params', 'config/scot_vmin3_omen.yaml',
-            '--params', 'config/scot_tune_20261202/lp16.yaml', '--scot-arg', 'velocity_window:=0.2', '--scot-arg', 'crop_mode:=bbox', '--rate', '0.1')
+def test_scot_params_and_args_in_order(tmp_path):
+    a, b = tmp_path / 'a.yaml', tmp_path / 'b.yaml'
+    a.write_text('segfirst_node: {v_min: 3}\n'); b.write_text('rematch_node: {rematch: {log_prior_odds: -1.6}}\n')
+    d = dry('--arm', 'scot', '--bag', 'multi_3_occlusion', '--params', str(a), '--params', str(b),
+            '--scot-arg', 'velocity_window:=0.2', '--scot-arg', 'crop_mode:=bbox', '--rate', '0.1')
     p = d['params'].split()
-    assert p == [os.path.join(H, 'config/scot_vmin3_omen.yaml'), os.path.join(H, 'config/scot_tune_20261202/lp16.yaml')]
+    assert p == [str(a), str(b)]
     assert d['replay'].split()[-2:] == p   # loaded in the given order
     assert d['env'] == 'RATE=0.1 EXTRA_LARGS=velocity_window:=0.2 crop_mode:=bbox'
 
@@ -80,8 +82,8 @@ def test_refused(args):
     dry(*args, rc=2)
 
 
-def test_bv_list_lines_parse():
-    for line in open(os.path.join(H, 'sweeps', 'bv_proofs.list')):
+def test_sweep_list_lines_parse():
+    for line in open(os.path.join(H, 'sweeps', 'arms.list')):
         if line.strip() and not line.lstrip().startswith('#'):
             dry(*line.split()[1:])
 
@@ -107,13 +109,6 @@ def test_fapp_realbag_equals_live_defaults():
     assert p['pointcloud_generate']['static_ground_z_max'] == 0.0 + float(live['ground_offset'])   # mocap floor z = 0
     changed = {(s, k) for s in base for k in base[s] if p[s][k] != base[s][k]}
     assert changed == {('camera', 'eud_range'), ('camera', 'eud_min_points_num'), ('pointcloud_generate', 'static_ground_z_max')}
-
-
-def test_scot_tune_cfgs_are_param_dicts():
-    d = os.path.join(H, 'config', 'scot_tune_20261202')
-    for f in os.listdir(d):
-        c = y(os.path.join(d, f))
-        assert isinstance(c, dict) and set(c) <= {'segfirst_node', 'rematch_node'}, f
 
 
 # ---------------- scorer ----------------

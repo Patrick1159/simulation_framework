@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A1 appearance similarity (DanceTrack, Sun et al. CVPR 2022, Eq. 1) for Arena GT runs recorded with --rec-rgb. Pilot analysis script (2026-11-29).
+"""A1 appearance similarity (DanceTrack, Sun et al. CVPR 2022, Eq. 1) for Arena GT runs recorded with --rec-rgb.
 
 Definition (ours, deviations from Eq. 1 in brackets):
   per frame t with N_t >= 2 eligible persons:  D_t = mean over unordered pairs (i, j) of (1 - cos(f_i, f_j));  A1 = mean_t D_t.  Lower = harder.

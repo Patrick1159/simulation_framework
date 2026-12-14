@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DanceTrack-style association-difficulty measures (A2 adjacent IoU, A3 relative-position switches, A4 occlusion) of Arena run dirs, offline, laptop-only.
+"""DanceTrack-style association-difficulty measures (A2 adjacent IoU, A3 relative-position switches, A4 occlusion) of Arena run dirs, offline.
 
   dancetrack_difficulty.py RUN_DIR [RUN_DIR ...] --out OUT_DIR [--map-dir DIR] [--write-into-run] [--oracle-check] [--det-check]
 
@@ -20,7 +20,7 @@ import numpy as np
 import pandas as pd
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)  # image_difficulty.py: verbatim copy (branch dtmetrics 8bbbcdf), next to this file
+sys.path.insert(0, HERE)  # image_difficulty.py is next to this file
 for _d in (os.path.normpath(os.path.join(HERE, "..", "..", "..", "src", "scot_bench", "src")), os.path.join(os.environ.get("SF", "/nonexistent"), "src", "scot_bench", "src")):
     if os.path.isdir(_d):
         sys.path.insert(0, _d)  # scot_bench.static_layout (image_difficulty fallback without clutter.csv); in the container the tree is at $SF, /scripts is only harness/arena

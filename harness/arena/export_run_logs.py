@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Small CSV logs from raw.bag that the other exporters do not write (work package H7). Called by arena_metrics.py (in the arena container, after the run); by hand:
+"""Small CSV logs from raw.bag that the other exporters do not write. Called by arena_metrics.py (in the arena container, after the run); by hand:
   export_run_logs.py RUN_DIR
 Writes RUN_DIR/csv/robot.csv      t,x,y,z,yaw,v_body,wz      /scot_disc/odom (Gazebo ground truth pose, frame odom = world; v_body = twist.linear.x, wz = twist.angular.z), every message (~20-50 Hz)
        RUN_DIR/csv/cmd.csv        t,src,v,w                  src = raw (/mpc/cmd_vel_raw, planner output) | gated (/scot_disc/cmd_vel, after the safety gate)

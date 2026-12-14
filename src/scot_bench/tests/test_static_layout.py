@@ -21,30 +21,6 @@ am = importlib.import_module("arena_metrics")
 
 
 # ----------------------------------------------------------------------------------------------- schema / polygons
-def old_rect(cx, cy, sx, sy, yaw):      # the list-form parser that metrics / survivability / node used before 2026-11-21
-    c, s = math.cos(yaw), math.sin(yaw)
-    pts = [(-sx / 2, -sy / 2), (sx / 2, -sy / 2), (sx / 2, sy / 2), (-sx / 2, sy / 2)]
-    return np.array([[cx + c * x - s * y, cy + s * x + c * y] for x, y in pts])
-
-
-@pytest.mark.parametrize("path", sorted(glob.glob(os.path.join(HARNESS, "scenes", "lowobs_probe", "*.yaml"))))
-def test_list_form_regression_identical_polygons(path):
-    arena = yaml.safe_load(open(path))["arena"]
-    assert arena.get("clutter")
-    off = np.array(arena.get("offset", [0.0, 0.0]), float)
-    new = sl.clutter_polygons(arena, off)
-    old = [("clutter_%d" % i, old_rect(c[0] + off[0], c[1] + off[1], c[2], c[3], c[5])) for i, c in enumerate(arena["clutter"])]
-    assert [n for n, _ in new] == [n for n, _ in old]
-    for (_, a), (_, b) in zip(new, old):
-        assert np.array_equal(a, b)                       # bit-identical, not just close
-    assert [sl.spawn_name(e) for e in sl.clutter_entries(arena)] == [n for n, _ in old]
-
-
-def test_library_scenes_without_clutter_unchanged():
-    for p in glob.glob(os.path.join(HARNESS, "scenes", "library_g1", "*.yaml"))[:5] + glob.glob(os.path.join(HARNESS, "scenes", "i10_test", "*.yaml")):
-        assert sl.clutter_polygons(yaml.safe_load(open(p)).get("arena", {})) == []
-
-
 def test_dict_form_cylinder_classes_occludes():
     arena = {"clutter": [[1.0, 2.0, 0.5, 0.4, 0.4, 0.3],
                          {"id": "a", "shape": "box", "x": 3, "y": 4, "yaw": 0.5, "sx": 1.0, "sy": 0.8, "h": 1.0},

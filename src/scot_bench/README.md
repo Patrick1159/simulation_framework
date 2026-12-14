@@ -2,8 +2,6 @@
 
 Scene, evaluation and metric modules of the closed-loop harness (ROS-free core, Python 3.8+; numpy, scipy, pyyaml).
 Run from `src/scot_bench/src` (or `pip install -e .`); pytest: `python -m pytest tests`.
-The tracker calibration and replay-evaluation stack (`calibrate*`, `episodes`, `cli`, `detmatch`, `stats`, `plots`, `motion_review`) and the
-old debug renderer (`debug_*`, `render_run.py`) were removed on 2026-12-02; they are in git history (866384e and earlier).
 
 | Module | Purpose |
 |---|---|

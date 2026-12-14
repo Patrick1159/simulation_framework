@@ -154,7 +154,7 @@ def test_waypoint_trajectory_respects_limits_and_arrives():
     assert validate_scenario(d).ok
 
 
-# ---------------------------------------------------------------- pre-roll: no pedestrian waits in view (2026-11-08)
+# ---------------------------------------------------------------- pre-roll: no pedestrian waits in view
 VIS = dict(lateral_offset=0.7, relative_angle_deg=90.0, speed=1.1, angle_deg=20.0, centre=(1.0, 0.5))   # one pedestrian starts in view of the robot at (-1,-6)
 def test_visible_pre_go_pose_fails_and_pre_roll_fixes_it_without_changing_the_crossing():
     scn = make_crossing_scenario(**VIS)   # robot at (-1,-6) looking +y: ped 101 starts at (-5.05,-1.44), in view

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Host-side parallel driver for the Arena harness (omen / any host with scot-arena:noetic). Run it in its own tmux window of session `scot`.
+# Host-side parallel driver for the Arena harness (any host with scot-arena:noetic). Run it in its own tmux window.
 #   run_queue_arena_par.sh <tag> <queue-file>              # validation / preliminary multi-seed, multi-scene runs: default SLOTS=3 RENDER=gpu
 #   FORMAL=1 run_queue_arena_par.sh <tag> <queue-file>     # formal (paper) results: forces SLOTS=1, default RENDER=cpu (xvfb/llvmpipe)
 #   SLOTS=n / RENDER=cpu|gpu                               # explicit overrides win (SLOTS is still forced to 1 by FORMAL=1)
 #   RENDER=gpu = Gazebo cameras on the host GPU via host X :1; if :1 is unavailable arena_launch.sh falls back to cpu and records it in render.txt (see README)
-#   VIDEOS=1               record overview + robot mp4 (the queue lines' own `--videos`). Default (2026-11-25): `--videos` is removed from every queue line, batch runs do not record.
+#   VIDEOS=1               record overview + robot mp4 (the queue lines' own `--videos`). Default: `--videos` is removed from every queue line, batch runs do not record.
 #   SLOT_CPUSETS="0-3;4-7"  pin slot k's container to the k-th cpu list (default: no pinning, see below)
 #   POST=queue              metrics out of the slot: runs get --no-process, finished run ids are appended to queue-<tag>.post and post_queue.sh (own tmux
 #                           window post-<tag>, E-cores, nice 10) computes the metrics in a separate container; the summary waits for it. Default: inline (as before).
@@ -17,16 +17,16 @@
 #   gt-s3  --frontend gt --scene /scripts/scenes/fb/base-M2I10boxlowS1/study1_M2_I10box_low_S1_s3.yaml --map scot_m2_rackhall --floor-z 0.0 --duration 29.95 --seed 3 --start-mode progress --vref 1.2 --lighting lit
 # Run id = q-<tag>-<suffix>; every run is launched by arena_launch.sh scot (one container, one tmux window, own run dir, cmd.txt + run.log).
 #
-# Isolation (checked 2026-11-07): each container has its own network namespace (own ROS master 11311, Gazebo master 11345, pedsim, tf), own /tmp
+# Isolation: each container has its own network namespace (own ROS master 11311, Gazebo master 11345, pedsim, tf), own /tmp
 #   (xvfb-run -a picks :99 inside the container), own ~/.gazebo, own ROS_LOG_DIR (= run dir). The only shared files are on the mounts:
 #   /ws scenarios dir  -> the scenario json name carries the container hostname (arena_scot_run.sh; before: only scene+seed+PID, and PID 1.. is
 #                         the same in every container, so equal scene+seed collided),
 #   /ws worlds         -> make_world_variant.py creates `scot_<world>__<preset>` atomically + idempotently,
 #   task_generator.yaml is NOT patched (the scenario is chosen through dynamic_reconfigure),  /scot_ws, SF tree: read only.
-# All runs of one queue use the SAME solver (it lives in the shared tree): never switch planners / check out a snapshot while a queue runs.
+# All runs of one queue use the SAME solver (it lives in the shared tree): never switch planners or check out another commit while a queue runs.
 #
-# Policy (user, 2026-11-06, SCOT_re/CLAUDE.md): parallel containers = validation and preliminary results; formal results one at a time (FORMAL=1).
-#   N-up is NOT equivalent to 1-up by default (omen 3-up: MPC solve 45 -> 56-86 ms); numbers from different SLOTS / RENDER are never mixed.
+# Policy: parallel containers = validation and preliminary results; formal results one at a time (FORMAL=1).
+#   N-up is NOT equivalent to 1-up by default (measured 3-up on an 8 GB laptop GPU: MPC solve 45 -> 56-86 ms); numbers from different SLOTS / RENDER are never mixed.
 #   Every run dir gets slots.txt (SLOTS, render, concurrent count at start / end / mean, host load); a run that overlapped fewer jobs than SLOTS
 #   (queue tail) says so there (conc_mean < slots).
 # Start-up retry (retry_rule.sh): a run that ended with EXIT!=0 BEFORE GO and whose run.log has `FATAL: scene spawn failed` or a ROS service transport
@@ -39,7 +39,7 @@ TAG=${1:?tag}; Q=${2:?queue file}; SLOTS=${SLOTS:-3}; [ "${FORMAL:-0}" = 1 ] && 
 RENDER=${RENDER:-$([ "${FORMAL:-0}" = 1 ] && echo cpu || echo gpu)}; export RENDER   # requested; the effective one per run is in <run>/render.txt
 STAGGER=${STAGGER:-20}   # [s] between launches (Gazebo + model loading peaks)
 # SLOT_CPUSETS="<cpus slot 0>;<cpus slot 1>;..." (env, optional): pin slot k's container to that cpu list (docker --cpuset-cpus, via CPUSET of
-#   arena_launch.sh); each run keeps its slot until it ends. Unset = no pinning (default, as before). omen (i7-14650HX): P-core threads 0-15, E-cores 16-23.
+#   arena_launch.sh); each run keeps its slot until it ends. Unset = no pinning (default, as before). Example, i7-14650HX: P-core threads 0-15, E-cores 16-23.
 IFS=';' read -r -a CPUSETS <<< "${SLOT_CPUSETS:-}"
 [ -n "${SLOT_CPUSETS:-}" ] && [ "${#CPUSETS[@]}" -lt "$SLOTS" ] && { echo "SLOT_CPUSETS has ${#CPUSETS[@]} sets < SLOTS=$SLOTS" >&2; exit 2; }
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
@@ -80,7 +80,7 @@ launch_job() {   # suffix args attempt  -> 0 when launched
   local suffix=$1 args=$2 att=$3 R out k=0 used r cs=""
   R=q-$TAG-$suffix; [ "$att" -gt 1 ] && R=$R-retry$((att - 1))
   [ "$POST" = queue ] && [[ " $args " != *" --no-process "* ]] && args="$args --no-process"
-  [ "${VIDEOS:-0}" = 1 ] || args=${args// --videos/}   # (2026-11-25) batch runs do not record: the pilot queue files carry `--videos` on every line, it is dropped unless VIDEOS=1 is set for the queue
+  [ "${VIDEOS:-0}" = 1 ] || args=${args// --videos/}   # batch runs do not record: --videos is dropped from a queue line unless VIDEOS=1 is set for the queue
   if [ -n "${SLOT_CPUSETS:-}" ]; then   # lowest slot index not held by a running job
     for ((k = 0; k < SLOTS; k++)); do used=0; for r in "${running[@]}"; do [ "${SLOT_OF[$r]:-}" = "$k" ] && used=1; done; [ $used = 0 ] && break; done
     cs=${CPUSETS[$k]}

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""perturb_tracks.py: tracking-error injection between the oracle (GT) front end and the bridge (spec 2026-12-02, error-injection study).
+"""perturb_tracks.py: tracking-error injection between the oracle (GT) front end and the bridge (error-injection study).
 
 The GT front end publishes frontend_msgs/ScotTrackArray on /frontend/tracks_raw (arena_scot_run.sh --inject remaps it); this node publishes the same
 message type with the same stamps on /frontend/tracks, so the bridge scot_to_tmpc and the metrics see a normal front end. Per track id three

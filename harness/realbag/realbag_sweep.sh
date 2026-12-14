@@ -5,12 +5,11 @@
 # Start it in its own tmux window with cmd.txt + run.log, e.g.:
 #   bash harness/arena/arena_launch.sh host rbsweep-<tag> 'bash ../realbag/realbag_sweep.sh <tag> ../realbag/sweeps/<list>'
 # (host mode runs in $SF/harness/arena). List file: one run per line, `<suffix> <realbag_run.sh args...>`, '#' comments, e.g.
-#   v2      --arm scot --bag multi_3_occlusion --params config/scot_tune_20261202/v2.yaml
+#   p1      --arm scot --bag multi_3_occlusion --params my_params.yaml
 #   w02     --arm scot --bag multi_3_occlusion --scot-arg velocity_window:=0.2
 #   c1      --arm dodt --bag multi_3_occlusion
 # Run id = rb-<tag>-<suffix>; an existing run dir stops the sweep before anything starts. Outputs: $RUNS_DIR/realbag-<tag>.list (copy of
-# the list), realbag-<tag>.summary (one line per run: id, EXIT, idf1, ids, idsw, mota, recall, prec, n_hyp; all frames). Replaces omen
-# scratch/tune_scot/sweep*.sh and scratch/rb30/sweep*/driver*.sh (2026-12-03).
+# the list), realbag-<tag>.summary (one line per run: id, EXIT, idf1, ids, idsw, mota, recall, prec, n_hyp; all frames).
 set -uo pipefail
 TAG=${1:?tag}; LIST=${2:?list file}
 H=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
