@@ -12,7 +12,7 @@ Arm args: gt = "--frontend gt --rec-rgb" (the 11-29 rule); scot = "--frontend sc
 SCOT tree; the old generator's 8-argument list is dropped); dodt / dodtl / fapp = "--frontend <arm>".
 Ablation rows (SCOT arm only, the other args = the batch SCOT; the id gets the row tag: <prefix>-<key>-s<seed>-<tag>-scot-<date>):
   --ablation box        row 1: --scot-arg segfirst_tracker:=box --scot-arg segfirst_box_vel:=kf  (extra switches: --scot-arg K:=V, repeatable; the
-                        box-tracker parameters box_q / box_r / box_sigma_v0 will become launch defaults once tuned)
+                        box-tracker parameters q / r / sigma_v0 are the tuned defaults of the SCOT tree's boxtrack.py)
   --ablation norematch  row 3: --frontend scot_norematch (arena_no_rematch.yaml = the re-match arm without the re-match block)
 """
 import argparse
