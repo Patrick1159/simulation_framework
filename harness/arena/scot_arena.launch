@@ -1,11 +1,11 @@
 <?xml version="1.0"?>
 <!-- Closed loop on top of a running Arena (Gazebo + scot_disc + RGB-D): U-depth detection (scot_static/umap_extract, every front end) ->
      perception FRONT END -> scot_to_tmpc -> T-MPC -> safety_gate -> /scot_disc/cmd_vel. Started by arena_scot_run.sh after Arena is up.
-     frontend:=gt|dodt|dodtl|fapp|v11 (required) selects frontends/frontend_<frontend>.launch (/scripts/frontends/ = harness/arena/frontends/):
+     frontend:=gt|dodt|dodtl|fapp|scot (required) selects frontends/frontend_<frontend>.launch (/scripts/frontends/ = harness/arena/frontends/):
        gt    gt_frontend.py (simulator pedestrian states, FOV/depth gate)
        dodt, dodtl, fapp  live baselines (src/bf_baselines)
-       v11   SCOT: only the bridge v11_to_scotarray.py is included here (/v11/rematch/tracker_details -> /frontend/tracks); the SCOT nodes
-             (umap/arena_v11.launch of the SCOT tree, namespace /v11) are started by arena_scot_run.sh in their own roslaunch.
+       scot  SCOT: only the bridge scot_frontend_bridge.py is included here (/scot_frontend/rematch/tracker_details -> /frontend/tracks); the SCOT nodes
+             (umap/arena.launch of the SCOT tree, namespace /scot_frontend) are started by arena_scot_run.sh in their own roslaunch.
      Every front end publishes frontend_msgs/ScotTrackArray on /frontend/tracks; the adapter exports each track deterministically (constant velocity, no uncertainty). Contract of every
      frontend_<name>.launch: declares the arg floor_z (z of the floor in odom; arena_scot_run.sh takes it from the odom z at the start).
      Common part (all front ends): umap_extract of the SCOT tree's package scot_static (verbatim port of the v2 node: detector + static cloud), adapter,
@@ -46,7 +46,7 @@
 
   <node pkg="mpc_nav" type="scot_to_tmpc.py" name="scot_to_tmpc" output="screen">
     <param name="tracks_topic" value="/frontend/tracks"/>
-    <param name="output_topic" value="/doa_obstacles_tmpc"/>
+    <param name="output_topic" value="/planner/obstacles"/>
     <param name="target_frame" value="odom"/>
     <param name="N" value="30"/>
     <param name="dt" value="$(arg dt)"/>
@@ -64,13 +64,13 @@
     <param name="diag_gtfilter" value="false"/>   <!-- fixed: the value every run passed (former diag-gtfilter flag) -->
   </node>
   <!-- Static channel, perception only: umap publishes non-ground/ground depth points (arena_perception.yaml static_cloud);
-       the filter removes the footprints of every obstacle the adapter exports (/doa_obstacles_tmpc) from the non-ground cloud
+       the filter removes the footprints of every obstacle the adapter exports (/planner/obstacles) from the non-ground cloud
        (no point is avoided twice); costmap_2d_node (obstacle layer, ray-trace clearing from the camera) turns both clouds into
        a rolling grid, the planner turns it into DecompUtil half-spaces. -->
   <arg name="static_map_dir" default=""/>   <!-- run dir static_map/ (export_static_map.py): the known static map merged into the planner grid (static_decay_gate.py); "" = none -->
   <arg name="clutter_csv" default=""/>      <!-- run dir clutter.csv: footprints of the spawned static clutter (part of the known static map) -->
     <node pkg="mpc_nav" type="static_points_filter.py" name="static_points_filter" output="screen">
-      <param name="obstacles_topic" value="/doa_obstacles_tmpc"/>
+      <param name="obstacles_topic" value="/planner/obstacles"/>
       <param name="exclusion_radius_m" value="$(eval float(arg('r_obstacle')) + 0.1)"/>   <!-- planner obstacle_radius + 0.1 -->
     </node>
     <group ns="static_costmap">
@@ -90,7 +90,7 @@
   <node pkg="mpc_planner_jackalsimulator" type="jackalsimulator_planner" name="mpc_planner" output="screen" required="true">
     <remap from="/input/state" to="$(arg odom_topic)"/>
     <remap from="/input/goal" to="/scot_arena/goal"/>
-    <remap from="/input/obstacles" to="/doa_obstacles_tmpc"/>
+    <remap from="/input/obstacles" to="/planner/obstacles"/>
     <remap from="/input/costmap" to="/static_costmap/planner_costmap"/>
     <remap from="/output/command" to="/mpc/cmd_vel_raw"/>
     <param name="reference_velocity" type="double" value="$(arg vref)" unless="$(eval arg('vref') == '')"/>

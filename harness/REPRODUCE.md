@@ -39,7 +39,7 @@ bash harness/arena/batch/mini_batch.sh                 # 1 scene x 5 front ends,
 | tree | path | revision | contents |
 |---|---|---|---|
 | this repository | `$SF` | release commit | harness, planner (T-MPC), bridges, ground-truth front end, track messages (`frontend_msgs`), baselines wiring (`src/bf_baselines`, `pointcloud_generator`) |
-| SCOT | `$SCOT_TREE` (default `$SCOT_ROOT/SCOT`) | `harness/trees.lock` (line `scot`) | the method: SCOT front end (package `umap`, segmentation-first tracker with re-match; its parameters are the launch defaults of `umap/launch/arena_v11.launch`) and the static channel (package `scot_static`, node `umap_extract`) |
+| SCOT | `$SCOT_TREE` (default `$SCOT_ROOT/SCOT`) | `harness/trees.lock` (line `scot`) | the method: SCOT front end (package `umap`, segmentation-first tracker with re-match; its parameters are the launch defaults of `umap/launch/arena.launch`) and the static channel (package `scot_static`, node `umap_extract`) |
 | third-party | `$SF/src/{FAPP,onboard_detector,jackal_simulator,pedestrian_simulator,pedsim_original}` | `third_party_state/README.md` | FAPP, DODT and DODT-L (onboard_detector), robot and pedestrian simulators, with the recorded patches |
 | Arena-Rosnav 3.0 and 12 sibling repos | `$ARENA_WS/src` | `harness/arena/arena_pinned.repos` | simulator, task generator, worlds |
 
@@ -49,8 +49,7 @@ hard-coded numbers and the YOLO device as parameters, defaults unchanged). The p
 (section 5).
 
 All paths come from `harness/scot.env` (a copy of `scot.env.example`): `SF`, `SCOT_TREE`, `ARENA_WS`, `OVERLAY`, `RUNS_DIR`,
-the asset dirs, `IMG`, `RENDER`. Variables set in the environment win over the file. `OVERLAY_V11` and `SCOT_FE` (the separate SCOT
-overlay until 2026-12-03) are refused with exit 2.
+the asset dirs, `IMG`, `RENDER`. Variables set in the environment win over the file.
 
 ## 3. Images
 
@@ -142,7 +141,7 @@ The times are medians of the paper's batch on an RTX 4070 laptop with `RENDER=gp
 a pedestrian at a small margin. A single differing row is therefore not a failed reproduction; the full batch (section 8) averages
 over 387 scenes.
 
-One episode by hand (the same arguments; `--frontend gt|v11velrm|dodt|dodtl|fapp`; the SCOT parameters are the launch defaults of the SCOT tree):
+One episode by hand (the same arguments; `--frontend gt|scot|dodt|dodtl|fapp`; the SCOT parameters are the launch defaults of the SCOT tree):
 
 ```bash
 cd $SF/harness/arena
@@ -168,7 +167,7 @@ scripts are not part of this repository; this section describes them so that the
 4. Analysis: the front ends are paired per scene, invalid runs dropped, and success, collisions, coverage and IDF1 reported. The main
    view counts the scenes the ground-truth front end solves, the secondary view all scenes, both per difficulty tertile and on average.
    Baseline parameters are the values frozen after tuning on one real-world recording: the defaults of
-   `src/bf_baselines/launch/{fapp_live,dodt_live}.launch`, `config/dodt_frozen.yaml` and `config/dodtl_frozen.yaml`.
+   `src/bf_baselines/launch/{fapp_live,dodt_live}.launch`, `config/dodt_tuned.yaml` and `config/dodtl_tuned.yaml`.
 
 ### What the batch ran, and how this layout differs
 
@@ -178,12 +177,12 @@ release layout runs the same code.
 
 | part | ran in the batch | in this layout | difference |
 |---|---|---|---|
-| host launcher, planner, bridges | `$SF` at `96492372` | release commit | the SCOT bridge (`v11_to_scotarray.py`) gained an optional mask radius. It is used only when the front end sets `TrackerDetail.radius`, and the paper's front end does not, so the output is unchanged (inferred from the code). |
+| host launcher, planner, bridges | `$SF` at `96492372` | release commit | the SCOT bridge (`scot_frontend_bridge.py`) gained an optional mask radius. It is used only when the front end sets `TrackerDetail.radius`, and the paper's front end does not, so the output is unchanged (inferred from the code). |
 | harness inside the container (`/scripts`) | `harness/arena` at `b3f681f2` | release commit | the DODT-L front end was added, plus the comments and the path config of this guide |
 | static channel (`umap_extract`) | v2 `umap` of DOA `f75c233e` | `scot_static` of the SCOT tree | verbatim port (package and message names only); output equality to be checked on one replayed scene |
 | `pointcloud_generator` | DOA `9fe4cf63` | `src/pointcloud_generator` (copy of DOA `f75c233e`; built against the SCOT `umap` messages, whose `Obstacles` adds fields) | three script shebangs. FAPP starts one of the scripts (`camera_pose.py`, which republishes the camera pose from tf at 60 Hz); it ran under the image's conda Python 3.9 through a compatibility link and now runs under the system Python 3.8. Same rospy and tf code, so no effect on the numbers is expected (inferred). |
 | SCOT front end | DOA `ec537db4` (overlay built at `3fb22dfa`; the two differ only in two Python nodes that run from source) | SCOT tree (`trees.lock`; history from DOA `eb27e18`) | NOT the batch's configuration: V_MIN 3 -> 2 and the scaled mask floor (2026-12-03), plus the tuning launch args (empty by default); the SCOT rows of the main table are to be rerun |
-| ablation row 1 (box tracker) | DOA `2d743bba` | SCOT tree, `--v11-arg segfirst_tracker:=box` | a launch switch instead of an own tree |
+| ablation row 1 (box tracker) | DOA `2d743bba` | SCOT tree, `--scot-arg segfirst_tracker:=box` | a launch switch instead of an own tree |
 | FAPP, DODT | `src/bf_baselines` at `f670ccd2` | release commit | only the DODT-L launch, YOLO device and real-recording files, none used by FAPP or DODT |
 | DODT-L | `src/bf_baselines` at `e54226c1` + `frontend_dodtl.launch` of `5ac5b816`, YOLO on CUDA | release commit | none (XML comment fix included) |
 | overlays | GT and SCOT: main overlay + SCOT overlay; FAPP and DODT; DODT-L: copies of the main overlay with the baseline packages of the row above | one overlay (framework + SCOT packages) | layout only |

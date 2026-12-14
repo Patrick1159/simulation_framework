@@ -7,7 +7,7 @@ Publishes on its own namespace, never on a topic the pipeline reads:
                                                           velocity arrow (length = speed * 1 s), ghost disc at the 1 s constant-velocity prediction
       ns gt_disc / gt_text / gt_vel                        GT pedestrians (/pedsim_simulator/simulated_agents), cyan, with ids and speed arrow
       ns robot / robot_text / robot_fov                    robot disc (/scot_disc/odom), speed and min centre distance to the GT pedestrians, camera FOV wedge
-      ns det3d                                             v1.1 3-D detections (/v11/umap/3D_bounding_boxes, boxes in the camera optical frame)
+      ns det3d                                             SCOT 3-D detections (/scot_frontend/umap/3D_bounding_boxes, boxes in the camera optical frame)
   /scot_debug/cloud    sensor_msgs/PointCloud2  every CLOUD_STRIDE-th point of /scot_disc/rgbd/depth/points, at most CLOUD_HZ (only live; the bag has no clouds)
 Params (private): ~robot_radius 0.25, ~ped_radius 0.3, ~rate 10, ~cloud_stride 8, ~cloud_hz 4.
 """
@@ -52,7 +52,7 @@ class Viz:
         self.pub_cloud = rospy.Publisher("/scot_debug/cloud", PointCloud2, queue_size=1)
         if ScotTrackArray is not None:
             rospy.Subscriber("/frontend/tracks", ScotTrackArray, lambda m: setattr(self, "tracks", (rospy.get_time(), m)), queue_size=1)
-            rospy.Subscriber("/v11/umap/3D_bounding_boxes", BoundingBoxes3D, lambda m: setattr(self, "boxes", (rospy.get_time(), m)), queue_size=1)
+            rospy.Subscriber("/scot_frontend/umap/3D_bounding_boxes", BoundingBoxes3D, lambda m: setattr(self, "boxes", (rospy.get_time(), m)), queue_size=1)
         if AgentStates is not None:
             rospy.Subscriber("/pedsim_simulator/simulated_agents", AgentStates, lambda m: setattr(self, "gt", (rospy.get_time(), m)), queue_size=1)
         rospy.Subscriber("/scot_disc/odom", Odometry, lambda m: setattr(self, "odom", (rospy.get_time(), m)), queue_size=1)

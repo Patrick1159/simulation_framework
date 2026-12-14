@@ -91,7 +91,7 @@ Visualization Manager:
       Value: true
     - Class: rviz/MarkerArray
       Enabled: true
-      Marker Topic: /doa_obstacles_tmpc_markers
+      Marker Topic: /planner/obstacles_markers
       Name: MarkerArray
       Namespaces:
         doa_tmpc: true

@@ -201,7 +201,7 @@ def test_coasting_cv_extrapolation_then_drop_at_the_timeout():
     assert tr == []
 
 
-def test_coasting_timeout_constant_is_the_v11_value():
+def test_coasting_timeout_constant_is_the_scot_value():
     assert gt.UNMATCHED_PUBLISH_TIMEOUT == 0.5 and gt.ORACLE_NAME == "oracle (camera-limited)"
 
 

@@ -327,7 +327,7 @@ def _dry(tmp_path, scene, *flags):
     env = dict(os.environ, HOME=str(home), SF="/nonexistent", PYTHONUSERBASE=os.path.expanduser("~/.local"))
     out = tmp_path / "runs"
     r = subprocess.run(["bash", str(p), "--scene", str(sf), "--dry-run", "--out-root", str(out), *flags], env=env, capture_output=True, text=True)
-    return r, out / scene["scenario_id"] / "scot_v2" / ("run_%s" % (flags[flags.index("--seed") + 1] if "--seed" in flags else "1"))
+    return r, out / scene["scenario_id"] / "arena" / ("run_%s" % (flags[flags.index("--seed") + 1] if "--seed" in flags else "1"))
 
 
 def test_start_mode_flag_and_retired_flags(tmp_path):

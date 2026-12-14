@@ -4,23 +4,23 @@
 # /scot_ws = the one overlay: framework packages + the SCOT tree's umap / scot_static, scripts /scripts), under xvfb (arena_launch.sh `scot` mode, which appends --out-root).
 #
 #   arena_scot_run.sh --frontend FE --scene /scripts/scenes/fb/<...>.yaml --map NAME --floor-z Z --duration S --seed N --start-mode progress \
-#       [--vref V] [--lighting lit] [--v11-arg K:=V ...] [--inject SPEC] [--videos] [--rec-depth] [--rec-rgb] [--difficulty] [--no-process] [--dry-run] --out-root /runs/<id>/data
+#       [--vref V] [--lighting lit] [--scot-arg K:=V ...] [--inject SPEC] [--videos] [--rec-depth] [--rec-rgb] [--difficulty] [--no-process] [--dry-run] --out-root /runs/<id>/data
 # (--export-level det and --ref-path astar are still accepted, and ignored, because the queue files of the batch carry them; any other value is fatal)
 # Any other argument is fatal ("unknown arg", exit 2).
 #
-# --frontend gt|dodt|dodtl|fapp|v11velrm|v11velgeo (required): perception front end (scot_arena.launch frontend:=, frontends/frontend_<name>.launch).
+# --frontend gt|dodt|dodtl|fapp|scot|scot_norematch (required): perception front end (scot_arena.launch frontend:=, frontends/frontend_<name>.launch).
 #   gt = camera-limited ground truth (gt_frontend.py); dodt / dodtl (DODT with its official YOLO learning module) / fapp = live baselines (src/bf_baselines);
-#   v11velrm = SCOT (umap/config/arena_v11_rematch.yaml + crop_mode:=maskfill_letterbox), v11velgeo = SCOT without re-match (arena_v11_geo.yaml); every other
-#   SCOT parameter is a launch default of umap/launch/arena_v11.launch at the SCOT tree's commit (the one place of the SCOT configuration; the framework
-#   passes only the topics, the K6 log dir, the arm's config yaml, the arm's crop_mode and the --v11-arg overrides).
+#   scot = SCOT (umap/config/arena.yaml + crop_mode:=maskfill_letterbox), scot_norematch = SCOT without re-match (arena_no_rematch.yaml); every other
+#   SCOT parameter is a launch default of umap/launch/arena.launch at the SCOT tree's commit (the one place of the SCOT configuration; the framework
+#   passes only the topics, the K6 log dir, the arm's config yaml, the arm's crop_mode and the --scot-arg overrides).
 #   Every front end publishes frontend_msgs/ScotTrackArray on /frontend/tracks (recorded); the adapter exports each track deterministically.
-#   v11velrm / v11velgeo are the launch front end `v11`: frontend_v11.launch holds only the bridge v11_to_scotarray.py (/v11/rematch/tracker_details ->
-#   /frontend/tracks); the SCOT nodes (umap/launch/arena_v11.launch, namespace /v11) run in a separate roslaunch, started first (model loading is the longest part of the start-up), stopped with SIGINT
-#   before the teardown so the K6 logs (<run dir>/kf_log/) flush. Readiness: /scot/perception_ok AND the CLIP node's "ParaClipNode node is running"
-#   line in roslaunch_v11.log. Extra recorded topics: /v11/rematch/tracker_details, /v11/umap/3D_bounding_boxes.
-#   Written to frontend.txt (the --frontend value), frontend_variant.txt (gt | dodt | dodt_l | fapp | scot_v11velrm | scot_v11velgeo), planning_metrics.json.
-# --v11-arg K:=V (repeatable): one extra roslaunch argument for arena_v11.launch (ablation row 1 = --v11-arg segfirst_tracker:=box). Recorded: v11_config.txt
-#   (the config yaml, the SCOT sha and the whole roslaunch argument list) and v11_params.yaml (`roslaunch --dump-params` with exactly those arguments: every
+#   scot / scot_norematch are the launch front end `scot`: frontend_scot.launch holds only the bridge scot_frontend_bridge.py (/scot_frontend/rematch/tracker_details ->
+#   /frontend/tracks); the SCOT nodes (umap/launch/arena.launch, namespace /scot_frontend) run in a separate roslaunch, started first (model loading is the longest part of the start-up), stopped with SIGINT
+#   before the teardown so the K6 logs (<run dir>/kf_log/) flush. Readiness: /scot/perception_ok AND the appearance node's "[appearance] node running"
+#   line in roslaunch_scot_nodes.log. Extra recorded topics: /scot_frontend/rematch/tracker_details, /scot_frontend/umap/3D_bounding_boxes.
+#   Written to frontend.txt (the --frontend value), frontend_variant.txt (gt | dodt | dodt_l | fapp | scot | scot_norematch), planning_metrics.json.
+# --scot-arg K:=V (repeatable): one extra roslaunch argument for arena.launch (ablation row 1 = --scot-arg segfirst_tracker:=box). Recorded: scot_config.txt
+#   (the config yaml, the SCOT sha and the whole roslaunch argument list) and scot_params.yaml (`roslaunch --dump-params` with exactly those arguments: every
 #   parameter the SCOT nodes get, launch defaults included; fatal when the launch does not resolve).
 # Provenance of every run: tree_state.txt (`sf <sha> scot <sha>` + porcelain of both trees), overlay_built_from.txt (the overlay's BUILT_FROM.txt).
 # The reference path is A* (the only one): A* on the KNOWN static map (Arena occupancy map + the footprints of
@@ -62,31 +62,31 @@
 # spawned at the scene's start (scot_world.launch), and master, SCOT nodes, world, scene node, stack, recorder and the GO gate (arena_pre_go.py) start in parallel. Teardown: close the bag (SIGINT, wait), then SIGKILL the process tree.
 # Timing: phase_times.json (epoch seconds per phase) and metrics_args.txt (the arena_metrics.py arguments, for process_run.sh / post_queue.sh).
 #
-# Output: <out-root>/<scene_id>/scot_v2/run_<seed>/{raw.bag, planning_metrics.json, tracking_metrics.json, scene_check.json, csv/, roslaunch_*.log,
-#   events.txt, scene.yaml, planner.txt, ...}. The `scot_v2` level is a constant (scripts find runs by data/*/*/run_*).
+# Output: <out-root>/<scene_id>/arena/run_<seed>/{raw.bag, planning_metrics.json, tracking_metrics.json, scene_check.json, csv/, roslaunch_*.log,
+#   events.txt, scene.yaml, planner.txt, ...}. The `arena` level is a constant (scripts find runs by data/*/*/run_*).
 set -uo pipefail
 SD=/scripts
 LAUNCH_ID=$(basename "${RUN_DIR:-}")   # arena_launch.sh sets RUN_DIR=/runs/<launch id> in the container env (before the script's own RUN_DIR below)
-METHOD=scot_v2   # constant level of the run-dir path (scripts find runs by data/*/*/run_*)
-SCENE=""; FRONTEND=""; DURATION=40; SEED=1; OUT_ROOT=""; PROCESS=1; MAP=; LIGHTING=arena_default; VREF=""; REC_DEPTH=0; REC_RGB=0; VIDEOS=0; V11_USER_ARGS=""; FLOOR_Z=""; DRY_RUN=0; INJECT=; DIFFICULTY=
+METHOD=arena   # constant level of the run-dir path (scripts find runs by data/*/*/run_*)
+SCENE=""; FRONTEND=""; DURATION=40; SEED=1; OUT_ROOT=""; PROCESS=1; MAP=; LIGHTING=arena_default; VREF=""; REC_DEPTH=0; REC_RGB=0; VIDEOS=0; SCOT_USER_ARGS=""; FLOOR_Z=""; DRY_RUN=0; INJECT=; DIFFICULTY=
 GOAL_TOL=0.6; GOAL_SETTLE=1   # success = min distance to goal <= GOAL_TOL at any time; run ends GOAL_SETTLE s (sim) after the first entry
-READY_TIMEOUT=180             # [s wall] /scot/perception_ok (+ the v1.1 CLIP node for v11velrm / v11velgeo)
+READY_TIMEOUT=180             # [s wall] /scot/perception_ok (+ the appearance node for scot / scot_norematch)
 while [[ $# -gt 0 ]]; do case "$1" in
   --scene) SCENE="$2"; shift 2;; --frontend) FRONTEND="$2"; shift 2;; --map) MAP="$2"; shift 2;; --floor-z) FLOOR_Z="$2"; shift 2;; --lighting) LIGHTING="$2"; shift 2;;
   --duration) DURATION="$2"; shift 2;; --seed) SEED="$2"; shift 2;; --vref) VREF="$2"; shift 2;;
   --start-mode) [[ "$2" == progress ]] || { echo "--start-mode must be progress (the time mode was retired; got $2)" >&2; exit 2; }; shift 2;;
   --export-level) [[ "$2" == det ]] || { echo "--export-level must be det (got $2)" >&2; exit 2; }; shift 2;;
   --ref-path) [[ "$2" == astar ]] || { echo "--ref-path must be astar (got $2)" >&2; exit 2; }; shift 2;;
-  --v11-arg) V11_USER_ARGS="$V11_USER_ARGS $2"; shift 2;; --inject) INJECT="$2"; shift 2;; --videos) VIDEOS=1; shift;; --rec-depth) REC_DEPTH=1; shift;; --rec-rgb) REC_RGB=1; shift;;
+  --scot-arg) SCOT_USER_ARGS="$SCOT_USER_ARGS $2"; shift 2;; --inject) INJECT="$2"; shift 2;; --videos) VIDEOS=1; shift;; --rec-depth) REC_DEPTH=1; shift;; --rec-rgb) REC_RGB=1; shift;;
   --out-root) OUT_ROOT="$2"; shift 2;; --no-process) PROCESS=0; shift;; --difficulty) DIFFICULTY=--difficulty; shift;; --dry-run) DRY_RUN=1; shift;;
   *) echo "unknown arg $1" >&2; exit 2;; esac; done
-case "$FRONTEND" in gt|dodt|dodtl|fapp|v11velrm|v11velgeo) ;; "") echo "--frontend is required (gt|dodt|dodtl|fapp|v11velrm|v11velgeo)" >&2; exit 2;;
-  *) echo "--frontend must be gt|dodt|dodtl|fapp|v11velrm|v11velgeo (got $FRONTEND)" >&2; exit 2;; esac
+case "$FRONTEND" in gt|dodt|dodtl|fapp|scot|scot_norematch) ;; "") echo "--frontend is required (gt|dodt|dodtl|fapp|scot|scot_norematch)" >&2; exit 2;;
+  *) echo "--frontend must be gt|dodt|dodtl|fapp|scot|scot_norematch (got $FRONTEND)" >&2; exit 2;; esac
 FRONTEND_NAME=$FRONTEND
-# SCOT arguments: the launch defaults of arena_v11.launch (SCOT tree) + the arm's (config yaml, crop_mode) + --v11-arg; the whole list goes to v11_config.txt
-V11_LARGS=""
-case "$FRONTEND" in v11velgeo) FRONTEND=v11; V11_CONFIG=arena_v11_geo.yaml; V11_LARGS="$V11_USER_ARGS";; v11velrm) FRONTEND=v11; V11_CONFIG=arena_v11_rematch.yaml; V11_LARGS="$V11_USER_ARGS crop_mode:=maskfill_letterbox";; esac   # FRONTEND = the launch front end (frontends/frontend_<name>.launch); FRONTEND_NAME = what the user asked for
-case "$FRONTEND" in gt) FE_VARIANT=gt;; dodt) FE_VARIANT=dodt;; dodtl) FE_VARIANT=dodt_l;; fapp) FE_VARIANT=fapp;; v11) FE_VARIANT=scot_$FRONTEND_NAME;; esac   # scot_v11velrm | scot_v11velgeo
+# SCOT arguments: the launch defaults of arena.launch (SCOT tree) + the arm's (config yaml, crop_mode) + --scot-arg; the whole list goes to scot_config.txt
+SCOT_LARGS=""
+case "$FRONTEND" in scot_norematch) FRONTEND=scot; SCOT_CONFIG=arena_no_rematch.yaml; SCOT_LARGS="$SCOT_USER_ARGS";; scot) FRONTEND=scot; SCOT_CONFIG=arena.yaml; SCOT_LARGS="$SCOT_USER_ARGS crop_mode:=maskfill_letterbox";; esac   # FRONTEND = the launch front end (frontends/frontend_<name>.launch); FRONTEND_NAME = what the user asked for
+case "$FRONTEND" in gt) FE_VARIANT=gt;; dodt) FE_VARIANT=dodt;; dodtl) FE_VARIANT=dodt_l;; fapp) FE_VARIANT=fapp;; scot) FE_VARIANT=$FRONTEND_NAME;; esac   # scot | scot_norematch
 [[ -z "$INJECT" || "$FRONTEND" == gt ]] || { echo "--inject needs --frontend gt (got $FRONTEND_NAME)" >&2; exit 2; }
 [[ -n "$INJECT" ]] && export GT_OUTPUT_TOPIC=/frontend/tracks_raw   # --inject: the oracle publishes on /frontend/tracks_raw, perturb_tracks.py on /frontend/tracks
 [[ -f "$SCENE" && -n "$OUT_ROOT" ]] || { echo "need --scene and --out-root" >&2; exit 2; }
@@ -140,21 +140,21 @@ export ROS_LOG_DIR="$RUN_DIR/roslog"; mkdir -p "$ROS_LOG_DIR"
 { [[ -f "$(dirname "$OUT_ROOT")/t_launch.txt" ]] && echo "docker_launch $(cat "$(dirname "$OUT_ROOT")/t_launch.txt")"; echo "container_start $T_START"; } > "$RUN_DIR/phase_times.tsv"
 echo "$FRONTEND_NAME" > "$RUN_DIR/frontend.txt"; echo "$FE_VARIANT" > "$RUN_DIR/frontend_variant.txt"
 SCENE_KEY=$(basename "$SCENE" .yaml)
-# ---- 2. the SCOT nodes (frontend v11: umap/launch/arena_v11.launch of the SCOT tree, namespace /v11), in their own roslaunch: started as soon as the master is up, before
+# ---- 2. the SCOT nodes (front end scot: umap/launch/arena.launch of the SCOT tree, namespace /scot_frontend), in their own roslaunch: started as soon as the master is up, before
 #      everything else (their Python imports and model loading are the longest part of the start-up), and stopped first (SIGINT, so the K6 logs in $RUN_DIR/kf_log flush).
-#      The arguments are checked by `roslaunch --dump-params` in the background (v11_params.yaml: every parameter the SCOT nodes get; a launch that does not resolve
+#      The arguments are checked by `roslaunch --dump-params` in the background (scot_params.yaml: every parameter the SCOT nodes get; a launch that does not resolve
 #      is fatal before GO).
 [[ $DRY_RUN == 1 ]] || wait $MASTER_PID || { echo "the ROS master did not start (see /tmp/rosmaster.log)" >&2; exit 3; }
-V11_ARGS=(); DUMP_PID=""; V11_PID=""
-if [[ $FRONTEND == v11 && $DRY_RUN == 0 ]]; then
-  V11_UMAP=$(readlink -f /scot_ws/src/umap)
-  [[ $V11_UMAP == "$SCOT_TREE"/* && -f $V11_UMAP/launch/arena_v11.launch ]] || { echo "--frontend v11 needs the SCOT front end in the overlay (/scot_ws/src/umap -> $SCOT_TREE/src/umap, got '$V11_UMAP'); build_overlays.sh" >&2; exit 2; }
+SCOT_ARGS=(); DUMP_PID=""; SCOT_NODES_PID=""
+if [[ $FRONTEND == scot && $DRY_RUN == 0 ]]; then
+  SCOT_UMAP=$(readlink -f /scot_ws/src/umap)
+  [[ $SCOT_UMAP == "$SCOT_TREE"/* && -f $SCOT_UMAP/launch/arena.launch ]] || { echo "--frontend $FRONTEND_NAME needs the SCOT front end in the overlay (/scot_ws/src/umap -> $SCOT_TREE/src/umap, got '$SCOT_UMAP'); build_overlays.sh" >&2; exit 2; }
   mkdir -p "$RUN_DIR/kf_log"
   # shellcheck disable=SC2206
-  V11_ARGS=(config:=$V11_CONFIG depth_topic:=/scot_disc/rgbd/depth/image_raw rgb_topic:=/scot_disc/rgbd/rgb/image_raw kf_log_dir:=$RUN_DIR/kf_log $V11_LARGS)
-  ( exec roslaunch --run_id $RID umap arena_v11.launch "${V11_ARGS[@]}" ) > "$RUN_DIR/roslaunch_v11.log" 2>&1 &
-  V11_PID=$!; mark v11_launched
-  roslaunch --dump-params umap arena_v11.launch "${V11_ARGS[@]}" > "$RUN_DIR/v11_params.yaml" 2> "$RUN_DIR/v11_params.err" &
+  SCOT_ARGS=(config:=$SCOT_CONFIG depth_topic:=/scot_disc/rgbd/depth/image_raw rgb_topic:=/scot_disc/rgbd/rgb/image_raw kf_log_dir:=$RUN_DIR/kf_log $SCOT_LARGS)
+  ( exec roslaunch --run_id $RID umap arena.launch "${SCOT_ARGS[@]}" ) > "$RUN_DIR/roslaunch_scot_nodes.log" 2>&1 &
+  SCOT_NODES_PID=$!; mark scot_nodes_launched
+  roslaunch --dump-params umap arena.launch "${SCOT_ARGS[@]}" > "$RUN_DIR/scot_params.yaml" 2> "$RUN_DIR/scot_params.err" &
   DUMP_PID=$!
 fi
 # Gazebo model search path ~/.gazebo/models (inside the container, not persistent, no change to the Arena checkout): the static model library of Arena (mesh models:
@@ -203,17 +203,17 @@ json.dump(out, open("$RUN_DIR/videos.json", "w"), indent=1); open("$RUN_DIR/vide
 PYEOF
   mark videos_closed
 }
-stop_v11() {   # SIGINT lets the v1.1 nodes close their gzip logs (the hard kill of the teardown would truncate them); at most 25 s
-  [[ -n "$V11_PID" ]] || return 0
-  kill -INT $V11_PID 2>/dev/null
-  for w in $(seq 1 100); do kill -0 $V11_PID 2>/dev/null || break; sleep 0.25; done
-  V11_PID=""; mark v11_stopped
+stop_scot_nodes() {   # SIGINT lets the SCOT nodes close their gzip logs (the hard kill of the teardown would truncate them); at most 25 s
+  [[ -n "$SCOT_NODES_PID" ]] || return 0
+  kill -INT $SCOT_NODES_PID 2>/dev/null
+  for w in $(seq 1 100); do kill -0 $SCOT_NODES_PID 2>/dev/null || break; sleep 0.25; done
+  SCOT_NODES_PID=""; mark scot_nodes_stopped
 }
 cleanup() {
   log "cleanup"
   close_bag
   stop_videos
-  stop_v11
+  stop_scot_nodes
   hard_kill
   mark exit; write_phase_json
 }
@@ -259,9 +259,9 @@ cp /scot_ws/BUILT_FROM.txt "$RUN_DIR/overlay_built_from.txt" 2>/dev/null || echo
 # scot_to_tmpc.py to every exported obstacle radius): the adapter derives the same number from the same launch args; it is recorded here (radii.txt, planning_metrics.json).
 if [[ -n "$VREF" ]]; then echo "$VREF" > "$RUN_DIR/vref.txt"; echo "override $VREF (yaml $YAML_VREF)" >> "$RUN_DIR/vref.txt"; else echo "$YAML_VREF" > "$RUN_DIR/vref.txt"; echo "yaml $YAML_VREF" >> "$RUN_DIR/vref.txt"; fi
 echo "robot_radius=$ROBOT_R obstacle_radius_planner=$OBS_R (settings.yaml, used only for an exported obstacle without its own radius) margin_delta=$MARGIN_DELTA (added by scot_to_tmpc.py to every exported obstacle radius); metrics: robot_radius from here, GT pedestrian radius from the scene yaml" > "$RUN_DIR/radii.txt"
-if [[ $FRONTEND == v11 ]]; then
-  cp "$V11_UMAP/config/$V11_CONFIG" "$RUN_DIR/"   # the SCOT tracker configuration of this run (a copy; it lives in the SCOT tree)
-  echo "v11 config $V11_CONFIG frontend $FRONTEND_NAME scot $(git -C $SCOT_TREE rev-parse HEAD) (other SCOT parameters: launch defaults of umap/launch/arena_v11.launch at that commit) roslaunch_args=${V11_ARGS[*]}" > "$RUN_DIR/v11_config.txt"
+if [[ $FRONTEND == scot ]]; then
+  cp "$SCOT_UMAP/config/$SCOT_CONFIG" "$RUN_DIR/"   # the SCOT tracker configuration of this run (a copy; it lives in the SCOT tree)
+  echo "config $SCOT_CONFIG frontend $FRONTEND_NAME scot $(git -C $SCOT_TREE rev-parse HEAD) (other SCOT parameters: launch defaults of umap/launch/arena.launch at that commit) roslaunch_args=${SCOT_ARGS[*]}" > "$RUN_DIR/scot_config.txt"
 fi
 cp -r /scripts/robots/scot_disc "$RUN_DIR/robot_entity"   # the robot definition this run used (URDF, controller configuration)
 { echo "DISPLAY=${DISPLAY:-}"; echo "SCOT_RENDER=${SCOT_RENDER:-cpu}"; glxinfo -B 2>/dev/null | grep -i "OpenGL renderer\|OpenGL vendor\|direct rendering"; } > "$RUN_DIR/render.txt" 2>&1 &   # which GL stack rendered the cameras
@@ -291,11 +291,11 @@ TRIG_PID=$!
 # recording: the recorder subscribes to every topic of the list at its start, whether it is advertised yet or not; the metrics count from GO
 TOPICS="/tf /tf_static /clock /scot_disc/odom /scot_disc/cmd_vel /mpc/cmd_vel_raw /mpc/status /scot_arena/goal /scot_arena/go \
  /pedsim_simulator/simulated_agents /scot_arena/model_states_20hz /frontend/tracks /scot/perception_ok /scot/safety_stop \
- /doa_obstacles_tmpc /scot/export_dropped /umap/3D_bounding_boxes /umap/2D_bounding_boxes /scot_disc/rgbd/depth/camera_info /scot_disc/rgbd/rgb/camera_info \
+ /planner/obstacles /scot/export_dropped /umap/3D_bounding_boxes /umap/2D_bounding_boxes /scot_disc/rgbd/depth/camera_info /scot_disc/rgbd/rgb/camera_info \
  /scot/static_filter_stats /mpc/decomp_stats /mpc/costmap_stats /scot_arena/static_costmap_3hz /scot_arena/triggers"  # 2D boxes: image-border truncation (bag_to_csv box columns)
 TOPICS="$TOPICS /scot_arena/static_costmap_planner_3hz /scot/static_decay_stats"   # the grid T-MPC reads (perceived + decay + known static map), the decay gate's counters
 [[ -n "$INJECT" ]] && TOPICS="$TOPICS /frontend/tracks_raw"   # --inject: the oracle's unperturbed output (the input of perturb_tracks.py)
-[[ $FRONTEND == v11 ]] && TOPICS="$TOPICS /v11/rematch/tracker_details /v11/umap/3D_bounding_boxes"   # the fine tracker's output (small), the input of the bridge; the detector's 3D boxes (small, debugging)
+[[ $FRONTEND == scot ]] && TOPICS="$TOPICS /scot_frontend/rematch/tracker_details /scot_frontend/umap/3D_bounding_boxes"   # the fine tracker's output (small), the input of the bridge; the detector's 3D boxes (small, debugging)
 TOPICS="$TOPICS /input/reference_path"   # the path T-MPC received (also in ref_path_points.csv)
 # --rec-depth: raw depth (32FC1, every frame, ~15 Hz) for offline replays of the front ends: ~60-100 MB per 30 s run with lz4. --rec-rgb: raw RGB (rgb8, every frame), the
 # exact image the SCOT nodes receive (open-loop replay of the tracker; use with --rec-depth)
@@ -303,9 +303,9 @@ TOPICS="$TOPICS /input/reference_path"   # the path T-MPC received (also in ref_
 [[ $REC_RGB == 1 ]] && TOPICS="$TOPICS /scot_disc/rgbd/rgb/image_raw"
 rosbag record -O "$RUN_DIR/raw.bag" --lz4 $TOPICS > "$RUN_DIR/roslaunch_bag.log" 2>&1 &
 BAG_PID=$!
-# GO gate (arena_pre_go.py): robot odometry, the scene in Gazebo, /scot/perception_ok, the CLIP node (SCOT front end), the static costmap, the recorder's subscriptions
+# GO gate (arena_pre_go.py): robot odometry, the scene in Gazebo, /scot/perception_ok, the appearance node (SCOT front end), the static costmap, the recorder's subscriptions
 GATE_ARGS=(--run-dir "$RUN_DIR" --scene "$SCENE" --start $SX $SY --timeout $READY_TIMEOUT)
-[[ $FRONTEND == v11 ]] && GATE_ARGS+=(--v11-log "$RUN_DIR/roslaunch_v11.log")
+[[ $FRONTEND == scot ]] && GATE_ARGS+=(--scot-log "$RUN_DIR/roslaunch_scot_nodes.log")
 $PY $SD/arena_pre_go.py "${GATE_ARGS[@]}" > "$RUN_DIR/pre_go.log" 2>&1 &
 GATE_PID=$!
 if [[ $VIDEOS == 1 ]]; then   # overview camera (spawned now so that its first frames are rendered before GO) + the two recorders
@@ -325,15 +325,15 @@ while kill -0 $GATE_PID 2>/dev/null; do   # a part of the run that died ends the
   kill -0 $WORLD_PID 2>/dev/null || fatal world_died "the robot bring-up exited (roslaunch_world.log)"
   kill -0 $SCENE_PID 2>/dev/null || fatal scene_node_died "the scene node exited: $(tail -1 "$RUN_DIR/roslaunch_scene.log")"
   kill -0 $SCOT_PID 2>/dev/null || fatal stack_died "the stack exited (roslaunch_scot.log)"
-  [[ -z "$V11_PID" ]] || kill -0 $V11_PID 2>/dev/null || fatal v11_died "the SCOT nodes exited (roslaunch_v11.log)"
+  [[ -z "$SCOT_NODES_PID" ]] || kill -0 $SCOT_NODES_PID 2>/dev/null || fatal scot_nodes_died "the SCOT nodes exited (roslaunch_scot_nodes.log)"
   sleep 0.02
 done
 wait $GATE_PID || fatal "$(sed -n 's/^EXIT_REASON=//p' "$RUN_DIR/pre_go.log" | tail -1)" "not ready for GO: $(grep -v '^EXIT_REASON=' "$RUN_DIR/pre_go.log" | tail -1)"
 mark ready
 log "$(tail -1 "$RUN_DIR/pre_go.log")"
 if [[ -n "$DUMP_PID" ]]; then
-  wait $DUMP_PID || { cat "$RUN_DIR/v11_params.err" >&2; fatal v11_args "roslaunch --dump-params umap arena_v11.launch ${V11_ARGS[*]} failed (bad --v11-arg?)"; }
-  [[ -s "$RUN_DIR/v11_params.err" ]] || rm -f "$RUN_DIR/v11_params.err"
+  wait $DUMP_PID || { cat "$RUN_DIR/scot_params.err" >&2; fatal scot_args "roslaunch --dump-params umap arena.launch ${SCOT_ARGS[*]} failed (bad --scot-arg?)"; }
+  [[ -s "$RUN_DIR/scot_params.err" ]] || rm -f "$RUN_DIR/scot_params.err"
 fi
 [[ -e "$RUN_DIR/raw.bag.active" ]] || fatal bag_not_started "the bag file does not exist"
 kill -0 $TRIG_PID 2>/dev/null || fatal trigger_died "the armed trigger is not running (roslaunch_trigger.log)"
@@ -347,12 +347,12 @@ log "GO (goal + scripted crossers started)"
 WALL_GO=$(date +%s.%N); mark go
 $PY $SD/arena_wait.py $DURATION $GX $GY $GOAL_TOL $GOAL_SETTLE | tee -a "$RUN_DIR/events.txt" >&2
 WALL_END=$(date +%s.%N); mark episode_end
-# ---- 7. stop (2026-11-25: the video recorders and the v1.1 nodes (stop_v11 ~1.8 s: SIGINT, flush of the kf logs) are closed in parallel with the bag; all three are joined before the teardown)
+# ---- 7. stop (the video recorders and the SCOT nodes (stop_scot_nodes ~1.8 s: SIGINT, flush of the kf logs) are closed in parallel with the bag; all three are joined before the teardown)
 log "stopping recording"
 stop_videos & SV_PID=$!
-stop_v11 & SV11_PID=$!
+stop_scot_nodes & STOP_NODES_PID=$!
 close_bag; mark bag_closed
-wait $SV_PID $SV11_PID; VID_PIDS=(); V11_PID=""
+wait $SV_PID $STOP_NODES_PID; VID_PIDS=(); SCOT_NODES_PID=""
 hard_kill   # bag is closed; the container is --rm, nothing else persists: no roslaunch SIGINT escalation (~15-20 s)
 mark torn_down
 # real-time factor of the closed-loop phase: sim seconds (arena_wait.py sim_elapsed) / wall seconds between GO and the end of the wait

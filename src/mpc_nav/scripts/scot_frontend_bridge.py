@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Bridge of the SCOT v1.1 front end (closed-loop harness condition `--frontend v11`) to the harness front-end interface.
+"""Bridge of the SCOT front end (run flags `--frontend scot` and `scot_norematch`) to the harness front-end interface.
 
-SCOT v1.1 (DOA branch scot-v1.1, package `umap`, started in the namespace /v11 by arena_v11.launch from the separate v1.1 overlay)
-publishes umap/TrackerDetailArray on /v11/rematch/tracker_details. This node turns it into frontend_msgs/ScotTrackArray on /frontend/tracks, the
+SCOT (package `umap` of the SCOT tree, started in the namespace /scot_frontend by its arena.launch)
+publishes umap/TrackerDetailArray on /scot_frontend/rematch/tracker_details. This node turns it into frontend_msgs/ScotTrackArray on /frontend/tracks, the
 interface every non-SCOT front end has (see scot_arena.launch, gt_frontend.py), so that scot_to_tmpc.py (deterministic export) feeds T-MPC.
 It runs in the framework workspace (frontend_msgs) with the SCOT front end `umap` on the path (TrackerDetail(Array) is read from it).
 
-* One ScotTrack per TrackerDetail. id = tracker_id. status = CONFIRMED if confidence >= 1.0 (v1.1 `isDynamic` passed the hysteresis), else
+* One ScotTrack per TrackerDetail. id = tracker_id. status = CONFIRMED if confidence >= 1.0 (the track is dynamic), else
   TENTATIVE (0.5 = early-published candidate). With the adapter's default export variant `existence` both are exported (p = existence = 1);
   with `confirmed` the tentative ones are dropped. mover = true, existence = 1, last_update = last_update_time.
 * Geometry. position and velocity are in the frame of the array header (odom: the launch sets REMATCH_OUTPUT_FRAME odom; any other frame is
@@ -14,17 +14,17 @@ It runs in the framework workspace (frontend_msgs) with the SCOT front end `umap
   `msg.width = optical x-extent, height = optical y-extent, thickness = optical z-extent`). For a level camera y is vertical, so the horizontal
   footprint is (x, z): radius = 0.5 * max(dim.x, dim.z), height = dim.y. z = position.z (odom). With legacy/mask_radius the fine stage sets TrackerDetail.radius (median of the
   track's valid FastSAM-mask radii; 0 = none yet, or the switch is off): radius = that value when > 0, else the box value above (delta and scot_to_tmpc are unchanged).
-* Mode: one, weight 1, x = [px, py, vx, vy] at the header stamp (the v1.1 KF state is propagated to the message stamp = the depth frame's sensor
+* Mode: one, weight 1, x = [px, py, vx, vy] at the header stamp (the KF state is propagated to the message stamp = the depth frame's sensor
   stamp), P = diag(sigma2_xx, sigma2_yy, sigma2_vxvx, sigma2_vyvy) (the det export ignores P; kept so a covariance export is possible).
-* Timing / emptiness (2026-11-24 rule: never publish an empty heartbeat while tracks exist). v1.1 emits a details message only for depth frames in
-  which its coarse tracker has a dynamic obstacle, and with masktrack in the chain its latency often exceeds 0.25 s, so a message is frequently
+* Timing / emptiness (never publish an empty heartbeat while tracks exist). SCOT emits a details message only for depth frames in
+  which its coarse tracker has a dynamic obstacle, and its latency often exceeds 0.25 s, so a message is frequently
   LATE relative to the depth frame it describes. The bridge therefore keeps the newest tracker set (`TrackHold`) and, at every output, publishes
   the held tracks predicted to the CURRENT time t_now with their own velocity (x + v * (t_now - stamp), horizontal and vertical components as
   published; the diagonal of P grows by dt^2 * sigma_vv). Output stamp = t_now (rospy.Time.now(), the clock scot_to_tmpc uses), so the planner
   adapter, which propagates from the header stamp, sees positions already at the output time. Outputs: immediately when a details message
   arrives, and once per depth frame (camera_info) as the heartbeat. A track is dropped only when its LIFECYCLE age exceeds its coast limit
-  coast_s = MAX_TRACKER_AGE of the v1.1 fine stage (rematch_node, arena_v11.yaml: 1.0 s; the stage itself erases the tracker then). The coast
-  bounds lifecycle age, not transport latency (2026-11-25): the age is a_prod + (t_now - t_recv), where a_prod = msg_stamp - last_update is the
+  coast_s = MAX_TRACKER_AGE of the fine stage (rematch_node, arena.yaml: 1.0 s; the stage itself erases the tracker then). The coast
+  bounds lifecycle age, not transport latency: the age is a_prod + (t_now - t_recv), where a_prod = msg_stamp - last_update is the
   track's age at the front end's message stamp (the tracker's own last_update_time, falling back to the message stamp) and t_now - t_recv is the
   time the message has been held at this bridge (t_recv = bridge time at which it arrived). A message that took 1.5 s to arrive therefore keeps
   its tracks (a_prod = 0); only a track that was already coasting at production, or a bridge that has gone without a new message, loses them.
@@ -33,7 +33,7 @@ It runs in the framework workspace (frontend_msgs) with the SCOT front end `umap
   overwrites newer state (counted, not published). An empty array is published only when nothing is held (nothing received yet, front end reported
   an empty set, or every track exceeded its coast limit).
 
-The conversion is ROS-free (`detail_to_fields`, `TrackHold`) and unit tested (test/test_v11_to_scotarray.py); rospy and the messages are imported in run().
+The conversion is ROS-free (`detail_to_fields`, `TrackHold`) and unit tested (test/test_scot_frontend_bridge.py); rospy and the messages are imported in run().
 """
 import math
 
@@ -144,8 +144,8 @@ def run():
     from frontend_msgs.msg import ScotTrack, ScotTrackArray, ScotTrackMode
     from umap.msg import TrackerDetailArray
 
-    rospy.init_node("v11_to_scotarray")
-    details_topic = rospy.get_param("~details_topic", "/v11/rematch/tracker_details")
+    rospy.init_node("scot_frontend_bridge")
+    details_topic = rospy.get_param("~details_topic", "/scot_frontend/rematch/tracker_details")
     info_topic = rospy.get_param("~camera_info_topic", "/scot_disc/rgbd/depth/camera_info")
     out_topic = rospy.get_param("~output_topic", "/frontend/tracks")
     frame = rospy.get_param("~frame", "odom")
@@ -178,14 +178,14 @@ def run():
     def on_details(msg):
         if msg.header.frame_id != frame:
             bad["frame"] += 1
-            rospy.logerr_throttle(5.0, "v11_to_scotarray: tracker_details in frame '%s', expected '%s' (set REMATCH_OUTPUT_FRAME): dropped",
+            rospy.logerr_throttle(5.0, "scot_frontend_bridge: tracker_details in frame '%s', expected '%s' (set REMATCH_OUTPUT_FRAME): dropped",
                                   msg.header.frame_id, frame)
             return
         t_recv = rospy.Time.now().to_sec()
         if hold.on_details(msg.header.stamp.to_sec(), [detail_to_fields(d) for d in msg.trackers], t_recv):
             publish()
         else:
-            rospy.logwarn_throttle(5.0, "v11_to_scotarray: older/duplicate tracker_details (stamp %.3f <= held %.3f): ignored (%d so far)",
+            rospy.logwarn_throttle(5.0, "scot_frontend_bridge: older/duplicate tracker_details (stamp %.3f <= held %.3f): ignored (%d so far)",
                                    msg.header.stamp.to_sec(), hold.stamp, hold.stats["stale_details"])
 
     def on_info(_info):
@@ -193,11 +193,11 @@ def run():
 
     rospy.Subscriber(details_topic, TrackerDetailArray, on_details, queue_size=20)
     rospy.Subscriber(info_topic, CameraInfo, on_info, queue_size=20)
-    rospy.loginfo("v11_to_scotarray: %s + %s (heartbeat of the held tracks predicted to now, coast %.2f s) -> %s, frame %s",
+    rospy.loginfo("scot_frontend_bridge: %s + %s (heartbeat of the held tracks predicted to now, coast %.2f s) -> %s, frame %s",
                   details_topic, info_topic, hold.coast_s, out_topic, frame)
 
     def report():
-        rospy.loginfo("v11_to_scotarray: stats %s bad_frame %d", hold.stats, bad["frame"])
+        rospy.loginfo("scot_frontend_bridge: stats %s bad_frame %d", hold.stats, bad["frame"])
     rospy.on_shutdown(report)
     rospy.spin()
 

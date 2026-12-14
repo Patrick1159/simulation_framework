@@ -6,7 +6,7 @@ from types import SimpleNamespace as NS
 import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
-import v11_to_scotarray as b  # noqa: E402
+import scot_frontend_bridge as b  # noqa: E402
 
 
 def detail(conf=1.0, dims=(0.5, 1.7, 0.3), pos=(1.0, 2.0, 0.9), vel=(0.1, -0.2, 0.0), s=(0.01, 0.02, 0.3, 0.4), tid=7, t=5.0):

@@ -143,7 +143,7 @@ def test_script_freespace_logs(script, tmp_path, monkeypatch):
             ("/scot/tracks_debug", _f64([[1.0, 7.0, 0.1], [1.0, 8.0, 0.2]], names), None),
             ("/scot/tracks_debug", types.SimpleNamespace(layout=_f64([[1.0] * 3], names).layout, data=[1.0, 2.0]), None),   # malformed
             ("/scot/freespace_stats", _f64([list(range(10))], None, flat=True), None),
-            ("/doa_obstacles_tmpc", types.SimpleNamespace(header=T(1.5), obstacles=[obs(3, 0.3, 2, 0.6), obs(4, 0.0, 0, 0.0)]), None),
+            ("/planner/obstacles", types.SimpleNamespace(header=T(1.5), obstacles=[obs(3, 0.3, 2, 0.6), obs(4, 0.0, 0, 0.0)]), None),
             ("/scot_arena/static_costmap_3hz", grid, None)]
 
     class Bag3:

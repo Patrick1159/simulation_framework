@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Metrics of finished Arena runs, INSIDE the scot-arena container (shared by arena_scot_run.sh inline and post_queue.sh).
-#   process_run.sh <run-dir | /runs/<run-id>>...     run dir = the directory with raw.bag (<out-root>/<scene>/scot_v2/run_<seed>)
+#   process_run.sh <run-dir | /runs/<run-id>>...     run dir = the directory with raw.bag (<out-root>/<scene>/arena/run_<seed>)
 # Runs arena_metrics.py with the arguments arena_scot_run.sh wrote to <run-dir>/metrics_args.txt (one process, one pass over the bag: csv/, the metrics, the run's
 # records stamped into planning_metrics.json), and records `metrics_done` in phase_times.{tsv,json}.
 # A run dir that already has planning_metrics.json is skipped (FORCE=1 recomputes; delete csv/ yourself for a fresh bag_to_csv).

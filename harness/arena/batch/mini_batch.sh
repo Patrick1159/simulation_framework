@@ -21,7 +21,7 @@ while [ $# -gt 0 ]; do case "$1" in --scenes) NS=$2; shift 2;; --fe) FES=$2; shi
   *) sed -n '2,9p' "$0"; exit 2;; esac; done
 . "$H/arena/retry_rule.sh"; SPAWN_FAIL=0; RETRIES=0
 L=$H/arena/arena_launch.sh; P=$H/arena/post_queue.sh
-fe_args() { case $1 in gt) echo "--frontend gt --rec-rgb";; scot) echo "--frontend v11velrm";; dodt|dodtl|fapp) echo "--frontend $1";;
+fe_args() { case $1 in gt) echo "--frontend gt --rec-rgb";; scot) echo "--frontend scot";; dodt|dodtl|fapp) echo "--frontend $1";;
   *) echo "unknown front end $1" >&2; return 1;; esac; }
 mapfile -t SC < <(grep -v '^#' "$B/mini_scenes.txt" | grep .)
 [ "$NS" = all ] && NS=${#SC[@]}

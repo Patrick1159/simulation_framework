@@ -19,7 +19,7 @@ def block():
     return s[s.index("# ---- extras"):s.index("\nRC=0\n")]
 
 
-def make_run(tmp, scene="/scripts/scenes/fb/A4-M1I6c/x.yaml", variant="scot_v11velrm"):
+def make_run(tmp, scene="/scripts/scenes/fb/A4-M1I6c/x.yaml", variant="scot"):
     R = tmp / "run_3"
     (R / "csv").mkdir(parents=True)
     (R / "metrics_args.txt").write_text("--run-dir /r --scene %s --goal-tol 0.5 " % scene)

@@ -6,7 +6,7 @@ usage (container with rosbag; the core below is ROS-free and unit tested in test
 RUN_DIR = a run directory holding raw.bag, scene.yaml and frontend.txt (arena_scot_run.sh output, e.g. .../run_11).
 
 Sources (both read from raw.bag, only messages at/after the first /scot_arena/goal = GO):
-  obstacles  /doa_obstacles_tmpc, the planner's view: ObstacleGMM.radius (<= 0 = the planner config radius, taken from
+  obstacles  /planner/obstacles, the planner's view: ObstacleGMM.radius (<= 0 = the planner config radius, taken from
              radii.txt, default 0.3). One sample per obstacle per 20 Hz message, position = pose at "now".
   tracks     the front end's own ScotTrackArray (/scot/tracks for scot, /frontend/tracks otherwise): ScotTrack.radius, position =
              mode-0 (x, y). Includes tentative tracks that the adapter may not export.
@@ -84,7 +84,7 @@ def read_run(run_dir, source, config_radius):
     scene = yaml.safe_load(open(os.path.join(run_dir, "scene.yaml")))
     kinds = {int(p["id"]): str(p.get("kind", "person") or "person") for p in scene.get("pedestrians", []) or []}
     tracks_topic = "/scot/tracks" if frontend == "scot" else "/frontend/tracks"
-    topic = "/doa_obstacles_tmpc" if source == "obstacles" else tracks_topic
+    topic = "/planner/obstacles" if source == "obstacles" else tracks_topic
     gt_rows, samples, t_go = {}, [], None
     with rosbag.Bag(bag_path) as bag:
         for tp, m, t in bag.read_messages(topics=["/scot_arena/goal", "/pedsim_simulator/simulated_agents", topic]):

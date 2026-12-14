@@ -2,7 +2,7 @@
 # = upstream cfg/detector_param.yaml of 4b4be99 with ONLY these fields changed (same rule as detector_param_arena.yaml):
 #   localization_mode 0 (pose, upstream default) on the bag's mocap pose /camera/current_pose (PoseStamped, frame 'world');
 #   depth topics: the bags carry only /d400/aligned_depth_to_color/image_raw (16UC1 mm, aligned to colour), used for both;
-#   depth_intrinsics = color_intrinsics = the bag colour K (same values as SCOT's real-bag config rosbag_v11_*.yaml);
+#   depth_intrinsics = color_intrinsics = the bag colour K (same values as SCOT's real-bag config realbag.yaml);
 #   body_to_camera(_color) = mocap rigid body -> optical rotation 'rotx' that DOA's pointcloud_generator applies to the same
 #     pose topic (pointcloud_process.cpp pose_callback: cam_to_world = R(q) * rotx, zero translation) -- the v1 FAPP front end;
 #   time_difference stays the upstream 0.033 (the D435 runs at 30 Hz); ground_height stays upstream 0.2 (mocap world floor z = 0,

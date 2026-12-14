@@ -5,7 +5,6 @@
 set -euo pipefail
 H=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 CFG=${SCOT_ENV:-$H/scot.env}; if [ -f "$CFG" ]; then . "$CFG"; fi
-[ -n "${OVERLAY_V11:-}${SCOT_FE:-}" ] && { echo "OVERLAY_V11 / SCOT_FE were removed on 2026-12-03 (one overlay, one SCOT tree): delete them from $CFG and set SCOT_TREE (see harness/scot.env.example)" >&2; exit 2; }
 SF=${SF:-$(dirname "$H")}; SCOT_TREE=${SCOT_TREE:-$(dirname "$SF")/SCOT}
 grep -v '^#' "$H/trees.lock" | while read -r name url commit _; do
   [ -z "$name" ] && continue

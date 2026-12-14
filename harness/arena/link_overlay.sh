@@ -10,9 +10,7 @@
 #   OV=<overlay workspace>           the overlay dir and its src/ are created when missing (build_overlay.sh runs `catkin init`).
 # Links in $OV/src that are not (or no longer) part of the overlay are removed (build_overlay.sh then cleans their build products with
 # `catkin clean --orphans`; overlay_stamp.sh refuses a dangling link). Both trees are mounted at their host paths in the container (arena_launch.sh).
-# V11=... (the separate v1.1 overlay of the SCOT front end) was removed on 2026-12-03: exit 2.
 set -euo pipefail
-[[ -n "${V11:-}" ]] && { echo "link_overlay.sh: V11= (the separate SCOT overlay) was removed on 2026-12-03; the SCOT packages are linked into the one overlay from SCOT_TREE" >&2; exit 2; }
 SF=${SF:?SF (the simulation_framework tree)}; SCOT_TREE=${SCOT_TREE:?SCOT_TREE (the SCOT tree)}; OV=${OV:?OV (the overlay workspace)}
 # overlay package dir -> absolute path of the package
 declare -A MAP=()

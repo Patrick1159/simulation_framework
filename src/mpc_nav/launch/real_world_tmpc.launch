@@ -83,10 +83,10 @@
   <node pkg="umap" type="para_samnode.py" launch-prefix="$(optenv SCOT_PERCEPTION_PY python3)" name="para_sam_node" output="screen">
     <param name="image_topic" value="$(arg rgb_topic)"/>
   </node>
-  <node pkg="umap" type="para_clipnode.py" launch-prefix="$(optenv SCOT_PERCEPTION_PY python3)" name="para_clip_node" output="screen">
+  <node pkg="umap" type="appearance_node.py" launch-prefix="$(optenv SCOT_PERCEPTION_PY python3)" name="appearance_node" output="screen">
     <param name="image_topic" value="$(arg rgb_topic)"/>
   </node>
-  <node pkg="umap" type="para_aggregate.py" launch-prefix="$(optenv SCOT_PERCEPTION_PY python3)" name="para_aggregate_node" output="screen">
+  <node pkg="umap" type="join_node.py" launch-prefix="$(optenv SCOT_PERCEPTION_PY python3)" name="join_node" output="screen">
     <param name="passthrough_clip" value="true"/>
   </node>
 
@@ -141,7 +141,7 @@
         name="mpc_planner" output="screen" required="true">
     <remap from="/input/state" to="$(arg odom_topic)"/>
     <remap from="/input/goal" to="$(arg goal_topic)"/>
-    <remap from="/input/obstacles" to="/doa_obstacles_tmpc"/>
+    <remap from="/input/obstacles" to="/planner/obstacles"/>
     <remap from="/output/command"
            to="$(eval '/mpc/cmd_vel_blocked' if arg('plan_only') else arg('cmd_vel_topic'))"/>
   </node>

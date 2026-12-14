@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Static-channel point filter: /umap/nonground_points minus the footprints of what the adapter exports -> /scot/static_points.
 
-Input   nonground cloud (camera frame, umap `static_cloud`), the adapter's published ObstacleArray (/doa_obstacles_tmpc).
+Input   nonground cloud (camera frame, umap `static_cloud`), the adapter's published ObstacleArray (/planner/obstacles).
 Output  /scot/static_points: same frame and stamp, same points except those inside the footprint of any exported mode: a disc of radius
         r_i + `body_half_width_m` around the mode's centre. r_i = the obstacle's own radius ObstacleGMM.radius (an obstacle with
         radius <= 0, an old publisher, gets `exclusion_radius_m`); body_half_width_m = 0.32 m = half of the lateral width of the walking actor
@@ -67,7 +67,7 @@ class StaticPointsFilter:
         self.dt = float(p('~dt', 0.2))                        # spacing of the adapter's predicted poses
         self.t_stale = float(p('~t_stale', 0.5))
         self.in_topic = p('~input_topic', '/umap/nonground_points')
-        self.obs_topic = p('~obstacles_topic', '/doa_obstacles_tmpc')
+        self.obs_topic = p('~obstacles_topic', '/planner/obstacles')
         self.out_topic = p('~output_topic', '/scot/static_points')
         self.stats_topic = p('~stats_topic', '/scot/static_filter_stats')
         self.tf_timeout = float(p('~tf_timeout_s', 0.1))

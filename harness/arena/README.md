@@ -5,7 +5,7 @@ radius 0.25 m, RGB-D camera at x 0.18 m / z 0.55 m) from the scene's start to it
 records a bag and computes the metrics. The data path is the same for every perception front end:
 
 ```
-front end -> /frontend/tracks (frontend_msgs/ScotTrackArray) -> scot_to_tmpc.py adapter -> /doa_obstacles_tmpc -> T-MPC -> safety_gate.py -> cmd_vel
+front end -> /frontend/tracks (frontend_msgs/ScotTrackArray) -> scot_to_tmpc.py adapter -> /planner/obstacles -> T-MPC -> safety_gate.py -> cmd_vel
 depth -> scot_static/umap_extract non-ground / ground clouds -> static_points_filter.py -> costmap_2d -> DecompUtil half-spaces in T-MPC   (static channel)
 ```
 
@@ -37,11 +37,11 @@ gt-s3 --frontend gt --scene /scripts/scenes/fb/base-M2I10boxlowS1/study1_M2_I10b
 ```
 
 Front ends (`--frontend`): `gt` (camera-limited ground truth, `src/mpc_nav/scripts/gt_frontend.py`), `dodt`, `dodtl` (DODT with its YOLO
-module), `fapp` (`src/bf_baselines`), `v11velrm` (SCOT) and `v11velgeo` (SCOT without re-match). The method comes from the SCOT tree (`SCOT_TREE`,
+module), `fapp` (`src/bf_baselines`), `scot` (SCOT) and `scot_norematch` (SCOT without re-match). The method comes from the SCOT tree (`SCOT_TREE`,
 the commit of `harness/trees.lock`), whose packages (`umap` = front end, `scot_static` = static channel) are built into the one overlay
-next to the framework's. The SCOT parameters are the launch defaults of `umap/launch/arena_v11.launch` at that commit; the harness adds
-only the arm's config yaml (and `crop_mode:=maskfill_letterbox` for `v11velrm`), and a `--v11-arg K:=V` overrides one (ablation rows;
-row 1 = `segfirst_tracker:=box`). `v11_config.txt` and `v11_params.yaml` (`roslaunch --dump-params`) record what the SCOT nodes got. `--inject` (only with `gt`) adds controlled position / velocity / dropout errors
+next to the framework's. The SCOT parameters are the launch defaults of `umap/launch/arena.launch` at that commit; the harness adds
+only the arm's config yaml (and `crop_mode:=maskfill_letterbox` for `scot`), and a `--scot-arg K:=V` overrides one (ablation rows;
+row 1 = `segfirst_tracker:=box`). `scot_config.txt` and `scot_params.yaml` (`roslaunch --dump-params`) record what the SCOT nodes got. `--inject` (only with `gt`) adds controlled position / velocity / dropout errors
 (`perturb_tracks.py`). Removed flags (`--start-mode time`, pre-roll, the planner tuning flags) exit 2; `--export-level det` and
 `--ref-path astar` are still accepted because old queue files carry them.
 
@@ -50,13 +50,13 @@ row 1 = `segfirst_tracker:=box`). `v11_config.txt` and `v11_params.yaml` (`rosla
 `make_queue.py` writes the queue of the paper's full batch from `study/fb_cells.yaml` (cells, test seeds) through `make_scenes.py --args`, one line per
 scene and arm: `<prefix>-<cell>-s<seed>-<arm>-<date> <scene args> --export-level det --ref-path astar --vref 1.2 --lighting lit <arm args> --no-process`.
 Order: cells sorted by family and matrix cell, then the seeds round-robin over the cells (a partial batch stays balanced), per scene the arms in
-`--arms` order. Arms: `gt` (`--frontend gt --rec-rgb`), `scot` (`--frontend v11velrm`, no `--v11-arg` list: the SCOT parameters are the launch
+`--arms` order. Arms: `gt` (`--frontend gt --rec-rgb`), `scot` (`--frontend scot`, no `--scot-arg` list: the SCOT parameters are the launch
 defaults of the SCOT tree), `dodt`, `dodtl`, `fapp`. `--date` is the end of every run id (never reuse one). Ablation rows (SCOT only, id
-`<prefix>-<cell>-s<seed>-<tag>-scot-<date>`): `--ablation box` = row 1 (`--v11-arg segfirst_tracker:=box --v11-arg segfirst_box_vel:=kf`, more
-switches with `--v11-arg K:=V`), `--ablation norematch` = row 3 (`--frontend v11velgeo`, the arm without the re-match block). The first token is the run suffix:
+`<prefix>-<cell>-s<seed>-<tag>-scot-<date>`): `--ablation box` = row 1 (`--scot-arg segfirst_tracker:=box --scot-arg segfirst_box_vel:=kf`, more
+switches with `--scot-arg K:=V`), `--ablation norematch` = row 3 (`--frontend scot_norematch`, the arm without the re-match block). The first token is the run suffix:
 `run_queue_arena_par.sh <tag> <queue-file>` turns it into the run id `q-<tag>-<suffix>`.
 `pytest study/test_make_queue.py` checks the output against the 2026-11-30 full-batch queue (1548 lines), the DODT-L baseline queue and both
-ablation queues, each with the old `--v11-arg` list removed.
+ablation queues, each with the old `--scot-arg` list removed.
 
 ### Per-episode extras (`extras/`, run by `process_run.sh`)
 
@@ -86,7 +86,7 @@ on the host GPU through X display `:1`; without it `arena_launch.sh` falls back 
 3. Starts, in parallel: the ROS master, the SCOT nodes, gzserver with that world, the robot at the scene's start (`scot_world.launch`), the
    scene node, and (once the known static map and the path exist) the front end, the adapter, the planner and the static channel
    (`scot_arena.launch`, `frontends/frontend_<name>.launch`), the recorder and the GO gate (`arena_pre_go.py`: robot odometry, the scene
-   in Gazebo, `/scot/perception_ok`, for SCOT its CLIP node, the static costmap, the recorder's subscriptions).
+   in Gazebo, `/scot/perception_ok`, for SCOT its appearance node, the static costmap, the recorder's subscriptions).
 4. GO: the trigger publishes the goal and the stored path; the scripted pedestrians start per sync group when the robot's route progress
    reaches the group's trigger point (`--start-mode progress`). The run ends `GOAL_SETTLE` s after the robot first reached the goal, or at
    `--duration`.
@@ -101,7 +101,7 @@ defaults for them. The one robot radius is `settings.yaml robot_radius`.
 
 ## Outputs
 
-Run dir `<RUNS_DIR>/<run-id>/data/<scene_id>/scot_v2/run_<seed>/` (scripts find runs by `data/*/*/run_*`):
+Run dir `<RUNS_DIR>/<run-id>/data/<scene_id>/arena/run_<seed>/` (scripts find runs by `data/*/*/run_*`):
 
 | File | Contents |
 |---|---|

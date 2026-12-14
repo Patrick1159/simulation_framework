@@ -2,7 +2,7 @@
 # scot_debug.sh: one-click qualitative debug launcher (Gazebo GUI + RViz) for the SCOT Arena closed loop. Operator tool, changes nothing in the harness.
 #
 #   ./scot_debug.sh                                  run with debug.conf as it is
-#   ./scot_debug.sh --frontend gt --variant P2 --seed 1012 ...    any key of debug.conf: --kebab-case value (or --key=value); FRONTEND = v11velrm (SCOT, default) | v11velgeo | gt | dodt | dodtl | fapp
+#   ./scot_debug.sh --frontend gt --variant P2 --seed 1012 ...    any key of debug.conf: --kebab-case value (or --key=value); FRONTEND = scot (SCOT, default) | scot_norematch | gt | dodt | dodtl | fapp
 #   Host paths (SF, SCOT_TREE, OVERLAY, SCRIPTS, RUNS_DIR, VIDEOS_ROOT, IMG, RENDER, GPU_DISPLAY, TMUX_SESSION) come from harness/scot.env (or $SCOT_ENV), which is required.
 #   ./scot_debug.sh replay <batch run id|run dir> [--checkout]   re-run ONE batch run as it was (same scene.yaml / skins / seed, world, start mode, vref, ref path, pipeline, every arena_scot_run.sh argument parsed from its recorded
 #                                                    cmd.sh) with Gazebo GUI + RViz + videos; refuses when the code trees or overlays differ from the recorded revisions, --checkout makes git worktrees of them (alias: --from-run RUN)
@@ -41,7 +41,6 @@ CFGENV=${SCOT_ENV:-$HERE/../scot.env}
 [[ -f $CFGENV ]] || die "scot.env required: $CFGENV (cp harness/scot.env.example harness/scot.env and edit, or set SCOT_ENV)"
 # shellcheck disable=SC1090
 source "$CFGENV"
-[[ -z "${OVERLAY_V11:-}${SCOT_FE:-}" ]] || { echo "OVERLAY_V11 / SCOT_FE were removed on 2026-12-03 (one overlay, one SCOT tree): delete them from $CFGENV and set SCOT_TREE (see harness/scot.env.example)" >&2; exit 2; }
 SCOT_TREE=${SCOT_TREE:?SCOT_TREE (scot.env)}
 KEYS=$(grep -oE '^[A-Z][A-Z0-9_]*=' "$CONF" | tr -d '=')
 # shellcheck disable=SC1090
@@ -54,8 +53,8 @@ while [[ $i -lt ${#OVR[@]} ]]; do
   i=$((i+2))
 done
 for b in VIDEOS GZ_GUI RVIZ KEEP_WINDOW; do [[ ${!b} == true || ${!b} == false ]] || die "$b must be true or false (got '${!b}')"; done
-case $FRONTEND in v11velrm|v11velgeo|gt|dodt|dodtl|fapp) ;; *) die "FRONTEND must be v11velrm | v11velgeo | gt | dodt | dodtl | fapp (got '$FRONTEND')";; esac
-# SCOT front end args: the launch defaults of umap/launch/arena_v11.launch in the SCOT tree (the one source); EXTRA_ARGS (--v11-arg K:=V) can override one.
+case $FRONTEND in scot|scot_norematch|gt|dodt|dodtl|fapp) ;; *) die "FRONTEND must be scot | scot_norematch | gt | dodt | dodtl | fapp (got '$FRONTEND')";; esac
+# SCOT front end args: the launch defaults of umap/launch/arena.launch in the SCOT tree (the one source); EXTRA_ARGS (--scot-arg K:=V) can override one.
 [[ $SCENE_MODE == pilot || $SCENE_MODE == gen || $SCENE_MODE == study ]] || die "SCENE_MODE must be pilot | gen | study"
 [[ $STUDY_SKINS == hc || $STUDY_SKINS == stock ]] || die "STUDY_SKINS must be hc | stock"
 [[ $RENDER == gpu || $RENDER == cpu ]] || die "RENDER must be gpu | cpu"
@@ -341,7 +340,7 @@ print_block() {  # id seed scenesrc map dur
 run id      : $1
 scene       : $3   (map $4, duration $5 s)
 seed        : $2   mode $SCENE_MODE  $([[ $SCENE_MODE == study ]] && echo "cell $CELL  skins $STUDY_SKINS" || echo "variant $VARIANT")$([[ $SCENE_MODE == gen ]] && echo "  peds $PEDS  gen-map $GEN_MAP  interaction $GEN_INTERACTION  density $GEN_DENSITY  skins $SKIN_MODE")
-front end   : $FRONTEND$([[ $FRONTEND == v11* ]] && echo "  (SCOT v1.1 args of the paper batch)")
+front end   : $FRONTEND$([[ $FRONTEND == scot* ]] && echo "  (SCOT arguments of the paper batch)")
 run         : vref $VREF  lighting $LIGHTING  start-mode progress  videos $VIDEOS
 display     : $DISPLAY_HOST  gzclient $GZ_GUI  rviz $RVIZ  render $RENDER
 run dir     : $RUNS_DIR/$1

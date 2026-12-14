@@ -107,10 +107,10 @@ class DOAToMPCAdapter:
         self.max_age = rospy.get_param('~max_age', 0.5)
         self.velocity_limit = rospy.get_param('~velocity_limit', 5.0)
         self.target_frame = rospy.get_param('~target_frame', 'odom')
-        self.output_topic = rospy.get_param('~output_topic', '/doa_obstacles_tmpc')
+        self.output_topic = rospy.get_param('~output_topic', '/planner/obstacles')
         self.input_topic = rospy.get_param('~input_topic', '/rematch/tracker_details')
         self.publish_markers = rospy.get_param('~publish_markers', True)
-        self.marker_topic = rospy.get_param('~marker_topic', '/doa_obstacles_tmpc_markers')
+        self.marker_topic = rospy.get_param('~marker_topic', '/planner/obstacles_markers')
         self.watchdog_timeout = rospy.get_param('~watchdog_timeout', 0.5)
         self.watchdog_rate = rospy.get_param('~watchdog_rate', 5.0)
         assert self.watchdog_timeout > 0.0, "watchdog_timeout must be positive"

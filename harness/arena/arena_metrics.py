@@ -72,12 +72,12 @@ def episodes_below(t, v, thr):
     return int(np.sum(m[1:] & ~m[:-1]) + (1 if len(m) and m[0] else 0))
 
 
-TRACKS_TOPIC = "/frontend/tracks"      # every front end (gt | dodt | dodtl | fapp | v11velrm | v11velgeo) publishes frontend_msgs/ScotTrackArray here
+TRACKS_TOPIC = "/frontend/tracks"      # every front end (gt | dodt | dodtl | fapp | scot | scot_norematch) publishes frontend_msgs/ScotTrackArray here
 
 
 CSV_ARGS = ["--world-frame", "odom", "--camera-frame", "scot_disc/rgbd_camera_link", "--camera-info-topic", "/scot_disc/rgbd/depth/camera_info",
             "--tracks-topic", TRACKS_TOPIC]                                     # bag_to_csv.py arguments of an Arena run
-READ_BAG_TOPICS = ["/scot_disc/odom", "/scot_arena/goal", TRACKS_TOPIC, "/umap/3D_bounding_boxes", "/doa_obstacles_tmpc", "/mpc/status", "/scot/perception_ok",
+READ_BAG_TOPICS = ["/scot_disc/odom", "/scot_arena/goal", TRACKS_TOPIC, "/umap/3D_bounding_boxes", "/planner/obstacles", "/mpc/status", "/scot/perception_ok",
                    "/scot/safety_stop", "/mpc/cmd_vel_raw", "/scot_disc/cmd_vel", "/scot/tracker_ms", "/scot_arena/model_states_20hz", "/scot/export_dropped",
                    "/scot/static_filter_stats", "/mpc/decomp_stats", "/mpc/costmap_stats"]
 BAG_TOPICS = READ_BAG_TOPICS + ["/tf", "/tf_static", "/umap/2D_bounding_boxes", "/scot_disc/rgbd/depth/camera_info", "/pedsim_simulator/simulated_agents",
@@ -134,7 +134,7 @@ def read_bag(read):
                                         float(k.existence), float(x[0]), float(x[1])))
         elif topic == "/umap/3D_bounding_boxes":
             d["boxes"].append((m.header.stamp.to_sec(), len(m.box_ids)))
-        elif topic == "/doa_obstacles_tmpc":
+        elif topic == "/planner/obstacles":
             d["obs"].append((ts, len(m.obstacles)))
             for o in m.obstacles:
                 d["obs_rows"].append((m.header.stamp.to_sec(), int(o.id), o.pose.position.x, o.pose.position.y))
@@ -329,7 +329,7 @@ def load_yaml(path, _parsed={}):
 
 def write_planning_metrics(R, pm):
     """planning_metrics.json = the metrics + the run's own records (files arena_scot_run.sh wrote into the run dir), which the metrics do not compute: rtf,
-    map / world_file / lighting / world_info, map_check, frontend (the run flag), frontend_variant (gt | scot_v11velrm | scot_v11velgeo | dodt | dodt_l | fapp),
+    map / world_file / lighting / world_info, map_check, frontend (the run flag), frontend_variant (gt | scot | scot_norematch | dodt | dodt_l | fapp),
     pilot (scene.yaml pilot: block), ref_path_astar (the pre-computed A* path on the known static map). A record that cannot be read is a warning, its key stays absent."""
     pm = jsonable(pm)
     js = lambda f: json.load(open(os.path.join(R, f)))
@@ -362,7 +362,7 @@ def main():
     ap.add_argument("--robot-radius", type=float, default=None,
                     help="robot disc radius [m] = planner settings.yaml robot_radius (arena_scot_run.sh passes it); default: the scene yaml robot.radius")
     ap.add_argument("--map", default="", help="Arena map name (or dir): its non-free cells enter the static clearance")
-    ap.add_argument("--frontend", required=True, help="perception front end of the run (gt|dodt|dodtl|fapp|v11velrm|v11velgeo); recorded in planning_metrics.json")
+    ap.add_argument("--frontend", required=True, help="perception front end of the run (gt|dodt|dodtl|fapp|scot|scot_norematch); recorded in planning_metrics.json")
     ap.add_argument("--difficulty", action="store_true", help="also compute the dynamic-scene difficulty block (difficulty.json, planning_metrics `difficulty`)")
     a = ap.parse_args()
     R = a.run_dir
@@ -499,7 +499,7 @@ def main():
     pm["umap_boxes_msgs"] = len(bx); pm["umap_boxes_rate_hz"] = len(bx) / T
     pm["umap_boxes_nonempty_msgs"] = int(sum(1 for r in bx if r[1] > 0))
     pm["planner_obstacle_msgs"] = len(ob); pm["planner_obstacle_nonempty_msgs"] = int(sum(1 for r in ob if r[1] > 0))
-    pm["rematch_msgs"] = pm["scot_tracks_nonempty_msgs"]    # scot_v2 equivalent of the v1 metric (check_runs.py)
+    pm["rematch_msgs"] = pm["scot_tracks_nonempty_msgs"]    # the name check_runs.py and the run checks read
     pm["mpc_status_msgs"] = len(st); pm["mpc_success_frac"] = float(np.mean([r[1] for r in st])) if st else None
     # solver exit code histogram (after GO): {exit_flag: {"n", "text"}}; {} when the bag carries none (old planner binary)
     ex = {}

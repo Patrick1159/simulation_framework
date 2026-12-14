@@ -8,7 +8,7 @@ runs and their tuning) and the laptop scorer `rb_score2.py` with its wrappers. T
 ## Run
 
 ```
-bash harness/realbag/realbag_launch.sh <run-id> --arm scot  --bag multi_3_occlusion [--params <yaml>]... [--v11-arg K:=V]...
+bash harness/realbag/realbag_launch.sh <run-id> --arm scot  --bag multi_3_occlusion [--params <yaml>]... [--scot-arg K:=V]...
 bash harness/realbag/realbag_launch.sh <run-id> --arm dodt|dodtl|fapp --bag <bag> [--extra <yaml|none>] [--pcgen-extra <yaml|none>] ...
 ```
 
@@ -26,20 +26,20 @@ It writes `$RUNS_DIR/realbag-<tag>.summary` (one line per run with EXIT and the 
 
 | arm | replay | defaults | tune with |
 |---|---|---|---|
-| `scot` | `scot_replay.sh`: roscore, `rosparam load` of each `--params` file, then the SCOT tree's `src/umap/launch/pilot_v11_realbag_frozen.launch` (+ `rosbag_v11_frozen.yaml`), rate 0.04 | the SCOT tree's launch and module defaults (one parameter source; nothing SCOT-specific lives here) | `--params` (node private params, e.g. `segfirst_node: {v_min: 2}`), `--v11-arg K:=V` (launch args) |
+| `scot` | `scot_replay.sh`: roscore, `rosparam load` of each `--params` file, then the SCOT tree's `src/umap/launch/realbag.launch` (+ `realbag.yaml`), rate 0.04 | the SCOT tree's launch and module defaults (one parameter source; nothing SCOT-specific lives here) | `--params` (node private params, e.g. `segfirst_node: {v_min: 2}`), `--scot-arg K:=V` (launch args) |
 | `dodt` | `bf_replay.sh` pass dodt: `src/bf_baselines/launch/dodt_realbag.launch`, rate 0.25 | `config/dodt.yaml` (frozen c1) | `--extra` (replaces the default) |
 | `dodtl` | pass dodtl: the same launch with `yolo:=true` | `config/dodtl.yaml` (frozen m4), YOLO conf 0.65, cpu | `--extra`, `--yolo-conf`, `--yolo-device` |
 | `fapp` | pass fapp: `fapp_realbag.launch` (pointcloud_generator + `fapp_live`) | `config/fapp_map.yaml` (f2) + `config/fapp_pcgen.yaml` (p11) | `--extra` (mot_mapping), `--pcgen-extra` |
 
 The baseline configs are the frozen dev-bag choices of the three 2026-11-30/12-01 tuning rounds, copied verbatim with their provenance
-in the header; `test_realbag.py` checks they equal the Arena frozen values (`src/bf_baselines/config/dodt*_frozen.yaml`, the
+in the header; `test_realbag.py` checks they equal the Arena frozen values (`src/bf_baselines/config/dodt*_tuned.yaml`, the
 `fapp_live.launch` defaults) up to the floor height. `--extra none` is the untuned base (`bf_extra_none.yaml`). An `--extra` file replaces
 the default, as the old `BF_*_EXTRA` did, so the old sweep yamls (complete overrides) rerun unchanged.
 
 `config/scot_tune_20261202/` holds the omen SCOT tuning configs of 2026-12-02/03 (verbatim). They ran with V_MIN 3 as the module default;
 the SCOT tree now has V_MIN 2, so to rerun one as it ran, load `config/scot_vmin3_omen.yaml` first:
-`--params config/scot_vmin3_omen.yaml --params config/scot_tune_20261202/lp16.yaml`. w02/w05 had no yaml, only `masktrack_W:=0.2/0.5`
-(`--v11-arg`).
+`--params config/scot_vmin3_omen.yaml --params config/scot_tune_20261202/lp16.yaml`. w02/w05 had no yaml, only `velocity_window:=0.2/0.5`
+(`--scot-arg`).
 
 ## Bags and GT
 

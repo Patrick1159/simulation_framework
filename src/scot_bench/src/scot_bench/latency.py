@@ -9,7 +9,7 @@ exceeds a small floor, see :func:`motion_onsets`; without ``t_onset`` the chain 
 ``rec["n_track_before_onset"]`` count detections / published tracks at the pedestrian's GT position before its onset)
 
     t_entry -> first detection -> first published track (/scot/tracks, any status)
-            -> first published CONFIRMED/COASTING track -> first planner obstacle (/doa_obstacles_tmpc)
+            -> first published CONFIRMED/COASTING track -> first planner obstacle (/planner/obstacles)
 
 A stage "reacts" when one of its items lies within ``tol`` metres of the GT position at the item's
 time (nearest-neighbour, no identity: this is a latency chain, MOT does the identity bookkeeping).

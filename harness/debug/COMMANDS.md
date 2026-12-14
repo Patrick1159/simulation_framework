@@ -6,15 +6,15 @@
 
 ## 前端
 
-`--frontend` 取论文用的几个前端, 参数和批量跑一致(SCOT 的参数只在 SCOT 仓库 `umap/launch/arena_v11.launch` 的默认值一处):
+`--frontend` 取论文用的几个前端, 参数和批量跑一致(SCOT 的参数只在 SCOT 仓库 `umap/launch/arena.launch` 的默认值一处):
 
 ```bash
-./scot_debug.sh --frontend v11velrm          # SCOT (默认): 带批量跑的 V11 参数 (segfirst, confirm 1-of-1, dinov2_vits14 ...)
+./scot_debug.sh --frontend scot          # SCOT (默认): 带批量跑的 SCOT 参数 (segfirst, confirm 1-of-1, dinov2_vits14 ...)
 ./scot_debug.sh --frontend gt                # 真值 (camera-limited oracle)
 ./scot_debug.sh --frontend dodt              # DODT
 ./scot_debug.sh --frontend dodtl             # DODT-L
 ./scot_debug.sh --frontend fapp              # FAPP
-./scot_debug.sh --frontend v11velgeo         # SCOT 的纯几何变体
+./scot_debug.sh --frontend scot_norematch         # SCOT 的纯几何变体
 ```
 
 其他固定值: `--start-mode progress`(`time` 模式已退役)。额外的 `arena_scot_run.sh` 参数用 `EXTRA_ARGS`。

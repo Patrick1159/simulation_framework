@@ -4,9 +4,9 @@
 #   --bag <name>          /bags/<name>.bag (REALBAG_DIR mounted at /bags); <name> is also the key of the GT files and of the static camera
 #                         pose (src/bf_baselines/config/realbag_floor_calib.yaml): multi_3_occlusion (dev bag), multi_2, occlusion, pure_transverse_1
 #   --rate <r>            rosbag play rate; default scot 0.04 (RATE of the old replay), baselines 0.25 (BF_RATE)
-# SCOT arm (scot_replay.sh; launch = the SCOT tree's pilot_v11_realbag_frozen.launch with its defaults):
+# SCOT arm (scot_replay.sh; launch = the SCOT tree's realbag.launch with its defaults):
 #   --params <yaml>       rosparam load before the launch (node private params, e.g. segfirst_node: {v_min: 2}); repeatable, loaded in order
-#   --v11-arg K:=V        extra launch argument (EXTRA_LARGS); repeatable
+#   --scot-arg K:=V        extra launch argument (EXTRA_LARGS); repeatable
 # Baseline arms (bf_replay.sh, one pass = one arm; launch = src/bf_baselines/launch/{dodt,fapp}_realbag.launch):
 #   --extra <yaml|none>   dodt/dodtl: the DODT override (BF_DODT_EXTRA), default config/dodt.yaml (dodt) or config/dodtl.yaml (dodtl);
 #                         fapp: the mot_mapping override (BF_MAP_EXTRA), default config/fapp_map.yaml. It REPLACES the default (as the
@@ -27,7 +27,7 @@
 set -uo pipefail
 H=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 SF=${SF:-$(cd "$H/../.." && pwd)}
-ARM=""; BAG=""; RATE_ARG=""; PARAMS=(); V11=(); EXTRA=""; PCGEN=""; YCONF=""; YDEV=""; NOFIX=0; OUT=""; DRY=0
+ARM=""; BAG=""; RATE_ARG=""; PARAMS=(); SARGS=(); EXTRA=""; PCGEN=""; YCONF=""; YDEV=""; NOFIX=0; OUT=""; DRY=0
 die() { echo "realbag_run.sh: $*" >&2; exit 2; }
 res() {   # resolve a yaml argument: none -> bf_extra_none.yaml; relative -> relative to harness/realbag
   case $1 in none) echo "$SF/src/bf_baselines/config/bf_extra_none.yaml";; /*) echo "$1";; *) echo "$H/$1";; esac; }
@@ -37,7 +37,7 @@ while [ $# -gt 0 ]; do
     --bag) BAG=${2:?}; shift 2;;
     --rate) RATE_ARG=${2:?}; shift 2;;
     --params) PARAMS+=("$(res "${2:?}")"); shift 2;;
-    --v11-arg) [[ ${2:-} == *:=* ]] || die "--v11-arg needs K:=V (got '${2:-}')"; V11+=("$2"); shift 2;;
+    --scot-arg) [[ ${2:-} == *:=* ]] || die "--scot-arg needs K:=V (got '${2:-}')"; SARGS+=("$2"); shift 2;;
     --extra) EXTRA=$(res "${2:?}"); shift 2;;
     --pcgen-extra) PCGEN=$(res "${2:?}"); shift 2;;
     --yolo-conf) YCONF=${2:?}; shift 2;;
@@ -54,7 +54,7 @@ case $ARM in scot|dodt|dodtl|fapp) ;; *) die "--arm scot|dodt|dodtl|fapp is requ
 if [ "$ARM" = scot ]; then
   [ -z "$EXTRA$PCGEN$YCONF$YDEV" ] && [ $NOFIX = 0 ] || die "--extra/--pcgen-extra/--yolo-*/--nofix are baseline options"
 else
-  [ ${#PARAMS[@]} = 0 ] && [ ${#V11[@]} = 0 ] || die "--params/--v11-arg are SCOT options"
+  [ ${#PARAMS[@]} = 0 ] && [ ${#SARGS[@]} = 0 ] || die "--params/--scot-arg are SCOT options"
   [ "$ARM" = fapp ] || [ -z "$PCGEN" ] || die "--pcgen-extra is a fapp option"
   [ "$ARM" = dodtl ] || [ -z "$YCONF$YDEV" ] || die "--yolo-conf/--yolo-device are dodtl options"
 fi
@@ -70,7 +70,7 @@ case $ARM in
 esac
 for f in "${PARAMS[@]}" $EXTRA $PCGEN; do [ -f "$f" ] || die "no such file: $f"; done
 if [ "$ARM" = scot ]; then
-  ENVS=(RATE="$RATE" EXTRA_LARGS="${V11[*]}")
+  ENVS=(RATE="$RATE" EXTRA_LARGS="${SARGS[*]}")
   REPLAY=(bash "$H/scot_replay.sh" "$BAGF" "$OUT" "${PARAMS[@]}")
   CONV=(python3 "$H/scot_realbag_to_scorer.py" "$OUT")
 else
@@ -87,7 +87,7 @@ bag=$BAG
 bag_file=$BAGF
 rate=$RATE
 params=${PARAMS[*]}
-v11_args=${V11[*]}
+scot_args=${SARGS[*]}
 extra=$EXTRA
 pcgen_extra=$PCGEN
 yolo_conf=${YCONF:-launch default 0.65}

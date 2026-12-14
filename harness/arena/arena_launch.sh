@@ -19,7 +19,7 @@
 #   SCOT_TREE=<SCOT tree> (scot.env, required): the method (packages umap = SCOT front end, scot_static = static channel), mounted READ-ONLY at its host path in
 #   every mode (the overlay's src/umap and src/scot_static are symlinks into it; every front end uses scot_static's umap_extract), plus its git dir when it is
 #   a worktree; -e SCOT_TREE. Its sha and dirty state go into cmd.txt (`scot <sha>`, next to the trees.lock commit). The FastSAM weights and the appearance
-#   venv (SCOT front end) are mounted when their host dirs exist. OVERLAY_V11 / SCOT_FE (the separate SCOT overlay until 2026-12-03) still set: exit 2.
+#   venv (SCOT front end) are mounted when their host dirs exist.
 #   scot mode refuses an overlay with a link outside $SF and $SCOT_TREE (it would dangle in the container: rebuild with build_overlays.sh).
 #   RUNS_DIR: where the run dir (cmd.txt, run.log, the run's data/) lives and what is mounted at /runs. The container's scratch goes under the sibling tmp/ ($(dirname RUNS_DIR)/tmp/<run id>/{tmp,gazebo,ros},
 #   mounted at /tmp, ~/.gazebo and ~/.ros of the container: gzserver logs, rosbag temp, ROS home), so nothing large is written to the docker overlay on `/`; removed after the run.
@@ -30,7 +30,6 @@ MODE=$1; R=$2; shift 2
 CFG=${SCOT_ENV:-$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)/scot.env}
 [ -f "$CFG" ] || { echo "missing $CFG: copy harness/scot.env.example to harness/scot.env and edit (or set SCOT_ENV)" >&2; exit 2; }
 . "$CFG"
-[ -n "${OVERLAY_V11:-}${SCOT_FE:-}" ] && { echo "OVERLAY_V11 / SCOT_FE were removed on 2026-12-03 (one overlay, one SCOT tree): delete them from $CFG and set SCOT_TREE (see harness/scot.env.example)" >&2; exit 2; }
 SCOT_TREE=${SCOT_TREE:?SCOT_TREE (scot.env)}; [ -d "$SCOT_TREE/src" ] || { echo "SCOT_TREE=$SCOT_TREE is not a SCOT tree (no src/): harness/fetch_trees.sh" >&2; exit 2; }
 RUNS_DIR=${RUNS_DIR:?RUNS_DIR (scot.env)}; ARENA_WS=${ARENA_WS:?ARENA_WS (scot.env)}; IMG=${IMG:?IMG (scot.env)}; RENDER=${RENDER:?RENDER (scot.env)}; L=$RUNS_DIR/$R
 SF=${SF:?SF (scot.env)}; OVERLAY=${OVERLAY:?OVERLAY (scot.env)}; SCRIPTS=$SF/harness/arena; [ "$MODE" = scot ] && SFM=${SF_MODE:-ro} || SFM=${SF_MODE:-rw}

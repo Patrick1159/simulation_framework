@@ -28,7 +28,7 @@ def y(p):
 
 def test_scot_defaults():
     d = dry('--arm', 'scot', '--bag', 'multi_3_occlusion')
-    assert d['rate'] == '0.04' and d['frame'] == 'legacy' and d['params'] == '' and d['v11_args'] == ''
+    assert d['rate'] == '0.04' and d['frame'] == 'legacy' and d['params'] == '' and d['scot_args'] == ''
     assert d['env'] == 'RATE=0.04 EXTRA_LARGS='
     assert d['bag_file'] == '/bags_t/multi_3_occlusion.bag' and d['gt_dir'] == '/bags_t/gt'
     assert d['replay'].endswith('scot_replay.sh /bags_t/multi_3_occlusion.bag /tmp/rb_dry')
@@ -37,11 +37,11 @@ def test_scot_defaults():
 
 def test_scot_params_and_args_in_order():
     d = dry('--arm', 'scot', '--bag', 'multi_3_occlusion', '--params', 'config/scot_vmin3_omen.yaml',
-            '--params', 'config/scot_tune_20261202/lp16.yaml', '--v11-arg', 'masktrack_W:=0.2', '--v11-arg', 'crop_mode:=bbox', '--rate', '0.1')
+            '--params', 'config/scot_tune_20261202/lp16.yaml', '--scot-arg', 'velocity_window:=0.2', '--scot-arg', 'crop_mode:=bbox', '--rate', '0.1')
     p = d['params'].split()
     assert p == [os.path.join(H, 'config/scot_vmin3_omen.yaml'), os.path.join(H, 'config/scot_tune_20261202/lp16.yaml')]
     assert d['replay'].split()[-2:] == p   # loaded in the given order
-    assert d['env'] == 'RATE=0.1 EXTRA_LARGS=masktrack_W:=0.2 crop_mode:=bbox'
+    assert d['env'] == 'RATE=0.1 EXTRA_LARGS=velocity_window:=0.2 crop_mode:=bbox'
 
 
 @pytest.mark.parametrize('arm,extra,csvname', [('dodt', 'config/dodt.yaml', 'dodt.csv'), ('dodtl', 'config/dodtl.yaml', 'dodtl.csv')])
@@ -70,10 +70,10 @@ def test_dodtl_yolo():
 
 @pytest.mark.parametrize('args', [
     ['--arm', 'scot', '--bag', 'b', '--extra', 'none'],          # baseline option on SCOT
-    ['--arm', 'dodt', '--bag', 'b', '--v11-arg', 'a:=b'],        # SCOT option on a baseline
+    ['--arm', 'dodt', '--bag', 'b', '--scot-arg', 'a:=b'],        # SCOT option on a baseline
     ['--arm', 'dodt', '--bag', 'b', '--pcgen-extra', 'none'],    # fapp option on dodt
     ['--arm', 'fapp', '--bag', 'b', '--yolo-conf', '0.5'],       # dodtl option on fapp
-    ['--arm', 'scot', '--bag', 'b', '--v11-arg', 'nokv'],        # malformed launch arg
+    ['--arm', 'scot', '--bag', 'b', '--scot-arg', 'nokv'],        # malformed launch arg
     ['--arm', 'x', '--bag', 'b'], ['--arm', 'scot'], ['--arm', 'scot', '--bag', 'b', '--bogus'],
 ])
 def test_refused(args):
@@ -89,7 +89,7 @@ def test_bv_list_lines_parse():
 # ---------------- frozen baseline configs = the Arena frozen values (one tuning, two sensors) ----------------
 
 def test_dodt_realbag_equals_arena_frozen_plus_ground():
-    for rb, arena in (('dodt.yaml', 'dodt_frozen.yaml'), ('dodtl.yaml', 'dodtl_frozen.yaml')):
+    for rb, arena in (('dodt.yaml', 'dodt_tuned.yaml'), ('dodtl.yaml', 'dodtl_tuned.yaml')):
         assert y(os.path.join(H, 'config', rb)) == dict(y(os.path.join(BF, 'config', arena)), ground_height=0.30), rb
 
 

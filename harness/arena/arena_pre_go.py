@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
 """The GO gate of arena_scot_run.sh (runs in the scot-arena container, /opt/arena_venv/bin/python3), started together with the stack.
 
-  arena_pre_go.py --run-dir R --scene S.yaml --start X Y [--v11-log R/roslaunch_v11.log] [--timeout 180]
+  arena_pre_go.py --run-dir R --scene S.yaml --start X Y [--scot-log R/roslaunch_scot_nodes.log] [--timeout 180]
 
 Waits (wall time) until ALL of these hold, each watched from the node's start, none polled through a ROS command-line tool:
   odom            /scot_disc/odom is published
   models          /scot_arena/model_states_20hz reports every `arena.clutter` entry within --tol m (0.02) of its scene pose + arena.offset and every scripted agent `ped<id>`
   perception_ok   /scot/perception_ok has been True (front end + adapter alive)
-  clip, segfirst  (--v11-log, the SCOT front end) the log of the SCOT nodes has their two readiness lines, "ParaClipNode node is running" and "[segfirst] node running"
+  appearance, segfirst  (--scot-log, the SCOT front end) the log of the SCOT nodes has their two readiness lines, "[appearance] node running" and "[segfirst] node running"
                   (perception_ok alone does not show that the segmentation node runs: the coarse tracker publishes without it)
   costmap         /static_costmap/costmap_node/costmap/costmap is published (the planner does not solve without it)
   recorder        the rosbag recorder is subscribed to /tf, /scot_disc/odom and /pedsim_simulator/simulated_agents, and both recorded throttle topics have a publisher
 Then it checks that the robot stands within 0.6 m of --start and writes into the run dir
   go_model_states.json   {wall, sim, models: {name: {p, q}}, odom, clutter_check}: the scene-identity record, the world as it stands when the trigger is about
                          to start (robot at its start, clutter in place, pedestrians held at their pre-GO poses); two harness versions must give the same names and poses
-  perception_ready.txt   `ready perception_ok=<wall s since this node started>` (+ `v11 clip and segfirst nodes ready`); arena_metrics.py reads the first line
+  perception_ready.txt   `ready perception_ok=<wall s since this node started>` (+ `SCOT appearance and segfirst nodes ready`); arena_metrics.py reads the first line
   static_costmap_info.txt  the grid's MapMetaData
   pre_go.json            wall seconds (since the node's start) at which each condition first held
 Exit 0 = GO may fire. Exit 1 = not ready: one line `EXIT_REASON=<reason>` on stdout (not_ready_<missing conditions> | robot_not_at_start) after a line that says what is missing."""
@@ -36,7 +36,7 @@ from scot_bench.static_layout import clutter_entries, spawn_name
 
 REC_TOPICS = ("/tf", "/scot_disc/odom", "/pedsim_simulator/simulated_agents")
 THROTTLED = ("/scot_arena/model_states_20hz", "/scot_arena/static_costmap_3hz")
-V11_LINES = {"clip": "ParaClipNode node is running", "segfirst": "[segfirst] node running"}   # SCOT README "Readiness"
+SCOT_LINES = {"appearance": "[appearance] node running", "segfirst": "[segfirst] node running"}   # SCOT README "Readiness"
 
 
 def main():
@@ -44,7 +44,7 @@ def main():
     ap.add_argument("--run-dir", required=True)
     ap.add_argument("--scene", required=True)
     ap.add_argument("--start", type=float, nargs=2, required=True)
-    ap.add_argument("--v11-log", default="")
+    ap.add_argument("--scot-log", default="")
     ap.add_argument("--tol", type=float, default=0.02)
     ap.add_argument("--timeout", type=float, default=180.0)
     a = ap.parse_args(rospy.myargv()[1:])
@@ -92,15 +92,15 @@ def main():
     rospy.Subscriber("/scot/perception_ok", Bool, on_ok)
     grid_sub = rospy.Subscriber("/static_costmap/costmap_node/costmap/costmap", OccupancyGrid, on_grid, queue_size=1)
     master = rosgraph.Master(rospy.get_name())
-    names = ["odom", "models", "perception_ok", "costmap", "recorder"] + (list(V11_LINES) if a.v11_log else [])
+    names = ["odom", "models", "perception_ok", "costmap", "recorder"] + (list(SCOT_LINES) if a.scot_log else [])
     clip_pos, t_graph = 0, 0.0
     while not rospy.is_shutdown() and time.monotonic() - t0 < a.timeout and not all(n in seen for n in names):
-        if a.v11_log and not all(k in seen for k in V11_LINES) and os.path.exists(a.v11_log):
-            with open(a.v11_log, errors="replace") as f:      # only the part not read yet (minus a line's length: the line may straddle two reads)
+        if a.scot_log and not all(k in seen for k in SCOT_LINES) and os.path.exists(a.scot_log):
+            with open(a.scot_log, errors="replace") as f:      # only the part not read yet (minus a line's length: the line may straddle two reads)
                 f.seek(max(0, clip_pos - 40))
                 chunk = f.read()
                 clip_pos = f.tell()
-            for k, line in V11_LINES.items():
+            for k, line in SCOT_LINES.items():
                 if k not in seen and line in chunk:
                     mark(k)
         if "recorder" not in seen and time.monotonic() - t_graph > 0.2:
@@ -132,7 +132,7 @@ def main():
            "clutter_check": {"ok": not bad, "bad": bad, "tol_m": a.tol}}
     json.dump(out, open(os.path.join(a.run_dir, "go_model_states.json"), "w"), indent=1)
     with open(os.path.join(a.run_dir, "perception_ready.txt"), "w") as f:
-        f.write("ready perception_ok=%.1f\n" % seen["perception_ok"] + ("v11 clip and segfirst nodes ready\n" if a.v11_log else ""))
+        f.write("ready perception_ok=%.1f\n" % seen["perception_ok"] + ("SCOT appearance and segfirst nodes ready\n" if a.scot_log else ""))
     open(os.path.join(a.run_dir, "static_costmap_info.txt"), "w").write(str(st["grid"]) + "\n")
     if bad:      # the scene changed between the first good report and now
         print("scene not as designed just before GO: " + "; ".join(bad))

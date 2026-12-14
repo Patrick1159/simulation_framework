@@ -19,8 +19,8 @@
   <arg name="floor_z"/>
   <arg name="csv_prefix" default=""/>
   <arg name="rgb_topic" default="/scot_disc/rgbd/rgb/image_raw"/>
-  <!-- Frozen DODT-L params (2026-12-01): bf_baselines/config/dodtl_frozen.yaml + ground cut 0.30 m above the floor (dev-bag config m4) -->
-  <arg name="dodt_overrides" default="$(find bf_baselines)/config/dodtl_frozen.yaml"/>
+  <!-- Frozen DODT-L params (2026-12-01): bf_baselines/config/dodtl_tuned.yaml + ground cut 0.30 m above the floor (dev-bag config m4) -->
+  <arg name="dodt_overrides" default="$(find bf_baselines)/config/dodtl_tuned.yaml"/>
   <arg name="ground_offset" default="0.30"/>
   <include file="$(find bf_baselines)/launch/dodt_live.launch">
     <arg name="floor_z" value="$(arg floor_z)"/>

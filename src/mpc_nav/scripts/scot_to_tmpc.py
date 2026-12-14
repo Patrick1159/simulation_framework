@@ -75,7 +75,7 @@ class ScotToTmpc:
         self.target_frame = p('~target_frame', 'odom')
         # ~tracks_topic: the front end's ScotTrackArray (every front end: /frontend/tracks)
         self.input_topic = p('~tracks_topic', '/frontend/tracks')
-        self.output_topic = p('~output_topic', '/doa_obstacles_tmpc')
+        self.output_topic = p('~output_topic', '/planner/obstacles')
         self.ok_topic = p('~perception_ok_topic', '/scot/perception_ok')
         self.publish_markers = p('~publish_markers', True)
         self.marker_topic = p('~marker_topic', '/scot_obstacles_tmpc_markers')

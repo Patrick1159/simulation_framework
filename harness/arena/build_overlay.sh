@@ -9,9 +9,7 @@
 # arena_launch.sh recomputes it before every scot run and refuses to start on a mismatch); the sha and dirty lines are informational.
 # A package whose link target changed since the last build (e.g. `umap` was the v2 package of src/DOA until 2026-12-03) is `catkin clean`ed first,
 # so no build products of the other source survive.
-# OV=/v11_ws (the separate SCOT overlay) was removed on 2026-12-03: exit 2.
 set -eo pipefail
-[[ "${OV:-/scot_ws}" == /scot_ws ]] || { echo "build_overlay.sh: OV=${OV} is no longer supported (2026-12-03: one overlay /scot_ws holds the SCOT packages too)" >&2; exit 2; }
 source /opt/ros/noetic/setup.bash
 source /ws/devel/setup.bash
 : "${SF:?SF (simulation_framework path) not set; start via arena_launch.sh}"

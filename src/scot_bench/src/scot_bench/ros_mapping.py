@@ -215,7 +215,7 @@ def float64_matrix(msg) -> Tuple[List[str], List[List[float]]]:
 
 
 def obstacle_slots_to_rows(msg) -> List[list]:
-    """mpc_planner_msgs/ObstacleArray (/doa_obstacles_tmpc) -> t,slot,id,x,y,radius,n_modes,prob0 per slot (slot = index in the message,
+    """mpc_planner_msgs/ObstacleArray (/planner/obstacles) -> t,slot,id,x,y,radius,n_modes,prob0 per slot (slot = index in the message,
     the planner's slot order; t = header stamp; radius 0 = planner config radius / bag older than 2026-11-21; prob0 NaN without a mode)."""
     t = msg.header.stamp.to_sec()
     rows = []

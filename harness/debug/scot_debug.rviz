@@ -138,11 +138,11 @@ Visualization Manager:
       Value: true
     - Class: rviz/Image
       Enabled: true
-      Image Topic: /v11/umap/visualization/bbox_rgb_visualization
+      Image Topic: /scot_frontend/umap/visualization/bbox_rgb_visualization
       Max Value: 1
       Median window: 5
       Min Value: 0
-      Name: v1.1 detections on RGB
+      Name: SCOT detections on RGB
       Normalize Range: true
       Queue Size: 2
       Transport Hint: raw
@@ -150,7 +150,7 @@ Visualization Manager:
       Value: true
     - Class: rviz/Image
       Enabled: true
-      Image Topic: /v11/segfirst_node/viz
+      Image Topic: /scot_frontend/segfirst_node/viz
       Max Value: 1
       Median window: 5
       Min Value: 0
@@ -196,7 +196,7 @@ Window Geometry:
   Hide Right Dock: true
   Robot RGB:
     collapsed: false
-  v1.1 detections on RGB:
+  SCOT detections on RGB:
     collapsed: false
   segfirst viz (segments, ids, tracked points):
     collapsed: false

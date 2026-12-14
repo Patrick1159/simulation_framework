@@ -33,7 +33,7 @@ tracks_debug.csv     from --tracks-debug-topic (default /scot/tracks_debug, Floa
             from layout.dim[1].label (comma list), data row-major; frames without tracks write nothing
 freespace_stats.csv  t,mode,depth_ok,n_rays,n_vox_touched,n_ever_free_total,n_dets_classified,ms_classify,ms_integrate,ms_total
             from --freespace-stats-topic (default /scot/freespace_stats, Float64MultiArray), one row per frame
-slots.csv            t,slot,id,x,y,radius,n_modes,prob0 per planner slot from --slots-topic (default /doa_obstacles_tmpc)
+slots.csv            t,slot,id,x,y,radius,n_modes,prob0 per planner slot from --slots-topic (default /planner/obstacles)
 static_lethal.csv    t,x,y of the cells with value > 0 of --static-costmap-topic (default /scot_arena/static_costmap_3hz, OccupancyGrid, odom coordinates)
 Refuses to write into an existing non-empty output dir.
 """
@@ -77,7 +77,7 @@ def main(argv=None, read=None):
     ap.add_argument("--appearance-topic", default="", help="AppearanceResult topic; empty = skip")
     ap.add_argument("--tracks-debug-topic", default="/scot/tracks_debug", help="Float64MultiArray table; empty = skip")
     ap.add_argument("--freespace-stats-topic", default="/scot/freespace_stats", help="Float64MultiArray table; empty = skip")
-    ap.add_argument("--slots-topic", default="/doa_obstacles_tmpc", help="planner obstacle slots (ObstacleArray); empty = skip")
+    ap.add_argument("--slots-topic", default="/planner/obstacles", help="planner obstacle slots (ObstacleArray); empty = skip")
     ap.add_argument("--static-costmap-topic", default="/scot_arena/static_costmap_3hz", help="static channel costmap (OccupancyGrid); empty = skip")
     a = ap.parse_args(argv)
     if os.path.isdir(a.out_dir) and os.listdir(a.out_dir):

@@ -1,5 +1,5 @@
 """pytest for make_queue.py: the generated lines equal the old generator's output (omen scratch/fb/make_queue_fb.py -> queue_fb.txt, and the 12-02
-ablation / baseline queues) with the old SCOT --v11-arg list removed. Fixtures in tests_data/ are those omen files with the 8-argument list stripped.
+ablation / baseline queues) with the old SCOT --scot-arg list removed. Fixtures in tests_data/ are those omen files with the 8-argument list stripped.
 Needs only pyyaml + numpy (make_scenes imports them) and scenes/fb (the generator reads duration/seed from the scene files)."""
 import gzip
 import os
@@ -23,25 +23,25 @@ def fixture(name):
 
 def test_fb_queue_identical_to_old_generator():
     new = Q.lines(["gt", "scot", "dodt", "fapp"], "20261130")
-    old = fixture("queue_fb_20261130_noV11.txt.gz")
+    old = fixture("queue_fb.txt.gz")
     assert len(new) == len(old) == 1548
     assert new == old                     # same lines, same order
 
 
-def test_scot_line_has_no_v11_list():
-    assert not any("--v11-arg" in l for l in Q.lines(["gt", "scot", "dodt", "fapp"], "20261130"))
+def test_scot_line_has_no_argument_list():
+    assert not any("--scot-arg" in l for l in Q.lines(["gt", "scot", "dodt", "fapp"], "20261130"))
 
 
 def test_baseline_queue_dodtl():
     new = {l.split()[0]: l for l in Q.lines(["fapp", "dodt", "dodtl"], "20261201")}
-    old = fixture("queue_fb_dodtl_20261201.txt.gz")
+    old = fixture("queue_fb_dodtl.txt.gz")
     assert len(old) == len(new) == 1161
     assert [l.split()[0] for l in old] == [l.split()[0] for l in Q.lines(["fapp", "dodt", "dodtl"], "20261201")]
     assert all(new[l.split()[0]] == l for l in old)
 
 
-@pytest.mark.parametrize("abl,tag,date,name", [("box", "nopt", "20261202", "queue_ab_nopt_20261202_noV11.txt"),
-                                               ("norematch", "norm", "20261202", "queue_ab_norm_20261202_noV11.txt")])
+@pytest.mark.parametrize("abl,tag,date,name", [("box", "nopt", "20261202", "queue_ablation_box.txt"),
+                                               ("norematch", "norm", "20261202", "queue_ablation_norematch.txt")])
 def test_ablation_rows(abl, tag, date, name):
     new = {l.split()[0]: l for l in Q.lines(["scot"], date, prefix="ab", ablation=abl, tag=tag)}
     old = fixture(name)

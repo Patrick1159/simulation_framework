@@ -19,16 +19,16 @@ and built into the same overlay; its parameters are the launch defaults of that 
 | Path | What |
 |---|---|
 | `harness/arena/arena_launch.sh` | the one host entry: `scot <run-id> <args>` (one episode in a container + tmux window, `cmd.txt`, `run.log`), `job`, `xjob`, `host` |
-| `harness/arena/arena_scot_run.sh` | one episode inside the container (flags in its header); SCOT gets only the arm's config yaml / crop_mode and `--v11-arg` overrides, everything else is a SCOT launch default |
+| `harness/arena/arena_scot_run.sh` | one episode inside the container (flags in its header); SCOT gets only the arm's config yaml / crop_mode and `--scot-arg` overrides, everything else is a SCOT launch default |
 | `harness/arena/run_queue_arena_par.sh`, `post_queue.sh`, `process_run.sh` | queues of episodes (`SLOTS`, retry rule, per-run cleanup `CLEAN_RUN`), deferred metrics |
 | `harness/arena/arena_metrics.py` | metrics of a run in one process and one pass over the bag (`csv/`, `planning_metrics.json`, `tracking_metrics.json`, `encounter.json`; `difficulty.json` only with `--difficulty`); a failing block makes the run invalid (`metrics_error:<block>`) |
 | `harness/realbag/` | real-bag replay + scoring for every arm (`realbag_launch.sh <run-id> --arm scot/dodt/dodtl/fapp --bag <name>`, sweeps; bags from `REALBAG_DIR`); README there |
 | `harness/arena/study/make_scenes.py` + `fb_cells.yaml`, `make_queue.py` | the one scene generator + the queue generator (`make_queue.py`): builds `scenes/fb` (60 cells, 387 scenes) and prints their run arguments (`--args`) |
 | `harness/arena/scenes/fb` | the scene set of the paper's batch (`MANIFEST.md5`); `study_v1`, `pilot_v1` = older sets (source records) |
-| `harness/arena/frontends/` | one launch per front end: `gt`, `dodt`, `dodtl`, `fapp`, `v11` (SCOT; run flags `v11velrm` = SCOT, `v11velgeo` = SCOT without re-match) |
+| `harness/arena/frontends/` | one launch per front end: `gt`, `dodt`, `dodtl`, `fapp`, `scot` (run flags `scot` = SCOT, `scot_norematch` = SCOT without re-match) |
 | `harness/debug/` | interactive debug launcher (`scot_debug.sh`, `COMMANDS.md`) |
 | `harness/docker/` | images, code snapshots (`scot_snap.sh`), `check_runs.py` |
-| `harness/trees.lock` | the SCOT tree's pinned commit (the one external source tree), fetched by `fetch_trees.sh` into `SCOT_TREE`; ablation row 1 = `--v11-arg segfirst_tracker:=box` |
+| `harness/trees.lock` | the SCOT tree's pinned commit (the one external source tree), fetched by `fetch_trees.sh` into `SCOT_TREE`; ablation row 1 = `--scot-arg segfirst_tracker:=box` |
 | `src/mpc_nav` | GT front end, SCOT bridge, adapter `scot_to_tmpc.py` (deterministic export), safety gate, static channel; real-robot launch |
 | `src/scot_bench` | ROS-free metrics, labeller, difficulty, scene library and generator modules (pytest in `src/scot_bench/tests`) |
 | `src/bf_baselines` | DODT / DODT-L / FAPP as live front ends and on the real bags |
