@@ -1,6 +1,5 @@
 # Tuned DODT params, loaded by launch/dodt_live.launch on top of detector_param_arena.yaml.
-# Only DODT's own tracking / clustering / depth-to-cloud values; camera intrinsics
-# etc. stay the Arena ones. ground_height is set in the launch file as floor_z + ground_offset (0.30 m above the floor; upstream 0.2).
+# The file holds only DODT's own tracking / clustering / depth-to-cloud values; camera intrinsics etc. stay the Arena ones. ground_height is set in the launch file as floor_z + ground_offset (0.30 m above the floor; upstream 0.2).
 constrain_size: false              # arena/upstream true
 dynamic_velocity_threshold: 0.10   # 0.15
 dynamic_voting_threshold: 0.5      # 0.8

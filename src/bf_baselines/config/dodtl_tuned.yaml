@@ -1,6 +1,6 @@
 # Tuned DODT-L params, loaded by harness frontends/frontend_dodtl.launch -> dodt_live.launch on top of detector_param_arena.yaml.
-# Ground cut 0.30 m, with the learning module
-# (the YOLO node of frontends/frontend_dodtl.launch), yolo_overwrite_distance 5. No 4 m depth cut here (it is also the YOLO branch's distance cut):
+# They go with a ground cut of 0.30 m and the learning module (the YOLO node of frontends/frontend_dodtl.launch) and set
+# yolo_overwrite_distance to 5. There is no 4 m depth cut here (it is also the YOLO branch's distance cut):
 # depth_max_value / raycast_max_length stay 5.0. ground_height = floor_z + 0.30 (ground_offset in the launch). YOLO conf 0.65.
 constrain_size: false              # arena/upstream true
 dynamic_velocity_threshold: 0.10   # 0.15
