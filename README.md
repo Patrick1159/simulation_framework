@@ -27,7 +27,7 @@ model weights, and a mini batch that reruns episodes of the paper's batch with a
 Names: `bf_` marks the baseline front ends (DODT, DODT-L, FAPP) and their files; `fb` is the scene set of the paper's full batch
 (`harness/arena/scenes/fb`).
 
-Third-party repositories that are not vendored (onboard_detector, FAPP, roadmap, pedestrian simulator, ...) are fetched by
+The third-party repositories that are not vendored (onboard_detector, FAPP, roadmap) are fetched by
 `harness/docker/fetch_third_party.sh`; their commits and local patches are in `third_party_state/`.
 
 ## License
