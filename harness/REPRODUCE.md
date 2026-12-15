@@ -40,7 +40,7 @@ bash harness/arena/batch/mini_batch.sh                 # 1 scene x 5 front ends,
 `harness/fetch_trees.sh` checks out the SCOT tree and then runs `harness/docker/fetch_third_party.sh`, which clones the third-party repos at
 the recorded commits and applies `third_party_state/<name>.patch` and, for onboard_detector, `onboard_detector_params.patch` (DODT's
 hard-coded numbers as parameters, defaults unchanged; the list is in `third_party_state/README.md`). A second run ends in the same
-state. The script refuses a third-party directory that has other changes (edited by hand, or patched with other patch files, for
+state. The script refuses a third-party directory whose tracked files have other changes (edited by hand, or patched with other patch files, for
 example after an update of this repository): delete that directory and run it again. The packages of both trees are built into one
 overlay (section 5).
 
