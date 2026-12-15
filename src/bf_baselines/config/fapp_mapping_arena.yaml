@@ -1,4 +1,5 @@
-# mot_mapping params (private ns of the node, /mapping_node). The two topic remaps are in launch/fapp_live.launch.
+# mot_mapping params (private ns of the node, /mapping_node), loaded by launch/fapp_live.launch and launch/fapp_realbag.launch; each launch
+# has its two topic remaps.
 # Five values differ from FAPP's own launch/sim_mapping.launch (dbd8173, written for a LiDAR cloud); they are set for the denser cloud of
 # the depth camera (upstream value in brackets): dbscan tolerance 0.15 (0.4), min_cluster 4 (15), max_cluster 50000 (1000);
 # detection thresh_dist 0.005 (0.02), thresh_var 3.0 (0.8). launch/fapp_live.launch replaces thresh_dist by its own default.

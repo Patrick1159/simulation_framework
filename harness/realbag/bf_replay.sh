@@ -9,7 +9,7 @@
 # env: BF_RATE (rosbag play rate, default 0.25 = the 30 Hz sensor at 7.5 Hz wall), BF_PASSES ("dodt fapp"), BF_OVERLAY (/scot_ws),
 #   BF_NOFIX=1 (raw mocap pose instead of the static camera pose of scripts/pose_fix.py: q_static, t_static of this bag from
 #   config/realbag_floor_calib.yaml), BF_DODT_EXTRA, BF_PCGEN_EXTRA, BF_MAP_EXTRA (override yamls, loaded after the base configs),
-#   BF_YOLO_CONF (YOLO ~conf_thresh, default 0.65). Pass "dodtl" = DODT-L (dodt_realbag.launch yolo:=true: DODT with its official YOLO
+#   BF_YOLO_CONF (YOLO ~conf_thresh, default 0.65), BF_YOLO_DEVICE (YOLO ~device, default cpu). Pass "dodtl" = DODT-L (dodt_realbag.launch yolo:=true: DODT with its official YOLO
 #   module on /d400/color/image_raw; same DODT params incl. BF_DODT_EXTRA).
 set -uo pipefail
 BAG=${1:?usage: bf_replay.sh <bag> <out_dir>}; OUT=${2:?out_dir}
