@@ -1,5 +1,5 @@
 # Real-bag FAPP arm, default mot_mapping override (BF_MAP_EXTRA of the replay; loaded into /mapping_node after
-# src/bf_baselines/config/fapp_mapping_arena.yaml): the FAPP tracker setting tuned on the development bag, used together with
+# src/bf_baselines/config/fapp_mapping_arena.yaml): the tuned FAPP tracker setting, used together with
 # fapp_pcgen.yaml. The Arena arm has the same value as the thresh_dist default of src/bf_baselines/launch/fapp_live.launch
 # (test_realbag.py).
 detection:

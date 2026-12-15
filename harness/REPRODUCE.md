@@ -164,5 +164,5 @@ queue is printed by `harness/arena/study/make_queue.py --arms gt,scot,dodt,dodtl
    encounters, events, coverage) and the exported CSV files stay. An episode is reproduced by re-running its `cmd.txt`.
 4. Analysis: the front ends are paired per scene, invalid runs dropped, and success, collisions, coverage and IDF1 are taken from the
    episode JSONs. The aggregation into tables is not part of this repository; `arena/batch/mini_summary.py` shows how the episode JSONs are read.
-   Baseline parameters are the values tuned on one real-world recording: the defaults of
+   Baseline parameters are the tuned values: the defaults of
    `src/bf_baselines/launch/{fapp_live,dodt_live}.launch`, `config/dodt_tuned.yaml` and `config/dodtl_tuned.yaml`.

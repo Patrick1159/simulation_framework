@@ -29,7 +29,7 @@ It writes `$RUNS_DIR/realbag-<tag>.summary` (one line per run with EXIT and the 
 | `dodtl` | pass dodtl: the same launch with `yolo:=true` | `config/dodtl.yaml`, YOLO conf 0.65, cpu | `--extra`, `--yolo-conf`, `--yolo-device` |
 | `fapp` | pass fapp: `fapp_realbag.launch` (pointcloud_generator + `fapp_live`) | `config/fapp_map.yaml` + `config/fapp_pcgen.yaml` | `--extra` (mot_mapping), `--pcgen-extra` |
 
-The baseline configs are the values tuned on the development bag; `test_realbag.py` checks that they equal the Arena values
+The baseline configs are the tuned values; `test_realbag.py` checks that they equal the Arena values
 (`src/bf_baselines/config/dodt*_tuned.yaml`, the `fapp_live.launch` defaults) up to the floor height. `--extra none` is the untuned base
 (`src/bf_baselines/config/bf_extra_none.yaml`). An `--extra` file replaces the default.
 

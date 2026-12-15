@@ -11,7 +11,7 @@
   <!-- age_fix:=true (default): one tracker age step per frame with a non-empty cloud instead of FAPP's per-detection
        ageing (third_party_state/FAPP_age.patch); false = FAPP's own ageing -->
   <arg name="age_fix" default="true"/>
-  <!-- Tuned FAPP params (default): chosen on the real development bag multi_3_occlusion only (largest world-frame IDF1):
+  <!-- Tuned FAPP params (default):
        thresh_dist 0.04, Euclidean denoise 0.10 m / min 60 points, ground cut 0.10 m above the floor.
        Untuned values: thresh_dist:=0.005 eud_range:=0.01 eud_min_points:=1 ground_offset:=0.05. -->
   <arg name="thresh_dist" default="0.04"/>

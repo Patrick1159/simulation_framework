@@ -1,5 +1,5 @@
 # Real-bag FAPP arm, default point-cloud front-end override (BF_PCGEN_EXTRA of the replay; loaded into /camera_node after
-# src/bf_baselines/config/pcgen_realbag.yaml): the FAPP front end tuned on the development bag (Euclidean denoise 0.10 m / 60 points,
+# src/bf_baselines/config/pcgen_realbag.yaml): the tuned FAPP front end (Euclidean denoise 0.10 m / 60 points,
 # ground cut 0.10 m). eud_range, eud_min_points_num and static_ground_z_max (mocap floor z = 0) equal the defaults of
 # src/bf_baselines/launch/fapp_live.launch (test_realbag.py).
 camera: {view_field: 4.0, self_filter: 0.0025, grid_size: 0.05, eud_range: 0.10, eud_min_points_num: 60, fx: 605.3289184570312, fy: 603.8843994140625, cx: 325.57720947265625, cy: 242.66864013671875, camera_factor: 1000, pointcloud_frame_id: world}

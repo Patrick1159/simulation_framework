@@ -1,6 +1,6 @@
 # Real-bag DODT arm, default override (BF_DODT_EXTRA of the replay; loaded into /onboard_detector after
-# src/bf_baselines/config/detector_param_realbag.yaml): the DODT parameters tuned on the development bag multi_3_occlusion (largest
-# world-frame IDF1). Same values as src/bf_baselines/config/dodt_tuned.yaml (Arena) plus ground_height 0.30 (mocap world floor z = 0, so
+# src/bf_baselines/config/detector_param_realbag.yaml): the tuned DODT parameters.
+# Same values as src/bf_baselines/config/dodt_tuned.yaml (Arena) plus ground_height 0.30 (mocap world floor z = 0, so
 # 0.30 m above the floor = the Arena launch's ground_offset 0.30); test_realbag.py checks that the two agree.
 constrain_size: false
 dynamic_velocity_threshold: 0.10
