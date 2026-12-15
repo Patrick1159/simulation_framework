@@ -110,7 +110,7 @@ add_executable(fapp_live
   ${FAPP_RATE_SRC}/src/mapping_manger.cpp
   ${FAPP_RATE_SRC}/src/Hungarian.cpp)
 target_include_directories(fapp_live BEFORE PRIVATE ${FAPP_RATE_SRC}/include)
-target_compile_definitions(fapp_live PRIVATE ROOT_DIR="${FAPP_DIR}/" ${FAPP_MP} BF_FAPP_EXTENT)   # BF_FAPP_EXTENT: the hook reads tracker_extent_xy_ (FAPP_extent.patch)
+target_compile_definitions(fapp_live PRIVATE ROOT_DIR="${FAPP_DIR}/" ${FAPP_MP})
 set_source_files_properties(src/fapp_logger.cpp PROPERTIES COMPILE_FLAGS "-fno-access-control")
 target_link_libraries(fapp_live ${catkin_LIBRARIES} ${PCL_LIBRARIES} ${OpenCV_LIBS})
 add_dependencies(fapp_live ${catkin_EXPORTED_TARGETS})

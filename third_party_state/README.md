@@ -4,7 +4,7 @@
 |---|---|---|---|
 | src/FAPP | https://github.com/arclab-hku/FAPP.git | dbd8173bd1518419b5e33faa7eecb75ed9d9cdcd | `FAPP.patch` (the tracker publishes an empty result and returns on an empty input cloud, which the code after that point assumes non-empty; nothing else changes) |
 | src/roadmap | https://github.com/oscardegroot/roadmap.git | d8fa9e728895b98c2bfaa0a59634c2e022d2859d | none (a dependency of the T-MPC planner packages; its repository declares no license, so it is fetched and not shipped) |
-| src/onboard_detector | https://github.com/Zhefan-Xu/onboard_detector.git | 4b4be99ea0697c0c617dd9c256507e94d83a307d | `onboard_detector.patch` (persistent track ids, visualisation ids, an rviz-free launch; no change of detection or classification), then `onboard_detector_params.patch` (exposes the hard-coded U-depth numbers, the IoU match gate and the YOLO confidence / device as parameters; the defaults are the hard-coded values) |
+| src/onboard_detector | https://github.com/Zhefan-Xu/onboard_detector.git | 4b4be99ea0697c0c617dd9c256507e94d83a307d | `onboard_detector.patch` (persistent track ids, also as the ids of the visualisation markers; no change of detection or classification), then `onboard_detector_params.patch` (exposes the hard-coded U-depth numbers, the IoU match gate and the YOLO confidence / device as parameters; the defaults are the hard-coded values, and the launches of this repository set the YOLO confidence and device only) |
 
 
 ## Patches applied at build time (to a copy in the build directory, not to the cloned trees)

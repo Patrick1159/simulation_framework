@@ -112,12 +112,10 @@ public:
         n_upd += d;
         bf::LiveTrack lt;
         lt.id = tr->id; lt.x = pos[0]; lt.y = pos[1]; lt.vx = vel[0]; lt.vy = vel[1]; lt.z = pos[2];
-#ifdef BF_FAPP_EXTENT
         {   // enclosing circle of the cluster FAPP last matched to this tracker (FAPP_extent.patch); 0 = none recorded -> planner config radius
           auto ex = mr_.tracker_extent_xy_.find(tr->id);
           lt.radius = ex == mr_.tracker_extent_xy_.end() ? 0.0 : 0.5 * ex->second;
         }
-#endif
         pubs.push_back(lt);
       }
     };

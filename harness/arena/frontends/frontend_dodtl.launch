@@ -3,7 +3,7 @@
      = frontend_dodt.launch (native DODT: bf_baselines/launch/dodt_live.launch, same config/detector_param_arena.yaml, same node,
      same /frontend/tracks output) + onboard_detector's own scripts/yolo_detector/yolo_detector_node.py, i.e. the graph of upstream
      launch/detector_with_learning_module.launch (run_detector.launch + yolo_detector_node.py; the paper's "YOLO-MAD" ensemble).
-     The YOLO node runs UNMODIFIED from the onboard_detector tree (4b4be99): its weights, COCO "person" only, threshold 0.65,
+     The YOLO node is the one of the onboard_detector tree (4b4be99; onboard_detector_params.patch makes its threshold and device parameters): its weights, COCO "person" only, threshold 0.65,
      device ~device (upstream: cpu; see yolo_device below), 0.033 s (ROS time) timers. Only the wiring is ours:
        * its hard-coded colour topic /camera/color/image_raw is remapped to the Arena RGB stream (rgb_topic, rgb8);
        * cwd="node": the script loads ./module/shufflenetv2.pth relative to the working directory;

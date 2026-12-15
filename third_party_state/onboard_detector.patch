@@ -49,16 +49,3 @@ index f28b642..16cc1b7 100644
          std::vector<std::deque<onboardDetector::box3D>> boxHist_; // data association result: history of filtered bounding boxes for each box in current frame
          std::vector<std::deque<std::vector<Eigen::Vector3d>>> pcHist_; // data association result: history of filtered pc clusteres for each pc cluster in current frame
          std::deque<Eigen::Vector3d> positionHist_; // current position
-diff --git a/launch/run_detector.launch b/launch/run_detector.launch
-index 933134c..cf89c18 100644
---- a/launch/run_detector.launch
-+++ b/launch/run_detector.launch
-@@ -1,5 +1,6 @@
- <launch>
- 	<rosparam file="$(find onboard_detector)/cfg/detector_param.yaml" ns="/onboard_detector" />
- 	<node pkg="onboard_detector" type="detector_node" name="detector_node" output="screen" />
--	<node name="rviz" pkg="rviz" type="rviz" args="-d $(find onboard_detector)/rviz/detector.rviz"/>
-+	<!-- rviz node removed to avoid name conflict with top-level avoidance_exp.launch,
-+	     which already provides an rviz node controlled by the use_rviz arg -->
- </launch>
-\ No newline at end of file
