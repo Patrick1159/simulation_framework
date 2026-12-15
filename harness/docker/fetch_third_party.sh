@@ -11,7 +11,7 @@ grep '^| src/' "$WS/third_party_state/README.md" | while IFS='|' read -r _ path 
   if [ ! -d "$dst/.git" ]; then $G clone -q "$url" "$dst"; fi
   p="$WS/third_party_state/$name.patch"; p2="$WS/third_party_state/${name}_params.patch"
   for q in "$p2" "$p"; do   # a directory fetched before: undo the recorded patches, last applied first
-    if [ -s "$q" ] && git -C "$dst" apply --reverse --check "$q" 2>/dev/null; then git -C "$dst" apply --reverse "$q"; fi
+    if [ -s "$q" ] && git -C "$dst" apply --reverse --check "$q" 2>/dev/null; then git -C "$dst" apply --reverse --whitespace=nowarn "$q"; fi
   done
   (cd "$dst" && $G fetch -q origin "$commit" 2>/dev/null || true; git checkout -q "$commit")
   if [ -s "$p" ]; then (cd "$dst" && git apply --whitespace=nowarn "$p"); fi
