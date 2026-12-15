@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # fetch_trees.sh: check out the SCOT tree of harness/trees.lock (line `scot`) at its recorded commit in $SCOT_TREE (harness/scot.env), then the
-# third-party repos (harness/docker/fetch_third_party.sh). Idempotent. Refuses a tree with local changes (it would move them away).
+# third-party repos (harness/docker/fetch_third_party.sh). Idempotent. Refuses a SCOT tree with local changes (it would move them away).
 #   fetch_trees.sh            uses harness/scot.env (or SCOT_ENV) for SF and SCOT_TREE; without it SF = this repository, SCOT_TREE = $SF/../SCOT
 set -euo pipefail
 H=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
