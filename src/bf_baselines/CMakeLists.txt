@@ -1,13 +1,14 @@
 cmake_minimum_required(VERSION 3.0.2)
 project(bf_baselines)
 
-# Live front ends (Arena closed loop) and real-bag runs of the NATIVE DODT and FAPP pipelines.  No third-party file is edited:
+# Live front ends (Arena closed loop) and real-bag runs of the DODT and FAPP pipelines.  The third-party sources are the pinned commits
+# plus the patches of third_party_state/; none is edited by hand:
 #  * dodt_logger links the onboard_detector library built from the pinned commit + local patches.
 #  * fapp_live is our hook TU (src/fapp_logger.cpp, compiled with -fno-access-control to read the private tracker state; the class
 #    layout is unchanged) linked against a PATCHED COPY of FAPP's own mot_mapping sources (mapping_manger.cpp, Hungarian.cpp, with the
 #    build flags of mot_mapping/CMakeLists.txt) (third_party_state/FAPP_rate.patch + FAPP_extent.patch + FAPP_age.patch, applied at
-#    configure time into the build dir; the vendored tree is never edited).  The patch adds the ~rate_correct param and is a no-op
-#    with rate_correct:=false.
+#    configure time into the build dir, not to the fetched tree).  The patches add the params ~rate_correct and ~age_fix (both default
+#    false = FAPP as released) and a per-tracker record of the cluster extent.
 if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
@@ -35,21 +36,6 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++14 -pthread -fexceptions ${OpenMP_CXX_FLAGS}")
 set(CMAKE_CXX_FLAGS_RELEASE "-O3 -Wall -g")
 
-if(CMAKE_SYSTEM_PROCESSOR MATCHES "(x86)|(X86)|(amd64)|(AMD64)")
-  include(ProcessorCount)
-  ProcessorCount(N)
-  if(N GREATER 4)
-    set(FAPP_MP -DMP_EN -DMP_PROC_NUM=3)
-  elseif(N GREATER 3)
-    set(FAPP_MP -DMP_EN -DMP_PROC_NUM=2)
-  else()
-    set(FAPP_MP -DMP_PROC_NUM=1)
-  endif()
-else()
-  set(FAPP_MP -DMP_PROC_NUM=1)
-endif()
-message(STATUS "bf_baselines: FAPP build flags ${FAPP_MP} (CPU count ${N})")
-
 include_directories(include ${catkin_INCLUDE_DIRS} ${EIGEN3_INCLUDE_DIR} ${PCL_INCLUDE_DIRS} ${OpenCV_INCLUDE_DIRS})
 
 # ---- DODT ----
@@ -58,7 +44,7 @@ set_source_files_properties(src/dodt_logger.cpp PROPERTIES COMPILE_FLAGS "-fno-a
 target_link_libraries(dodt_logger ${catkin_LIBRARIES} ${PCL_LIBRARIES} ${OpenCV_LIBS})
 add_dependencies(dodt_logger ${catkin_EXPORTED_TARGETS})
 
-# ---- FAPP live (rate-correctable): patched copy of FAPP's mot_mapping sources ----
+# ---- FAPP live: patched copy of FAPP's mot_mapping sources ----
 get_filename_component(TPS_DIR ${BF_REAL_DIR}/../../third_party_state REALPATH)
 set(FAPP_RATE_PATCH ${TPS_DIR}/FAPP_rate.patch)
 if(NOT EXISTS ${FAPP_RATE_PATCH})
@@ -110,7 +96,6 @@ add_executable(fapp_live
   ${FAPP_RATE_SRC}/src/mapping_manger.cpp
   ${FAPP_RATE_SRC}/src/Hungarian.cpp)
 target_include_directories(fapp_live BEFORE PRIVATE ${FAPP_RATE_SRC}/include)
-target_compile_definitions(fapp_live PRIVATE ROOT_DIR="${FAPP_DIR}/" ${FAPP_MP})
 set_source_files_properties(src/fapp_logger.cpp PROPERTIES COMPILE_FLAGS "-fno-access-control")
 target_link_libraries(fapp_live ${catkin_LIBRARIES} ${PCL_LIBRARIES} ${OpenCV_LIBS})
 add_dependencies(fapp_live ${catkin_EXPORTED_TARGETS})

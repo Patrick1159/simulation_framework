@@ -15,7 +15,7 @@
     <param name="log_period" value="0.005"/>
   </node>
   <!-- DODT-L: yolo:=true adds onboard_detector's OWN learning module (scripts/yolo_detector/yolo_detector_node.py,
-       unmodified: COCO person, threshold 0.65, cpu) on the bag colour stream, as upstream detector_with_learning_module.launch.
+       threshold and device made parameters by onboard_detector_params.patch: COCO person, threshold 0.65, cpu) on the bag colour stream, as upstream detector_with_learning_module.launch.
        The YOLO branch reads aligned_depth_image_topic (the bag's aligned depth) and color_intrinsics (the bag colour K) of
        detector_param_realbag.yaml. cwd="node": the script loads ./module/shufflenetv2.pth; $SCOT_PY: the image env with torch. -->
   <arg name="yolo" default="false"/>

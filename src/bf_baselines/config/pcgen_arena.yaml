@@ -1,9 +1,10 @@
 # pointcloud_generator params used as FAPP's cloud front end, loaded into the processor node's private namespace.
 #  * camera intrinsics = the Arena camera_info.
-#  * dynamic_only / static_only / filter_ground / static_ground_z_max are set in this file (private ns /camera_node/...), because the
+#  * dynamic_only / static_only / filter_ground are set in this file (private ns /camera_node/...), because the
 #    node reads them with a private NodeHandle: full cloud, ground removed (filter_ground), not masked by detection boxes.
-#  * static_ground_z_max: the value here is replaced per run by launch/fapp_live.launch (floor_z + ground_offset); the Arena floor z in the map frame depends on the map
-#    (0.0 in the study maps), so it is set per run from the bag (floor_z = z of /scot_disc/odom, base_link is on the floor).
+#  * static_ground_z_max is not in this file: launch/fapp_live.launch sets it per run (floor_z + ground_offset), because the Arena
+#    floor z in the map frame depends on the map (0.0 in the study maps; floor_z = z of /scot_disc/odom, base_link is on the floor).
+#  * eud_range and eud_min_points_num are replaced by the arguments of launch/fapp_live.launch (defaults 0.10 and 60).
 camera:
   view_field: 4.0        # pass-through on camera z (m)
   self_filter: 0.0025

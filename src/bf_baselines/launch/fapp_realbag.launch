@@ -1,5 +1,5 @@
 <launch>
-  <!-- NATIVE FAPP mot_mapping on the REAL-ROBOT test bags. Chain as fapp_live.launch, but the processor reads the bag's mocap
+  <!-- FAPP's mot_mapping (fapp_live; rate_correct and age_fix as in fapp_live.launch) on the real-robot bags. Chain as fapp_live.launch, but the processor reads the bag's mocap
        pose and real colour image directly, so neither camera_pose.py nor
        dummy_color.py runs. FAPP's odom = the same mocap pose as nav_msgs/Odometry (/bf_realbag/odom of scripts/pose_fix.py, started by the
        replay script). Config files by path ($(dirname)). out_prefix: <out_dir>/fapp -->

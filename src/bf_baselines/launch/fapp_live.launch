@@ -1,6 +1,6 @@
 <launch>
   <!-- LIVE FAPP front end: the chain camera_pose.py -> pointcloud_generator processor -> mot_mapping, with the
-       fapp_live node = FAPP's own tracker sources built with third_party_state/FAPP_rate.patch, additionally publishing
+       fapp_live node = FAPP's own tracker sources built with the FAPP_rate, FAPP_extent and FAPP_age patches of third_party_state/, additionally publishing
        frontend_msgs/ScotTrackArray on /frontend/tracks (the trackers matched in each callback = /states, per sensor frame, cloud stamp).
        rate_correct:=true (default): the hard-coded 0.02 s of FAPP's velocity measurement / EKF predict is the actual frame interval
        (third_party_state/FAPP_rate.patch); false = native FAPP timing.
@@ -8,7 +8,7 @@
        csv_prefix: if non-empty also write the logger CSVs (<prefix>_native.csv, _frames.csv, _states.csv, _diag.txt). -->
   <arg name="floor_z"/>
   <arg name="rate_correct" default="true"/>
-  <!-- age_fix:=true (default): one tracker age step per frame instead of FAPP's per-detection
+  <!-- age_fix:=true (default): one tracker age step per frame with a non-empty cloud instead of FAPP's per-detection
        ageing (third_party_state/FAPP_age.patch); false = native FAPP ageing -->
   <arg name="age_fix" default="true"/>
   <!-- Tuned FAPP params (default): chosen on the real development bag multi_3_occlusion only (largest world-frame IDF1):

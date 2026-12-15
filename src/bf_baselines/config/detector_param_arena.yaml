@@ -1,7 +1,7 @@
 localization_mode: 1 # 0: pose (default) 1: odom   # ARENA: odometry topic (upstream default 0)
 
 depth_image_topic: /scot_disc/rgbd/depth/image_raw   # ARENA
-aligned_depth_image_topic: /scot_disc/rgbd/depth/image_raw   # ARENA (unused: no aligned stream, no YOLO)
+aligned_depth_image_topic: /scot_disc/rgbd/depth/image_raw   # ARENA (read by the YOLO branch of DODT-L only)
 pose_topic: /mavros/local_position/pose
 odom_topic: /scot_disc/odom   # ARENA; nav_msgs/Odometry, frame scot_disc/odom == map
 
@@ -9,7 +9,7 @@ odom_topic: /scot_disc/odom   # ARENA; nav_msgs/Odometry, frame scot_disc/odom =
 # Camera Parameters
 # ARENA: Gazebo openni_kinect 640x480, hfov 87 deg; K from /scot_disc/rgbd/depth/camera_info of the bags: fx = fy = 337.22194822727283, cx = 320.5, cy = 240.5
 depth_intrinsics: [337.22194822727283, 337.22194822727283, 320.5, 240.5] # fx, fy, cx, cy
-color_intrinsics: [337.22194822727283, 337.22194822727283, 320.5, 240.5] # ARENA, same sensor (unused without YOLO)
+color_intrinsics: [337.22194822727283, 337.22194822727283, 320.5, 240.5] # ARENA, same sensor (read by the YOLO branch of DODT-L only)
 depth_scale_factor: 1000 # 1000 for Intel Realsense Camera
 depth_min_value: 0.5
 depth_max_value: 5.0

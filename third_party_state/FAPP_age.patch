@@ -8,7 +8,7 @@
 +  // [bf age patch] see third_party_state/FAPP_age.patch.  age_fix_ (param ~age_fix, default false = native FAPP): native FAPP
 +  // increments every tracker's age once per DETECTION inside the association loop (and not at all in a frame without
 +  // detections), while update_num grows once per matched frame; with k detections per frame a tracker matched every frame is
-+  // erased after ~20/(k-1) frames.  age_fix_ increments every tracker's age exactly once per sensor frame instead, so the native
++  // erased after ~20/(k-1) frames.  age_fix_ increments every tracker's age once per frame with a non-empty cloud instead, so the native
 +  // deletion rule (age - update_num > 20) means "20 frames without a match".  Nothing else changes.
 +  bool age_fix_ = false;
    bool have_last_frame_stamp_ = false;
@@ -29,7 +29,7 @@
    obj_state_msgs::ObjectsStates states;
    std::vector<std::pair<int, int>> matchedPairs;
  
-+  if (age_fix_)   // [bf age patch] one age step per sensor frame for every existing tracker
++  if (age_fix_)   // [bf age patch] one age step per frame with a non-empty cloud for every existing tracker
 +    for (int j = 0; j < trackers.size(); ++j) trackers[j]->age = trackers[j]->age + 1;
    for (int i = 0; i < detections.size(); ++i) {
      double min_dist = 1000000;
