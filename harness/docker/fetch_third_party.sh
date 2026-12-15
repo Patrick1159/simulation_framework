@@ -5,7 +5,8 @@
 # Refuses a directory whose tracked files have other changes (edited by hand, or patched with other patch files): delete it and run again.
 set -euo pipefail
 WS=${1:?usage: $0 <simulation_framework dir>}
-grep '^| src/' "$WS/third_party_state/README.md" | while IFS='|' read -r _ path url commit _; do
+rows=$(grep '^| src/' "$WS/third_party_state/README.md") || { echo "no '| src/...' row in $WS/third_party_state/README.md" >&2; exit 2; }
+while IFS='|' read -r _ path url commit _; do
   path=$(echo $path); url=$(echo $url); commit=$(echo $commit); name=$(basename "$path")
   dst="$WS/$path"
   if [ ! -d "$dst/.git" ]; then git clone -q "$url" "$dst"; fi
@@ -15,14 +16,15 @@ grep '^| src/' "$WS/third_party_state/README.md" | while IFS='|' read -r _ path 
   for q in "$p2" "$p"; do   # a directory fetched before: undo the recorded patches, last applied first
     if [ -s "$q" ] && git -C "$dst" apply --reverse --check "$q" 2>/dev/null; then git -C "$dst" apply --reverse --whitespace=nowarn "$q"; undone=("$q" ${undone[@]+"${undone[@]}"}); fi
   done
+  restore() { for q in ${undone[@]+"${undone[@]}"}; do git -C "$dst" apply --whitespace=nowarn "$q"; done; }   # leave the directory as it was
   if [ -n "$(git -C "$dst" status --porcelain --untracked-files=no)" ]; then
-    for q in ${undone[@]+"${undone[@]}"}; do git -C "$dst" apply --whitespace=nowarn "$q"; done   # leave the directory as it was
-    echo "$path has changes that are not the recorded patches: delete the directory and run again" >&2; exit 2
+    restore; echo "$path has changes that are not the recorded patches: delete the directory and run again" >&2; exit 2
   fi
-  git -C "$dst" checkout -q "$commit"
-  if [ -s "$p" ]; then (cd "$dst" && git apply --whitespace=nowarn "$p"); fi
-  # second patch on top: onboard_detector_params.patch makes DODT's hard-coded numbers parameters (list in third_party_state/README.md;
-  # defaults = the hard-coded values). The FAPP_*.patch files are applied by src/bf_baselines at configure time.
-  if [ -s "$p2" ]; then (cd "$dst" && git apply --whitespace=nowarn "$p2"); fi
+  git -C "$dst" checkout -q "$commit" || { restore; echo "$path: cannot check out $commit" >&2; exit 2; }
+  # $name.patch, then for onboard_detector the second patch onboard_detector_params.patch (DODT's hard-coded numbers as parameters, list in
+  # third_party_state/README.md; defaults = the hard-coded values). The FAPP_*.patch files are applied by src/bf_baselines at configure time.
+  for q in "$p" "$p2"; do
+    if [ -s "$q" ]; then git -C "$dst" apply --whitespace=nowarn "$q" || { echo "$path: $(basename "$q") does not apply to $commit" >&2; exit 2; }; fi
+  done
   echo "$path @ ${commit:0:9} $( [ -s "$p" ] && echo '+patch' ) $( [ -s "$p2" ] && echo '+params patch' )"
-done
+done <<< "$rows"
