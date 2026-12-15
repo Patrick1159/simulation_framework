@@ -2,7 +2,7 @@
 <package format="2">
   <name>bf_baselines</name>
   <version>0.1.0</version>
-  <description>The native DODT (onboard_detector) and FAPP (mot_mapping) pipelines as live front ends of the closed loop (/frontend/tracks) and on recorded bags, with per-track CSV loggers.</description>
+  <description>The DODT (onboard_detector) and FAPP (mot_mapping) pipelines as live front ends of the closed loop (/frontend/tracks) and on recorded bags, with per-track CSV loggers.</description>
   <maintainer email="pyzhang1@sjtu.edu.cn">SCOT maintainers</maintainer>
   <license>Apache-2.0</license>
   <buildtool_depend>catkin</buildtool_depend>

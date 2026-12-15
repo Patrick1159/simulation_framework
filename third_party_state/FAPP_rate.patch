@@ -1,10 +1,11 @@
+# Rate patch. Applied by bf_baselines/CMakeLists.txt into the build-dir copy used by fapp_live; param ~rate_correct (default false = FAPP's own timing).
 --- a/src/mot_mapping/include/mapping_manager.h
 +++ b/src/mot_mapping/include/mapping_manager.h
 @@ -103,6 +103,14 @@
  
    ros::Time t_start;
  
-+  // [bf rate patch] see third_party_state/FAPP_rate.patch.  rate_correct_ (param ~rate_correct, default false = native FAPP):
++  // [bf rate patch] see third_party_state/FAPP_rate.patch.  rate_correct_ (param ~rate_correct, default false = FAPP's own timing):
 +  // the hard-coded 0.02 s of the velocity measurement and of the EKF predict is replaced by the actual time between consecutive
 +  // processed sensor frames (cloud stamps); the 0.02 s predict timer is then a no-op and every frame does ONE predict with that dt.
 +  bool rate_correct_ = false;

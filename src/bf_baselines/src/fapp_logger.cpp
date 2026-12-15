@@ -1,5 +1,5 @@
 /*
-  fapp_logger.cpp -- NATIVE FAPP mot_mapping (MappingRos) with a per-tracker logger.
+  fapp_logger.cpp -- FAPP's mot_mapping (MappingRos) with a per-tracker logger.
 
   main() follows FAPP's mapping_node.cpp (private NodeHandle, MappingRos::init()).  FAPP's own sources (mapping_manger.cpp,
   Hungarian.cpp) are compiled into this executable from a copy with the patches of third_party_state/ (see CMakeLists.txt).
@@ -27,7 +27,7 @@
   Extra files:
     <prefix>_frames.csv   t,t_cloud,cloud_pts,n_trackers,n_matched_updates,n_new,n_erased,n_oob_match
         n_oob_match: trackers created in this callback that were also matched in it.  In FAPP the matching reads
-        previous_p[min_index] with min_index beyond the vector size (undefined behaviour, native); this counts how often.
+        previous_p[min_index] with min_index beyond the vector size (undefined behaviour in FAPP's own code); this counts how often.
     <prefix>_states.csv   t_recv,msg_idx,k,x,y,vx,vy      every entry of every /states message (what a planner gets)
     <prefix>_diag.txt     counters incl. order_violations and the /states reconciliation
 
@@ -37,7 +37,8 @@
   (x, y, vx, vy) of the tracker, header.stamp = the CLOUD stamp (= depth frame stamp), frame_id ~frame_id (odom; FAPP's own frame map
   is the identity of odom in Arena).  ~csv_log:=false switches all CSV files and the /states subscriber off.
   ~rate_correct (read by the patched FAPP source, third_party_state/FAPP_rate.patch, only in the executable fapp_live) replaces the
-  hard-coded 0.02 s of FAPP's velocity measurement / EKF predict by the actual frame interval.
+  hard-coded 0.02 s of FAPP's velocity measurement / EKF predict by the actual frame interval; ~age_fix (third_party_state/FAPP_age.patch)
+  gives every tracker one age step per frame instead of one per detection.
 */
 #include <ros/ros.h>
 #include "mapping_manager.h"
@@ -112,10 +113,9 @@ public:
         n_upd += d;
         bf::LiveTrack lt;
         lt.id = tr->id; lt.x = pos[0]; lt.y = pos[1]; lt.vx = vel[0]; lt.vy = vel[1]; lt.z = pos[2];
-        {   // enclosing circle of the cluster FAPP last matched to this tracker (FAPP_extent.patch); 0 = none recorded -> planner config radius
-          auto ex = mr_.tracker_extent_xy_.find(tr->id);
-          lt.radius = ex == mr_.tracker_extent_xy_.end() ? 0.0 : 0.5 * ex->second;
-        }
+        // enclosing circle of the cluster FAPP last matched to this tracker (FAPP_extent.patch); 0 = none recorded -> planner config radius
+        auto ex = mr_.tracker_extent_xy_.find(tr->id);
+        lt.radius = ex == mr_.tracker_extent_xy_.end() ? 0.0 : 0.5 * ex->second;
         pubs.push_back(lt);
       }
     };

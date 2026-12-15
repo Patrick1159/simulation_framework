@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # bf_replay.sh <bag> <out_dir>  -- runs INSIDE scot-arena:noetic (started by realbag_run.sh --arm dodt|dodtl|fapp; Arena ws /ws, the ONE
 # overlay at $BF_OVERLAY with the built dodt_logger / fapp_live / pointcloud_generator processor). Replays one REAL-ROBOT bag (D435 aligned
-# depth + colour, mocap /camera/current_pose) through the NATIVE DODT and FAPP loggers with launch/{dodt,fapp}_realbag.launch of
+# depth + colour, mocap /camera/current_pose) through the DODT and FAPP loggers with launch/{dodt,fapp}_realbag.launch of
 # $SF/src/bf_baselines (by path).
 # The override yamls (BF_*_EXTRA) are chosen by realbag_run.sh (config/), not here; unset = bf_extra_none.yaml.
 # One roscore + one bag pass per system. Writes <out_dir>/{dodt,dodtl,fapp}_native.csv (+ logger side files), config_dump/, versions.txt,

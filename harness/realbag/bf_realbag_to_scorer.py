@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""bf_realbag_to_scorer.py <out_dir>  -- native DODT / FAPP logger CSVs of one real-bag replay -> the tracker
+"""bf_realbag_to_scorer.py <out_dir>  -- DODT / FAPP logger CSVs of one real-bag replay -> the tracker
 format rb_score.py reads:
     time,tracker_id,pos_x,pos_y,pos_z,vel_x,vel_y,vel_z
 in the mocap WORLD frame (score with tracker_frame 'world' and the world-frame GT). time = sim time =

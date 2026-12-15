@@ -1,3 +1,4 @@
+# Persistent track ids, also as the ids of the visualisation markers. Applied to the fetched tree by harness/docker/fetch_third_party.sh.
 diff --git a/include/onboard_detector/dynamicDetector.cpp b/include/onboard_detector/dynamicDetector.cpp
 index ceb230d..14b7c72 100644
 --- a/include/onboard_detector/dynamicDetector.cpp

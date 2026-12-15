@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <!-- Front end DODT-L (the learning-based baseline: DODT with its official learning module).
-     = frontend_dodt.launch (native DODT: bf_baselines/launch/dodt_live.launch, same config/detector_param_arena.yaml, same node,
+     = frontend_dodt.launch (DODT: bf_baselines/launch/dodt_live.launch, same config/detector_param_arena.yaml, here with config/dodtl_tuned.yaml on top, same node,
      same /frontend/tracks output) + onboard_detector's own scripts/yolo_detector/yolo_detector_node.py, i.e. the graph of upstream
      launch/detector_with_learning_module.launch (run_detector.launch + yolo_detector_node.py).
      The YOLO node is the one of the onboard_detector tree (4b4be99; onboard_detector_params.patch makes its threshold and device parameters): its weights, COCO "person" only, threshold 0.65,
@@ -27,9 +27,9 @@
     <arg name="dodt_overrides" value="$(arg dodt_overrides)"/>
     <arg name="ground_offset" value="$(arg ground_offset)"/>
   </include>
-  <arg name="yolo_conf" default="0.65"/>   <!-- ~conf_thresh (onboard_detector_params.patch; 0.65 = hard-coded value; ignored without the patch) -->
+  <arg name="yolo_conf" default="0.65"/>   <!-- ~conf_thresh (onboard_detector_params.patch; 0.65 = hard-coded value) -->
   <!-- ~device (same patch): upstream hard-codes "cpu"; default here "cuda" (same weights on the GPU; the Arena container
-       is started with GPU access). Ignored without the patch (then cpu). -->
+       is started with GPU access). -->
   <arg name="yolo_device" default="cuda"/>
   <node pkg="onboard_detector" type="yolo_detector_node.py" name="yolo_detector_node" output="screen" cwd="node"
         launch-prefix="$(env SCOT_PY)">

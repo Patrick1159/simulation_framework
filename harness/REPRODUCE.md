@@ -98,7 +98,7 @@ solver sources, `.planner_config`; computed by `harness/arena/overlay_stamp.sh`)
 `arena_launch.sh` compares the stamp with both trees before every episode and exits 2 without starting a container (`STALE_OVERLAY`) if
 they differ, and also when a package link points outside `$SF` and `$SCOT_TREE` (`OVERLAY_LINK`); Python and harness script edits do not change it. After a checkout that touches build inputs, rerun `build_overlays.sh`. `src/bf_baselines` copies FAPP's `mot_mapping` sources at configure time and
 applies `third_party_state/FAPP_rate.patch`, `FAPP_extent.patch` and `FAPP_age.patch` (switches `rate_correct` and `age_fix`, both on
-in the experiments); the patch checksums go to `build/bf_baselines/fapp_rate_applied.txt`.
+in the experiments); the patch checksums go to `build/bf_baselines/fapp_patches_applied.txt`.
 
 ## 6. Model weights and assets
 

@@ -1,3 +1,4 @@
+# Extent patch. Applied by bf_baselines/CMakeLists.txt on top of FAPP_rate.patch into the build-dir copy used by fapp_live; records the horizontal extent of the cluster last matched to each tracker.
 --- a/src/mot_mapping/include/mapping_manager.h
 +++ b/src/mot_mapping/include/mapping_manager.h
 @@ -3,6 +3,7 @@

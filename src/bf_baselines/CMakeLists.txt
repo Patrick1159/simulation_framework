@@ -54,10 +54,10 @@ find_program(PATCH_EXE patch)
 if(NOT PATCH_EXE)
   message(FATAL_ERROR "'patch' not found: needed to apply third_party_state/FAPP_rate.patch to a build-dir copy of the FAPP sources")
 endif()
-set(FAPP_RATE_SRC ${CMAKE_CURRENT_BINARY_DIR}/fapp_rate_src)
-file(REMOVE_RECURSE ${FAPP_RATE_SRC})
-file(COPY ${FAPP_DIR}/src ${FAPP_DIR}/include DESTINATION ${FAPP_RATE_SRC})
-execute_process(COMMAND ${PATCH_EXE} -d ${FAPP_RATE_SRC} -p3 -i ${FAPP_RATE_PATCH}
+set(FAPP_PATCHED_SRC ${CMAKE_CURRENT_BINARY_DIR}/fapp_patched_src)
+file(REMOVE_RECURSE ${FAPP_PATCHED_SRC})
+file(COPY ${FAPP_DIR}/src ${FAPP_DIR}/include DESTINATION ${FAPP_PATCHED_SRC})
+execute_process(COMMAND ${PATCH_EXE} -d ${FAPP_PATCHED_SRC} -p3 -i ${FAPP_RATE_PATCH}
   RESULT_VARIABLE PATCH_RC OUTPUT_VARIABLE PATCH_OUT ERROR_VARIABLE PATCH_ERR)
 if(NOT PATCH_RC EQUAL 0)
   message(FATAL_ERROR "applying ${FAPP_RATE_PATCH} failed (rc ${PATCH_RC}): ${PATCH_OUT} ${PATCH_ERR}")
@@ -67,17 +67,17 @@ set(FAPP_EXTENT_PATCH ${TPS_DIR}/FAPP_extent.patch)
 if(NOT EXISTS ${FAPP_EXTENT_PATCH})
   message(FATAL_ERROR "FAPP extent patch not found at ${FAPP_EXTENT_PATCH}")
 endif()
-execute_process(COMMAND ${PATCH_EXE} -d ${FAPP_RATE_SRC} -p3 -i ${FAPP_EXTENT_PATCH}
+execute_process(COMMAND ${PATCH_EXE} -d ${FAPP_PATCHED_SRC} -p3 -i ${FAPP_EXTENT_PATCH}
   RESULT_VARIABLE PATCH2_RC OUTPUT_VARIABLE PATCH2_OUT ERROR_VARIABLE PATCH2_ERR)
 if(NOT PATCH2_RC EQUAL 0)
   message(FATAL_ERROR "applying ${FAPP_EXTENT_PATCH} failed (rc ${PATCH2_RC}): ${PATCH2_OUT} ${PATCH2_ERR}")
 endif()
-# third patch: fixes FAPP's per-detection tracker ageing (param ~age_fix, default false = native)
+# third patch: fixes FAPP's per-detection tracker ageing (param ~age_fix, default false = FAPP's own ageing)
 set(FAPP_AGE_PATCH ${TPS_DIR}/FAPP_age.patch)
 if(NOT EXISTS ${FAPP_AGE_PATCH})
   message(FATAL_ERROR "FAPP age patch not found at ${FAPP_AGE_PATCH}")
 endif()
-execute_process(COMMAND ${PATCH_EXE} -d ${FAPP_RATE_SRC} -p3 -i ${FAPP_AGE_PATCH}
+execute_process(COMMAND ${PATCH_EXE} -d ${FAPP_PATCHED_SRC} -p3 -i ${FAPP_AGE_PATCH}
   RESULT_VARIABLE PATCH3_RC OUTPUT_VARIABLE PATCH3_OUT ERROR_VARIABLE PATCH3_ERR)
 if(NOT PATCH3_RC EQUAL 0)
   message(FATAL_ERROR "applying ${FAPP_AGE_PATCH} failed (rc ${PATCH3_RC}): ${PATCH3_OUT} ${PATCH3_ERR}")
@@ -86,16 +86,16 @@ file(MD5 ${FAPP_AGE_PATCH} FAPP_AGE_PATCH_MD5)
 file(MD5 ${FAPP_EXTENT_PATCH} FAPP_EXTENT_PATCH_MD5)
 file(MD5 ${FAPP_RATE_PATCH} FAPP_RATE_PATCH_MD5)
 file(MD5 ${FAPP_DIR}/src/mapping_manger.cpp FAPP_SRC_MD5)
-file(MD5 ${FAPP_RATE_SRC}/src/mapping_manger.cpp FAPP_PATCHED_MD5)
-file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/fapp_rate_applied.txt
-  "FAPP_rate.patch md5 ${FAPP_RATE_PATCH_MD5}\nFAPP_extent.patch md5 ${FAPP_EXTENT_PATCH_MD5}\nFAPP_age.patch md5 ${FAPP_AGE_PATCH_MD5}\nvendored mapping_manger.cpp md5 ${FAPP_SRC_MD5}\npatched copy md5 ${FAPP_PATCHED_MD5}\n${PATCH_OUT}${PATCH2_OUT}${PATCH3_OUT}")
+file(MD5 ${FAPP_PATCHED_SRC}/src/mapping_manger.cpp FAPP_PATCHED_MD5)
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/fapp_patches_applied.txt
+  "FAPP_rate.patch md5 ${FAPP_RATE_PATCH_MD5}\nFAPP_extent.patch md5 ${FAPP_EXTENT_PATCH_MD5}\nFAPP_age.patch md5 ${FAPP_AGE_PATCH_MD5}\nfetched mapping_manger.cpp md5 ${FAPP_SRC_MD5}\npatched copy md5 ${FAPP_PATCHED_MD5}\n${PATCH_OUT}${PATCH2_OUT}${PATCH3_OUT}")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${FAPP_RATE_PATCH} ${FAPP_EXTENT_PATCH} ${FAPP_AGE_PATCH} ${FAPP_DIR}/src/mapping_manger.cpp
   ${FAPP_DIR}/include/mapping_manager.h)
 add_executable(fapp_live
   src/fapp_logger.cpp
-  ${FAPP_RATE_SRC}/src/mapping_manger.cpp
-  ${FAPP_RATE_SRC}/src/Hungarian.cpp)
-target_include_directories(fapp_live BEFORE PRIVATE ${FAPP_RATE_SRC}/include)
+  ${FAPP_PATCHED_SRC}/src/mapping_manger.cpp
+  ${FAPP_PATCHED_SRC}/src/Hungarian.cpp)
+target_include_directories(fapp_live BEFORE PRIVATE ${FAPP_PATCHED_SRC}/include)
 set_source_files_properties(src/fapp_logger.cpp PROPERTIES COMPILE_FLAGS "-fno-access-control")
 target_link_libraries(fapp_live ${catkin_LIBRARIES} ${PCL_LIBRARIES} ${OpenCV_LIBS})
 add_dependencies(fapp_live ${catkin_EXPORTED_TARGETS})

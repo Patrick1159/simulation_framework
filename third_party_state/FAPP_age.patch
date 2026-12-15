@@ -1,14 +1,14 @@
-# Tracker-age patch. Applied by bf_baselines/CMakeLists.txt on top of FAPP_rate.patch + FAPP_extent.patch into the build-dir copy used by fapp_live; param ~age_fix (default false = native).
+# Tracker-age patch. Applied by bf_baselines/CMakeLists.txt on top of FAPP_rate.patch + FAPP_extent.patch into the build-dir copy used by fapp_live; param ~age_fix (default false = FAPP's own ageing).
 --- a/src/mot_mapping/include/mapping_manager.h
 +++ b/src/mot_mapping/include/mapping_manager.h
 @@ -108,6 +108,12 @@
    // the hard-coded 0.02 s of the velocity measurement and of the EKF predict is replaced by the actual time between consecutive
    // processed sensor frames (cloud stamps); the 0.02 s predict timer is then a no-op and every frame does ONE predict with that dt.
    bool rate_correct_ = false;
-+  // [bf age patch] see third_party_state/FAPP_age.patch.  age_fix_ (param ~age_fix, default false = native FAPP): native FAPP
++  // [bf age patch] see third_party_state/FAPP_age.patch.  age_fix_ (param ~age_fix, default false = FAPP's own ageing): FAPP
 +  // increments every tracker's age once per DETECTION inside the association loop (and not at all in a frame without
 +  // detections), while update_num grows once per matched frame; with k detections per frame a tracker matched every frame is
-+  // erased after ~20/(k-1) frames.  age_fix_ increments every tracker's age once per frame with a non-empty cloud instead, so the native
++  // erased after ~20/(k-1) frames.  age_fix_ increments every tracker's age once per frame with a non-empty cloud instead, so FAPP's
 +  // deletion rule (age - update_num > 20) means "20 frames without a match".  Nothing else changes.
 +  bool age_fix_ = false;
    bool have_last_frame_stamp_ = false;
@@ -37,7 +37,7 @@
      Eigen::Vector3d det_pos = detections[i].position;
      for (int j = 0; j < trackers.size(); ++j) {
 -      trackers[j]->age = trackers[j]->age + 1;
-+      if (!age_fix_) trackers[j]->age = trackers[j]->age + 1;   // [bf age patch] native: once per detection
++      if (!age_fix_) trackers[j]->age = trackers[j]->age + 1;   // [bf age patch] FAPP's own ageing: once per detection
        Eigen::Vector3d track_pos = trackers[j]->pos();
        double dist = (det_pos - track_pos).norm();
        if (dist < min_dist) {

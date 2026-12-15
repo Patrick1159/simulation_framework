@@ -1,3 +1,4 @@
+# Guard against an empty input cloud. Applied to the fetched tree by harness/docker/fetch_third_party.sh.
 diff --git a/src/mot_mapping/src/mapping_manger.cpp b/src/mot_mapping/src/mapping_manger.cpp
 index 67272a0..54cb1ce 100755
 --- a/src/mot_mapping/src/mapping_manger.cpp
@@ -9,7 +10,7 @@ index 67272a0..54cb1ce 100755
 +  // Empty input (e.g. RGB-D ground filtered out and no obstacle in view) would
 +  // segfault the downstream DBSCAN KdTree build, ikd-tree search and
 +  // getMinMax3D, all of which assume a non-empty cloud. Publish empty states so
-+  // the bridge knows there are no obstacles, then skip this frame.
++  // the subscriber knows there are no obstacles, then skip this frame.
 +  if (latest_cloud->empty()) {
 +    obj_state_msgs::ObjectsStates empty_states;
 +    statesPub.publish(empty_states);

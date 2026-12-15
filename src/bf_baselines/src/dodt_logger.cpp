@@ -1,5 +1,5 @@
 /*
-  dodt_logger.cpp -- NATIVE DODT (onboard_detector, Xu et al.) with a CSV logger of what it hands to its planner.
+  dodt_logger.cpp -- DODT (onboard_detector, Xu et al.) with a CSV logger of what it hands to its planner.
 
   The detector is constructed exactly as onboard_detector/src/detector_node.cpp does it (global NodeHandle, params under
   /onboard_detector, same node name).  A second timer, running in the same single-threaded spinner, calls the public
@@ -213,7 +213,7 @@ int main(int argc, char** argv) {
   ros::NodeHandle nh;
   ros::NodeHandle pnh("~");
 
-  ros::Time::waitForValid();  // sim time: wait for the first /clock (the native node does not, we start before the bag)
+  ros::Time::waitForValid();  // sim time: wait for the first /clock (DODT's own node does not, we start before the bag)
 
   onboardDetector::dynamicDetector d(nh);
   DodtLogger logger(d, pnh);
